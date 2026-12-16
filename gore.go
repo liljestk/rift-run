@@ -1,0 +1,77 @@
+// Bounded server-authoritative gore and impact blood events for pilots.
+package main
+
+import (
+	"math"
+	"slices"
+)
+
+const (
+	goreLimit = 64
+	goreTTL   = 4
+)
+
+type GoreEvent struct {
+	Point
+	VX, VY          float64
+	Amount, ID, Age int
+	Fatal           bool
+}
+
+type goreState struct {
+	gore   []GoreEvent
+	goreID int
+}
+
+func (r *Raid) bleed(at Point, vx, vy float64, amount int, fatal bool) {
+	if amount <= 0 && !fatal {
+		return
+	}
+	if len(r.gore) >= goreLimit {
+		r.gore = r.gore[1:]
+	}
+	r.goreID++
+	r.gore = append(r.gore, GoreEvent{
+		Point:  at,
+		VX:     vx,
+		VY:     vy,
+		Amount: max(1, amount),
+		ID:     r.goreID,
+		Fatal:  fatal,
+	})
+}
+
+func (r *Raid) stepGore() {
+	r.gore = slices.DeleteFunc(r.gore, func(g GoreEvent) bool { return g.Age >= goreTTL })
+	for i := range r.gore {
+		r.gore[i].Age++
+	}
+}
+
+func (r *Raid) visibleGore(focus Point) []GoreEvent {
+	var out []GoreEvent
+	for _, g := range r.gore {
+		if focus.distance(g.Point) < 200 {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string, killerGear int) {
+	if p.Status != "live" || dmg <= 0 {
+		return
+	}
+	p.markHit(cause, killerID, killerGear)
+	p.hurt(dmg)
+	spd := math.Hypot(vx, vy)
+	if spd > 4 {
+		vx = vx / spd * 4
+		vy = vy / spd * 4
+	}
+	if p.HP > 0 {
+		r.bleed(p.Point, vx, vy, dmg, false)
+	} else {
+		r.eliminate(p)
+	}
+}

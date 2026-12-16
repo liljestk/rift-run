@@ -1,0 +1,8 @@
+node_modules/
+web/dist/
+web/public/sim.wasm
+web/public/wasm_exec.js
+test-results/
+profiles/
+*.exe
+.env

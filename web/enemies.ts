@@ -1,0 +1,170 @@
+// High-DPI NPC renderer dispatch, world-space soft glow, laser locks and status bars.
+import { drawBoss } from "./boss";
+import { scale } from "./art";
+import { light } from "./effects";
+import {
+  drawDrifterHD,
+  drawMiteHD,
+  drawScoutHD,
+  drawSentryHD,
+  drawStrikerHD,
+} from "./enemy_air";
+import {
+  drawColossusHD,
+  drawLeaperHD,
+  drawSniperHD,
+  drawWalkerHD,
+} from "./enemy_heavy";
+import { drawDiggerWorld, drawTurretHD } from "./enemy_special";
+import type { EnemyPose } from "./enemy_rig";
+
+export type Drone = {
+  ID: number;
+  X: number;
+  Y: number;
+  Kind: string;
+  HP: number;
+  MaxHP: number;
+  Radius?: number;
+  Scale?: number;
+  State?: string;
+  Neutral?: boolean;
+  Grounded?: boolean;
+  Ceiling?: boolean;
+  Lock: { X: number; Y: number } | null;
+  Angle?: number;
+  Facing?: number;
+  VX?: number;
+  VY?: number;
+};
+
+type Paint = CanvasRenderingContext2D;
+
+function drawCloak(c: Paint, cloak: { x: number; y: number }[]) {
+  if (cloak.length < 3) {
+    return;
+  }
+  c.save();
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(cloak[0].x, cloak[0].y);
+  c.quadraticCurveTo(cloak[1].x, cloak[1].y, cloak[2].x, cloak[2].y);
+  c.strokeStyle = "#091016";
+  c.lineWidth = 3.6;
+  c.stroke();
+  c.strokeStyle = "#2b3942";
+  c.lineWidth = 2.4;
+  c.stroke();
+  c.strokeStyle = "#ff4568";
+  c.lineWidth = 0.7;
+  c.stroke();
+  c.restore();
+}
+
+function drawLock(c: Paint, x: number, y: number, bot: Drone) {
+  if (!bot.Lock) {
+    return;
+  }
+  const sniper = bot.Kind === "sniper";
+  c.save();
+  c.strokeStyle = sniper ? "#ff1f4cee" : "#ff4455cc";
+  c.lineWidth = sniper ? 1.15 : 1.5;
+  c.setLineDash(sniper ? [9, 3] : [5, 3]);
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(bot.Lock.X * scale, bot.Lock.Y * scale);
+  c.stroke();
+  c.restore();
+}
+
+function drawStatusBar(c: Paint, bot: Drone, x: number, y: number, sz: number) {
+  const top = y - 21 * sz;
+  if (bot.HP < bot.MaxHP) {
+    const w = 18 * sz;
+    c.fillStyle = "rgba(8,15,22,0.85)";
+    c.fillRect(x - w / 2 - 0.5, top - 0.5, w + 1, 3.0);
+    c.fillStyle = bot.Neutral ? "#45e6cf" : "#ff524f";
+    c.fillRect(x - w / 2, top, (w * bot.HP) / bot.MaxHP, 2.0);
+  }
+  if (bot.State === "search") {
+    c.fillStyle = "#ffd166dd";
+    c.fillRect(x - 1, top - 6, 2, 4);
+  }
+}
+
+export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
+  const x = bot.X * scale;
+  const y = bot.Y * scale;
+  const sz = bot.Scale || 1;
+  const col = bot.Neutral
+    ? bot.State === "flee"
+      ? "#ffae2b"
+      : "#38e8d4"
+    : "#ff2d4f";
+  const a = bot.State === "windup" ? 0.55 : 0.34;
+  light(c, x, y, 24 * sz, col, a);
+  if (bot.HP * 2 < bot.MaxHP && Math.sin(now * 0.03 + bot.ID) > 0.35) {
+    light(c, x + Math.sin(now * 0.02) * 4, y - 2, 12 * sz, "#ff8b2b", 0.55);
+  }
+}
+
+export function drawEnemyHD(
+  c: Paint,
+  bot: Drone,
+  pose: EnemyPose,
+  now: number,
+) {
+  const x = bot.X * scale;
+  const y = bot.Y * scale;
+  const sz = bot.Scale || 1;
+  drawLock(c, x, y, bot);
+  if (bot.Kind === "leviathan") {
+    drawBoss(c, bot, now);
+    return;
+  }
+  if (bot.Kind === "digger") {
+    drawDiggerWorld(c, bot, pose, now);
+    drawStatusBar(c, bot, x, y, sz);
+    return;
+  }
+  if (bot.Kind === "sniper") {
+    drawCloak(c, pose.cloak);
+  }
+  c.save();
+  c.translate(x, y);
+  c.scale(sz, sz);
+  switch (bot.Kind) {
+    case "mite":
+      drawMiteHD(c, bot, now);
+      break;
+    case "striker":
+      drawStrikerHD(c, bot, now);
+      break;
+    case "sentry":
+      drawSentryHD(c, bot, now);
+      break;
+    case "walker":
+      drawWalkerHD(c, pose);
+      break;
+    case "leaper":
+      drawLeaperHD(c, bot, pose);
+      break;
+    case "sniper":
+      drawSniperHD(c, pose);
+      break;
+    case "colossus":
+      drawColossusHD(c, bot, pose);
+      break;
+    case "turret":
+      drawTurretHD(c, bot, pose);
+      break;
+    case "drifter":
+      drawDrifterHD(c, bot, now);
+      break;
+    default:
+      drawScoutHD(c, bot, now);
+      break;
+  }
+  c.restore();
+  drawStatusBar(c, bot, x, y, sz);
+}

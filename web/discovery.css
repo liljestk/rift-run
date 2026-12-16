@@ -1,0 +1,87 @@
+/* Pickup callout stays clear of the center reticle. */
+#discovery {
+  pointer-events: none;
+  position: absolute;
+  left: 4%;
+  bottom: 16%;
+  max-width: 38vw;
+  opacity: 0;
+  display: grid;
+  gap: 0.45em;
+  padding: 1.15em 1.6em;
+  background: linear-gradient(90deg, #09141af7, #0b141ae0);
+  border-left: 3px solid var(--tier);
+  box-shadow: 0 6px 26px #0003;
+}
+#discovery small,
+#discovery strong {
+  color: var(--tier);
+}
+#discovery strong {
+  font:
+    700 clamp(16px, 1.6vw, 32px) "Space Grotesk",
+    sans-serif;
+}
+#discovery span {
+  font-size: 0.92em;
+  line-height: 1.4;
+}
+body:not(.live) #discovery {
+  display: none;
+}
+#controls {
+  gap: 0.65vw;
+  font-size: clamp(9px, 0.8vw, 15px);
+}
+#Gear label[data-find] {
+  border-left: 3px solid var(--tier);
+}
+#Gear label[data-find] strong {
+  color: var(--tier);
+}
+#tracker {
+  max-width: 94vw;
+  white-space: normal;
+  text-align: center;
+}
+
+#pack {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  right: 2.2vw;
+  top: 11%;
+  font-size: clamp(9px, 0.74vw, 13px);
+}
+.live #pack {
+  display: grid;
+  gap: 2px;
+}
+#pack div {
+  display: grid;
+  grid-template-columns: 1.55em 1fr auto;
+  align-items: center;
+  gap: 0.45em;
+  background: #07141d6e;
+  color: #d9e3ed9e;
+  padding: 0.24em 0.58em;
+  border-radius: 2px;
+}
+#pack .active {
+  color: #fff;
+  background: #081823c8;
+  box-shadow: inset -2.5px 0 var(--tier);
+}
+#pack b {
+  color: var(--tier);
+  font-size: 1.15em;
+}
+#pack small {
+  color: var(--tier);
+  font-size: 1em;
+}
+@media (max-width: 850px) {
+  #pack span {
+    display: none;
+  }
+}

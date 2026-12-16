@@ -1,0 +1,188 @@
+/* Death banner, kill-cam overlay, live spectator bar and post-run debrief. */
+.watching canvas {
+  width: min(100vw, 177.778dvh);
+  cursor: default;
+}
+.watching header {
+  padding: 0.75vw 2.2vw;
+  font-size: 0.85em;
+  background: linear-gradient(#08131a88, transparent);
+}
+.watching section,
+.watching aside,
+.watching footer,
+.watching #tracker,
+.watching #pack,
+.watching #discovery,
+.watching #warning {
+  display: none;
+}
+
+#death-banner {
+  position: absolute;
+  top: 7.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.7em 1.4em;
+  background: #0b141be6;
+  border-top: 3px solid #ff4078;
+  backdrop-filter: blur(6px);
+  z-index: 4;
+  pointer-events: auto;
+  min-width: min(360px, 84vw);
+  text-align: center;
+}
+#death-banner[hidden],
+#spectate-bar[hidden],
+#debrief[hidden] {
+  display: none;
+}
+#death-banner.killcam {
+  border-top-color: #ff923f;
+  box-shadow: 0 0 28px #ff407840;
+}
+#death-tag {
+  font-size: 0.76em;
+  letter-spacing: 0.24em;
+  color: #ff4078;
+  text-transform: uppercase;
+}
+#death-banner.killcam #death-tag {
+  color: #ff923f;
+}
+#death-detail {
+  font:
+    700 clamp(13px, 1.15vw, 19px) "Space Grotesk",
+    sans-serif;
+  color: #f5f7f5;
+}
+#killcam-track {
+  width: 100%;
+  height: 3px;
+  background: #ffffff20;
+  overflow: hidden;
+}
+#killcam-fill {
+  height: 100%;
+  width: 0%;
+  background: #ff923f;
+}
+#skip-killcam {
+  font-size: 0.76em;
+  padding: 0.35em 1.1em;
+  background: #ffffff1a;
+  color: #f5f7f5;
+  clip-path: none;
+  border: 1px solid #ffffff33;
+}
+#skip-killcam::after {
+  content: none;
+}
+#skip-killcam:hover {
+  background: #ffffff30;
+}
+
+#spectate-bar {
+  position: absolute;
+  bottom: 3.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.55em 1em;
+  background: #09151de6;
+  border-left: 3px solid #38f4ff;
+  backdrop-filter: blur(6px);
+  z-index: 4;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#watch-label {
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d0e1e4;
+  margin-right: 0.4em;
+}
+#spectate-bar button {
+  font-size: 0.78em;
+  padding: 0.45em 1em;
+  clip-path: none;
+  border-radius: 2px;
+}
+#spectate-bar button::after {
+  content: none;
+}
+#watch-prev,
+#watch-next {
+  background: #172833;
+  color: #e2ebec;
+  border: 1px solid #d0e1e433;
+}
+#watch-prev:hover:not(:disabled),
+#watch-next:hover:not(:disabled) {
+  background: #233c4b;
+}
+#watch-prev:disabled,
+#watch-next:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+#watch-exit {
+  background: #ff4078;
+  color: #101920;
+}
+#watch-exit:hover {
+  background: #ff6e98;
+}
+
+#debrief {
+  width: min(410px, 82vw);
+  margin: 0.4em 0 1.2em;
+  padding: 0.85em 1.05em;
+  background: #09151dd9;
+  border-left: 3px solid #68ffb3;
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+#debrief.loss {
+  border-left-color: #ff4078;
+}
+#debrief h3 {
+  margin: 0 0 0.45em;
+  font-size: 0.8em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #68ffb3;
+}
+#debrief.loss h3 {
+  color: #ff4078;
+}
+.debrief-cause {
+  font:
+    500 0.9em "Space Grotesk",
+    sans-serif;
+  color: #f5f7f5;
+  margin-bottom: 0.6em;
+}
+.debrief-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3em 1em;
+  font-size: 0.82em;
+}
+.debrief-grid dt {
+  color: #9bb4bc;
+  text-transform: uppercase;
+}
+.debrief-grid dd {
+  margin: 0;
+  color: #f5f7f5;
+  text-align: right;
+}

@@ -1,0 +1,57 @@
+/* Compact passwordless profile creator and IP-scoped switcher in lobby. */
+#identity {
+  margin-top: 1.2em;
+  display: grid;
+  gap: 0.55em;
+  max-width: min(360px, 72vw);
+  pointer-events: auto;
+}
+#identity form {
+  display: flex;
+  gap: 0.45em;
+}
+#identity input {
+  flex: 1;
+  min-width: 0;
+  font:
+    600 0.85em "IBM Plex Mono",
+    monospace;
+  background: #0b1821dc;
+  color: #eef8fc;
+  border: 1px solid #6b889966;
+  padding: 0.55em 0.75em;
+  border-radius: 3px;
+}
+#identity input:focus {
+  outline: none;
+  border-color: #ff9e4f;
+}
+#identity button {
+  font:
+    700 0.78em "Space Grotesk",
+    sans-serif;
+  padding: 0.55em 1.05em;
+  clip-path: none;
+  border-radius: 3px;
+}
+#identity button::after {
+  content: none;
+}
+.pilots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+.pilots button {
+  background: #0e1e29cc;
+  color: #cfe1e8;
+  border: 1px solid #6b889950;
+  text-transform: none;
+  padding: 0.35em 0.7em;
+  font-size: 0.76em;
+}
+.pilots button.active {
+  background: #ff923f2a;
+  color: #ffbc74;
+  border-color: #ff9e4f;
+}

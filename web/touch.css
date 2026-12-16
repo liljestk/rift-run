@@ -1,0 +1,112 @@
+/* Translucent iPad and tablet touch controls. Hidden on desktop mouse/keyboard. */
+body.touch {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.live canvas {
+  touch-action: none;
+}
+.touch #pack {
+  pointer-events: auto;
+}
+.touch #pack div {
+  padding: 0.45em 0.75em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#touch-ui {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.touch.live #touch-ui {
+  display: block;
+}
+#pad-move {
+  position: absolute;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 74px));
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  background: #09151d66;
+  border: 1.5px solid #cde4ec44;
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  touch-action: none;
+}
+#pad-nub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: #ff923fb8;
+  border: 1.5px solid #ffd5aecc;
+  box-shadow: 0 2px 12px #0006;
+  pointer-events: none;
+}
+#pad-actions {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(54px, calc(env(safe-area-inset-bottom) + 38px));
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 10px;
+  pointer-events: none;
+}
+.tbtn {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  clip-path: none;
+  background: #0a18229e;
+  border: 1.5px solid #cce3ec48;
+  color: #eaf6fa;
+  font:
+    700 11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.04em;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  touch-action: none;
+}
+.tbtn::after {
+  content: none;
+}
+.tbtn:hover {
+  background: #0a18229e;
+}
+.tbtn.on {
+  background: #ff923fd9;
+  color: #0b141a;
+  border-color: #ffe2c4;
+}
+.tbtn[data-key="Space"] {
+  border-color: #7effd088;
+  color: #8fffd2;
+}
+.tbtn[data-key="Hook"] {
+  border-color: #65ccff88;
+  color: #82dcff;
+}
+.touch.live aside {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+}
+@media (max-width: 1024px) {
+  #board {
+    width: min(50vw, 520px);
+    max-height: 80dvh;
+    -webkit-overflow-scrolling: touch;
+  }
+}

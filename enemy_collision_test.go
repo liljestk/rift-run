@@ -1,0 +1,89 @@
+package main
+
+import (
+	"math"
+	"testing"
+)
+
+func collisionRoom() *Raid {
+	r := &Raid{World: World{W: 40, H: 40}}
+	for y := range 40 {
+		row := make([]byte, 40)
+		for x := range row {
+			row[x] = '.'
+			if y == 24 {
+				row[x] = '#'
+			}
+		}
+		r.Rows = append(r.Rows, row)
+	}
+	return r
+}
+
+func TestEnemySoleContact(t *testing.T) {
+	for _, kind := range []string{"walker", "sniper", "leaper", "colossus"} {
+		r := collisionRoom()
+		b := spawnDrone(Point{20, 12}, kind)
+		h := hullFor(&b)
+		b.Y = 23.9 - h.sole
+		b.VY = 1.8
+		for range 10 {
+			r.groundPhysics(&b)
+			if !b.Grounded || math.Abs(b.Y+h.sole-24) > contactEpsilon {
+				t.Fatalf("%s missed platform: %+v", kind, b)
+			}
+		}
+		for x := 15; x <= 25; x++ {
+			r.Rows[24][x] = '.'
+		}
+		r.groundPhysics(&b)
+		if b.Grounded || b.VY <= 0 {
+			t.Fatalf("%s remained suspended", kind)
+		}
+	}
+}
+
+func TestEnemyStepAndWall(t *testing.T) {
+	r := collisionRoom()
+	b := spawnDrone(Point{20, 23.2}, "walker")
+	if !r.placeEnemy(&b) {
+		t.Fatal("spawn rejected")
+	}
+	r.Rows[23][21] = '#'
+	b.VX = .4
+	r.groundPhysics(&b)
+	if math.Abs(b.Y+hullFor(&b).sole-23) > contactEpsilon {
+		t.Fatal("failed to step up")
+	}
+	for y := 12; y < 24; y++ {
+		r.Rows[y][24] = '#'
+	}
+	b.VX = 6
+	r.groundPhysics(&b)
+	if b.X+hullFor(&b).half > 24 || b.VX != 0 {
+		t.Fatal("passed through wall")
+	}
+}
+
+func TestFlyerAndMountClearance(t *testing.T) {
+	r := collisionRoom()
+	b := spawnDrone(Point{20, 22.7}, "scout")
+	b.VY = .5
+	r.applyFlightStep(&b)
+	if b.VY >= 0 || b.Y+hullFor(&b).sole > 24 {
+		t.Fatal("flyer crossed surface")
+	}
+	for _, y := range []float64{23.2, 25.8} {
+		mount := spawnDrone(Point{20, y}, "turret")
+		if !r.turretStep(&mount, nil, 0) || mount.Ceiling != (y > 24) {
+			t.Fatal("invalid mount")
+		}
+		edge := mount.Y + hullFor(&mount).sole
+		if mount.Ceiling {
+			edge = mount.Y - hullFor(&mount).sole - 1
+		}
+		if math.Abs(edge-24) > contactEpsilon {
+			t.Fatal("mount not flush")
+		}
+	}
+}

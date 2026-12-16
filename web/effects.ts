@@ -1,0 +1,233 @@
+// Short-lived visual events in world pixels. Never modify gameplay or collision state.
+import { scale, width, height } from "./art";
+import { biomeAt, type BiomeID } from "./biomes";
+import type { Frame, Point } from "./scene";
+type Paint = CanvasRenderingContext2D;
+const maxParticles = 420;
+const maxFlashes = 24;
+const gravity = 410;
+const lifetimeMs = 180;
+type Flash = { x: number; y: number; time: number; hit: boolean };
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  kind: number;
+  size: number;
+};
+
+export function light(
+  c: Paint,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  power: number,
+) {
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.globalAlpha = power;
+  const halo = c.createRadialGradient(x, y, 0, x, y, r);
+  halo.addColorStop(0, color);
+  halo.addColorStop(0.28, color + "75");
+  halo.addColorStop(1, color + "00");
+  c.fillStyle = halo;
+  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  c.restore();
+}
+
+function burst(x: number, y: number, i: number): Particle {
+  const angle = Math.random() * Math.PI * 2;
+  const speed = 45 + Math.random() * 152;
+  const smoke = i % 5 === 0;
+  return {
+    x,
+    y,
+    vx: smoke ? Math.random() * 24 - 5 : Math.cos(angle) * speed,
+    vy: smoke ? -18 - Math.random() * 26 : Math.sin(angle) * speed - 62,
+    age: 0,
+    life: smoke ? 0.7 + Math.random() * 0.55 : 0.22 + Math.random() * 0.5,
+    kind: smoke ? 0 : i % 3 === 0 ? 1 : 2,
+    size: 1 + Math.random() * 3,
+  };
+}
+
+function advance(p: Particle, dt: number, f: Frame) {
+  p.age += dt;
+  if (p.kind) {
+    p.vy += gravity * dt;
+  }
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  const row = Math.floor(p.y / scale) - f.Origin.Y;
+  const col = Math.floor(p.x / scale) - f.Origin.X;
+  if (p.kind && p.vy > 0 && f.Rows[row]?.[col] === "#") {
+    p.y -= p.vy * dt;
+    p.vy *= -0.32;
+    p.vx *= 0.68;
+  }
+}
+
+function fragment(c: Paint, p: Particle) {
+  const fade = 1 - p.age / p.life;
+  c.globalAlpha = fade;
+  if (p.kind === 0) {
+    const r = p.size * 2 + p.age * 17;
+    const cloud = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    cloud.addColorStop(0, "#282a2cd1");
+    cloud.addColorStop(0.52, "#494a49a0");
+    cloud.addColorStop(1, "#706d6300");
+    c.fillStyle = cloud;
+    c.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+  } else if (p.kind === 1) {
+    c.strokeStyle = "#ffbd58";
+    c.beginPath();
+    c.moveTo(p.x, p.y);
+    c.lineTo(p.x - p.vx * 0.046, p.y - p.vy * 0.046);
+    c.stroke();
+    c.fillStyle = "#fff6c1";
+    c.fillRect(p.x, p.y, 2, 2);
+  } else {
+    c.fillStyle = p.size < 2 ? "#f3f8ff" : "#282a2b";
+    c.fillRect(p.x, p.y, p.size, p.size * 0.76);
+  }
+}
+
+function flash(c: Paint, v: Flash, now: number) {
+  const strength = 1 - (now - v.time) / lifetimeMs;
+  const radius = v.hit ? 108 : 24;
+  light(c, v.x, v.y, radius, "#ff6616", strength * 0.87);
+  light(c, v.x, v.y, radius * 0.37, "#ffcf6a", strength);
+  if (v.hit) {
+    c.globalAlpha = strength * 0.64;
+    c.strokeStyle = "#ffeeb2";
+    c.beginPath();
+    c.arc(v.x, v.y, 4 + 31 * (1 - strength), 0, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+}
+
+export function createEffects() {
+  const particles: Particle[] = [];
+  const flashes: Flash[] = [];
+  let lastMs = 0;
+  let tick = -1;
+  let seed = -1;
+  function emit(p: Point, beam: Point, now: number, reach: number) {
+    const x = beam.X * scale;
+    const y = beam.Y * scale;
+    const hit = Math.hypot(p.X - beam.X, p.Y - beam.Y) < reach - 0.01;
+    if (flashes.length >= maxFlashes) {
+      flashes.shift();
+    }
+    flashes.push({ x, y, time: now, hit });
+    if (!hit) {
+      return;
+    }
+    for (let i = 0; i < 34 && particles.length < maxParticles; i++) {
+      particles.push(burst(x, y, i));
+    }
+  }
+  return (c: Paint, f: Frame, now: number) => {
+    const dt = Math.min(0.05, (now - lastMs) / 1000);
+    if (seed !== f.Seed || now - lastMs > 500) {
+      seed = f.Seed;
+      particles.length = 0;
+      flashes.length = 0;
+      tick = -1;
+    }
+    lastMs = now;
+    if (tick !== f.Ticks) {
+      tick = f.Ticks;
+      for (const p of Object.values(f.Players)) {
+        if (p.Beam) {
+          emit(p, p.Beam, now, f.Tools[p.Gear].Reach);
+        }
+      }
+    }
+    c.save();
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      advance(p, dt, f);
+      if (p.age >= p.life) {
+        particles.splice(i, 1);
+      } else {
+        fragment(c, p);
+      }
+    }
+    c.restore();
+    while (flashes.length && now - flashes[0].time >= lifetimeMs) {
+      flashes.shift();
+    }
+    for (const v of flashes) {
+      flash(c, v, now);
+    }
+  };
+}
+
+function drawWeatherParticle(
+  c: Paint,
+  biome: BiomeID,
+  x: number,
+  y: number,
+  depth: number,
+) {
+  if (biome === "ruins") {
+    c.strokeStyle = depth > 0.7 ? "#b6d2e49a" : "#8aa8be66";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x - 3, y + 7 + depth * 5);
+    c.stroke();
+    return;
+  }
+  const palette: Record<Exclude<BiomeID, "ruins">, [string, string]> = {
+    alpine: ["#ffffffba", "#f2fcff80"],
+    cavern: ["#7fffe0b0", "#45c9a866"],
+    canyon: ["#ffdfa894", "#d99b5d5e"],
+    volcanic: ["#ff8c38d4", "#ff4f1f88"],
+  };
+  const [bright, soft] = palette[biome];
+  c.fillStyle = depth > 0.72 ? bright : soft;
+  c.beginPath();
+  c.arc(x, y, 0.38 + depth * 0.98, 0, Math.PI * 2);
+  c.fill();
+}
+
+export function snowfall(c: Paint, f: Frame, now: number) {
+  const biome = biomeAt(f);
+  const elapsed = now * 0.001;
+  const vx = biome === "canyon" ? 42 : biome === "ruins" ? -28 : 9;
+  const vy =
+    biome === "volcanic"
+      ? -26
+      : biome === "cavern"
+        ? 4
+        : biome === "ruins"
+          ? 96
+          : 18;
+  for (let i = 1; i <= 220; i++) {
+    const depth = ((i * 73) % 101) / 101;
+    const x =
+      (width * 100 +
+        (((i * 2654435761) >>> 0) % width) +
+        elapsed * (vx + depth * 15) +
+        7 * Math.sin(i + elapsed) -
+        f.Origin.X * scale * depth) %
+      width;
+    const y =
+      (height * 100 +
+        (((i * 1597334677) >>> 0) % height) +
+        elapsed * (vy + depth * (vy < 0 ? -18 : 33)) -
+        f.Origin.Y * scale * depth) %
+      height;
+    if (f.Rows[Math.floor(y / scale)]?.[Math.floor(x / scale)] === "#") {
+      continue;
+    }
+    drawWeatherParticle(c, biome, x, y, depth);
+  }
+}

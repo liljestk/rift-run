@@ -1,0 +1,64 @@
+// Verify untrusted choices, single-use finds and the durable extraction boundary.
+package main
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func TestLoadout(t *testing.T) {
+	for _, id := range []int{-1, 2, 3, 200} {
+		p := deploy(Input{Gear: id, Mission: 100, Suit: 9}, Profile{})
+		if p.Gear != 0 || p.Mission != 0 || p.HP != 100 {
+			t.Fatal(p)
+		}
+	}
+	p := deploy(Input{Gear: 1, Mission: 1, Suit: 1}, Profile{})
+	if p.Gear != 1 || p.Mission != 1 || p.HP != 135 {
+		t.Fatal(p)
+	}
+}
+
+func TestRecovery(t *testing.T) {
+	r := newRaid(40)
+	p := deploy(Input{}, Profile{})
+	item := r.Caches[0].Gear
+	p.Point = r.Caches[0].Point
+	p.input.Pick = true
+	r.collect(&p)
+	r.collect(&p)
+	if p.Finds != 1 || p.Bonus != contracts[0].Bonus || p.Gear != item {
+		t.Fatal(p)
+	}
+	path := filepath.Join(t.TempDir(), "pilot.json")
+	r.Players["1"] = &p
+	s := &session{path: path}
+	h := hub{raid: r, clients: map[string]*session{"1": s}}
+	p.Status = "lost"
+	h.publish()
+	if s.profile != (Profile{}) {
+		t.Fatal("loss granted rewards")
+	}
+	p.Status = "secured"
+	h.publish()
+	h.publish()
+	saved, err := readProfile(path)
+	if err != nil || saved.Bank != p.Cargo+p.Bonus || saved.Completed != 1 || saved.Runs != 1 {
+		t.Fatal(saved, err)
+	}
+	if deploy(Input{Gear: item}, saved).Gear != item {
+		t.Fatal("missing recovery")
+	}
+}
+
+func TestBlackout(t *testing.T) {
+	p := deploy(Input{Mission: 1}, Profile{})
+	r := newRaid(4)
+	for range contracts[1].Target {
+		p.reward()
+	}
+	r.equipment(&p)
+	if p.Bonus != contracts[1].Bonus {
+		t.Fatal(p)
+	}
+}

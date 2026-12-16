@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0b141a" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Rift Run • Frostline</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="view"></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <header>
+        <div><b class="mark">///</b> FROSTLINE <small id="sector"></small></div>
+        <div id="sound"></div>
+        <div id="clock"></div>
+        <div id="profile"></div>
+      </header>
+      <section>
+        <small id="badge">PVPVE / EXTRACTION</small>
+        <div id="mode-bar" class="mode-bar">
+          <span id="mode-pill" class="mode-pill">CONNECTING…</span>
+          <span id="mode-hint" class="mode-hint"></span>
+        </div>
+        <h1>RIFT <em>RUN</em></h1>
+        <p id="info">
+          Hold F to loot. Reach a green gate and hold E to bank your haul. If
+          you die, rivals can take your pack.
+        </p>
+        <div id="p2p-banner" hidden>
+          <strong>Offline P2P · Max 10 Players:</strong> Stats stay local on
+          this device — progression &amp; shop are disabled for now.
+          <div id="p2p-lobby-stats"></div>
+        </div>
+        <div id="debrief" hidden></div>
+        <div class="p2p-actions">
+          <button id="drop" disabled>Connecting…</button>
+          <button id="p2p-open" type="button" class="p2p-btn sec">
+            Switch to Offline P2P
+          </button>
+        </div>
+        <div id="medals"></div>
+        <div id="identity"></div>
+        <div id="board" data-tab="raid">
+          <nav id="tabs">
+            <button value="raid" aria-pressed="true">Deploy</button
+            ><button value="gear">Loadout</button
+            ><button value="shop">Shop</button>
+          </nav>
+          <article id="raid">
+            <h2>WORLD <span>CHOOSE A ROUTE</span></h2>
+            <div id="Mode"></div>
+            <h2>CONTRACT <span>EXTRACT FOR BONUS</span></h2>
+            <div id="Mission"></div>
+            <div id="outfit"></div>
+          </article>
+          <article id="armory">
+            <h2>SUIT</h2>
+            <div id="Suit"></div>
+            <h2>ARMOR <span>SHOP TO UNLOCK</span></h2>
+            <div id="slots"></div>
+            <h2>WEAPON <span>STASH</span></h2>
+            <p>
+              Loaners are free. Every other pick risks one copy. Raid finds
+              appear here after extraction.
+            </p>
+            <div id="Gear"></div>
+          </article>
+          <article id="shop">
+            <h2>SHOP <span>PAY WITH AMBER</span></h2>
+            <p>Buy staples here. Exotic weapons only drop in raids.</p>
+            <h2>ARMOR <span>CHOOSE GRADE</span></h2>
+            <div id="plates"></div>
+            <h2>WEAPONS</h2>
+            <div id="market"></div>
+          </article>
+        </div>
+      </section>
+      <div id="tracker"></div>
+      <div id="pack"></div>
+      <div id="discovery"></div>
+      <div id="warning"></div>
+      <div id="death-banner" hidden>
+        <span id="death-tag">ELIMINATED</span>
+        <strong id="death-detail"></strong>
+        <div id="killcam-track" hidden><div id="killcam-fill"></div></div>
+        <button id="skip-killcam" type="button" hidden>Skip Kill-Cam</button>
+      </div>
+      <div id="spectate-bar" hidden>
+        <span id="watch-label"></span>
+        <button id="watch-prev" type="button">◀ Prev</button>
+        <button id="watch-next" type="button">Next ▶</button>
+        <button id="watch-exit" type="button">Exit to Debrief</button>
+      </div>
+      <aside>
+        <div id="meters"><span id="hp"></span><span id="shield"></span></div>
+        <span id="route"></span>
+      </aside>
+      <footer id="controls">
+        <span><kbd>R</kbd> Reload</span><span><kbd>1–8</kbd> Pack</span
+        ><span><kbd>0</kbd> Backup</span> <span><kbd>F</kbd> Equip</span
+        ><span><kbd>Q</kbd> Dash</span><span><kbd>V</kbd> Mute</span>
+        <span><kbd>A D</kbd> Move</span><span><kbd>SHIFT</kbd> Sprint</span>
+        <span><kbd>SPACE</kbd> Jump</span><span><kbd>RMB</kbd> Grapple</span>
+        <span><kbd>W S</kbd> Reel</span><span><kbd>LMB</kbd> Drill / fire</span>
+        <span><kbd>E</kbd> Extract</span><span><kbd>M</kbd> Map</span>
+      </footer>
+      <div id="rotate-hint" hidden>
+        <span>Rotate phone to landscape for best view</span>
+        <button id="rotate-dismiss" type="button">OK</button>
+      </div>
+      <dialog id="p2p-dialog" aria-labelledby="p2p-title">
+        <div class="p2p-head">
+          <h2 id="p2p-title">Offline P2P Multiplayer</h2>
+          <button id="p2p-close" type="button" class="sec">Close</button>
+        </div>
+        <div class="p2p-body">
+          <div class="p2p-notice">
+            Offline P2P · Up to 10 players on local Wi-Fi or hotspot. Stats stay
+            local on this device — progression &amp; shop are disabled for now.
+          </div>
+          <p id="p2p-status" hidden></p>
+          <div id="p2p-scan-wrap" class="p2p-col" hidden>
+            <video id="p2p-video" muted playsinline></video>
+            <button id="p2p-scan-cancel" type="button" class="sec">
+              Stop Camera
+            </button>
+          </div>
+          <div id="p2p-entry" class="p2p-col">
+            <label for="p2p-callsign">Pilot Callsign</label>
+            <input
+              id="p2p-callsign"
+              maxlength="18"
+              placeholder="Your callsign…"
+              autocomplete="off"
+            />
+            <div class="p2p-row">
+              <button id="p2p-start-host" type="button">
+                Play Solo / Host Room
+              </button>
+              <button id="p2p-start-join" type="button" class="sec">
+                Join Friend&apos;s Room
+              </button>
+            </div>
+            <div class="p2p-row">
+              <span id="p2p-stats-text"></span>
+              <button id="p2p-reset-stats" type="button" class="sec">
+                Reset Stats
+              </button>
+            </div>
+          </div>
+          <div id="p2p-host" class="p2p-col" hidden>
+            <div class="p2p-row">
+              <strong id="p2p-count">1 / 10 PLAYERS</strong>
+              <button id="p2p-add-peer" type="button">Add Player</button>
+              <button id="p2p-host-done" type="button" class="sec">
+                Back to Lobby
+              </button>
+            </div>
+            <ul id="p2p-peers"></ul>
+            <div id="p2p-offer-box" class="p2p-col" hidden>
+              <small>1. Show QR or send Offer code to joiner:</small>
+              <canvas id="p2p-offer-qr" class="p2p-qr"></canvas>
+              <textarea id="p2p-offer-code" readonly></textarea>
+              <div class="p2p-row">
+                <button id="p2p-copy-offer" type="button" class="sec">
+                  Copy Code
+                </button>
+                <button id="p2p-share-offer" type="button" class="sec" hidden>
+                  Share
+                </button>
+              </div>
+              <small>2. Scan or paste joiner&apos;s Answer code:</small>
+              <textarea
+                id="p2p-answer-input"
+                placeholder="Paste RIFT1: answer code…"
+              ></textarea>
+              <div class="p2p-row">
+                <button id="p2p-accept-answer" type="button">
+                  Connect Player
+                </button>
+                <button id="p2p-scan-answer" type="button" class="sec">
+                  Scan Answer QR
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="p2p-join" class="p2p-col" hidden>
+            <small>1. Scan Host&apos;s Offer QR or paste Offer code:</small>
+            <textarea
+              id="p2p-join-offer"
+              placeholder="Paste RIFT1: offer code…"
+            ></textarea>
+            <div class="p2p-row">
+              <button id="p2p-join-submit" type="button">Create Answer</button>
+              <button id="p2p-scan-offer" type="button" class="sec">
+                Scan Host QR
+              </button>
+            </div>
+            <div id="p2p-join-answer-box" class="p2p-col" hidden>
+              <small>2. Have Host scan this QR or paste your Answer:</small>
+              <canvas id="p2p-join-answer-qr" class="p2p-qr"></canvas>
+              <textarea id="p2p-join-answer-code" readonly></textarea>
+              <div class="p2p-row">
+                <button id="p2p-copy-answer" type="button" class="sec">
+                  Copy Code
+                </button>
+                <button id="p2p-share-answer" type="button" class="sec" hidden>
+                  Share
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="/client.ts"></script>
+  </body>
+</html>
