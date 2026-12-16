@@ -104,7 +104,10 @@ test("ipad touch UX and Vault Run multiplayer work together", async ({
     await pc.locator("#sector").innerText(),
   );
   await ipad.locator('.tbtn[data-key="KeyQ"]').tap();
-  await expect(ipad.locator("#tracker")).toContainText("dash");
+  await expect(ipad.locator('.tbtn[data-key="KeyQ"]')).toHaveAccessibleName(
+    "Dash",
+  );
+  await expect(ipad.locator("#tracker")).toContainText("Recover");
   await ipad.screenshot({ path: testInfo.outputPath("ipad.png") });
   await ipadCtx.close();
   await pcCtx.close();

@@ -140,15 +140,7 @@ export function tracker(f: Frame) {
     : task.Goal + " " + me.Progress + "/" + task.Target;
   const dash = me.Dash ? " " + Math.ceil(me.Dash / f.Hz) + "s" : " ready";
   if (document.body.classList.contains("touch")) {
-    return (
-      status +
-      "  /  " +
-      f.Tools[me.Gear].Name +
-      " · " +
-      magazine(f) +
-      "  /  dash" +
-      dash
-    );
+    return status;
   }
   return (
     status +

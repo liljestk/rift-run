@@ -157,8 +157,11 @@ Broken pieces are lost. Remaining pieces drop at their current durability and re
 - A generated Service Worker (`scripts/gen-sw.mjs` → `web/dist/sw.js`) and `manifest.webmanifest` cache static assets
   and `sim.wasm` for offline PWA launch; relative asset paths (`./`) and optional `RIFT_TLS_CERT`/`RIFT_TLS_KEY` in
   `main.go` support both static HTTPS hosting and local LAN HTTPS.
-- Phone UI (`web/phone.css`, `web/touch.ts`) tunes compact touch pads, safe-area HUD, and a dismissible portrait
-  rotate hint for mobile screens while keeping desktop mouse/keyboard unchanged.
+- Touch play fills the available viewport. web/viewport.ts follows the pilot within the 160 × 90 snapshot,
+  cropping at a uniform scale. Aim uses the translated playfield rectangle. The native overlay draws
+  world markers in that same transform and keeps navigation, map and HUD in screen coordinates.
+  The active item opens the pack, dash shows its
+  cooldown, and fullscreen is optional on supported browsers. Desktop retains its full 16:9 view.
 
 ### Shared controls and touch assistance
 
@@ -168,3 +171,9 @@ each tick, collecting at most one eligible cache. The first find equips when idl
 keep the current selection. Empty magazines reload as usual. An exhausted weapon switches to the backup on touch.
 Drag farther to sprint, tap a pack slot to equip, and hold the contextual Exit control at a gate to extract.
 Keyboard players retain manual pickup, selection and extraction.
+
+The floating left stick jumps on an upward flick. After 230 ms held up, or on a downward pull,
+Go tries an overhead grapple, favoring the movement direction. It checks a bounded fan against
+the normal reach and first-solid rules, independently of firing. Up and down reel, neutral holds
+and lifting the left thumb releases. The right stick aims relative to the pilot and fires outside
+a six-pixel dead zone. Direct touches on the world still aim and fire. Dash stays separate.

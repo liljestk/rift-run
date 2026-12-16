@@ -121,9 +121,17 @@ function beacon(
   h: number,
   d: number,
 ) {
-  const t = Math.min((w / 2 - 48) / Math.abs(dx), (h / 2 - 56) / Math.abs(dy));
+  const touch = document.body.classList.contains("touch");
+  const inset = touch && h < 390 ? 160 : 48;
+  const t = Math.min(
+    (w / 2 - inset) / Math.abs(dx),
+    (h / 2 - 56) / Math.abs(dy),
+  );
   c.save();
   c.translate(w / 2 + dx * t, h / 2 + dy * t);
+  if (touch) {
+    c.scale(0.74, 0.74);
+  }
   c.save();
   c.rotate(Math.atan2(dy, dx));
   panel(c, gold, 15, -6, 26, 0, 15, 6);
@@ -147,18 +155,19 @@ function beacon(
 export function bossMarkers(
   c: Paint,
   b: NonNullable<Frame["Boss"]>,
-  eye: Point,
+  center: Point,
   focus: Point,
   w: number,
   h: number,
   now: number,
+  pixelsPerTile: number,
 ) {
-  const dx = b.X - eye.X - 80,
-    dy = b.Y - eye.Y - 45;
+  const dx = (b.X - center.X) * pixelsPerTile;
+  const dy = (b.Y - center.Y) * pixelsPerTile;
   const distance = Math.hypot(b.X - focus.X, b.Y - focus.Y);
-  const outside = Math.abs(dx) > 80 || Math.abs(dy) > 45;
+  const outside = Math.abs(dx) > w / 2 || Math.abs(dy) > h / 2;
   if (outside) {
-    beacon(c, (dx * w) / 160, (dy * h) / 90, w, h, distance);
+    beacon(c, dx, dy, w, h, distance);
   }
   if (outside && distance > 140) {
     return;
@@ -166,7 +175,14 @@ export function bossMarkers(
   const width = Math.min(340, w * 0.44);
   const rage = b.Phase === 2;
   c.save();
-  c.translate(w / 2, h * 0.106 + 43);
+  c.translate(
+    w / 2,
+    document.body.classList.contains("touch")
+      ? w <= 580
+        ? 123
+        : 79
+      : h * 0.106 + 43,
+  );
   c.fillStyle = "#100e20e8";
   c.fillRect(-width / 2 - 7, -14, width + 14, 31);
   c.textAlign = "center";

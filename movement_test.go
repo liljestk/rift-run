@@ -65,3 +65,49 @@ func TestLanding(t *testing.T) {
 		}
 	}
 }
+
+func TestClimbIndependentOfFire(t *testing.T) {
+	r := rig()
+	p := Pilot{Point: Point{40, 50}, HP: 100}
+	for x := 20; x < 65; x++ {
+		r.Rows[30][x] = '#'
+	}
+	aim := Point{10, 55}
+	p.input = Input{Aim: aim, Fire: true, Right: true, Climb: true}
+	p.controls(r.World)
+	if p.Anchor != nil {
+		t.Fatal("unassisted climb")
+	}
+	p.input.Assist = true
+	p.controls(r.World)
+	if p.Anchor == nil || p.Anchor.X <= p.X || p.Anchor.Y >= 31 || p.input.Aim != aim {
+		t.Fatal("climb interfered with aim", p.Anchor)
+	}
+	length := p.Length
+	p.input.Down = true
+	p.tension()
+	if p.Length <= length {
+		t.Fatal("did not pay out rope")
+	}
+	p.input.Climb = false
+	p.controls(r.World)
+	if p.Anchor != nil {
+		t.Fatal("stick release failed")
+	}
+	p.input.Climb = true
+	p.input.Right = false
+	p.controls(r.World)
+	if p.Anchor == nil || p.Anchor.X != p.X {
+		t.Fatal("vertical climb missed")
+	}
+}
+
+func TestClimbOpenSky(t *testing.T) {
+	r := rig()
+	p := Pilot{Point: Point{40, 50}}
+	p.input = Input{Assist: true, Climb: true}
+	p.controls(r.World)
+	if p.Anchor != nil {
+		t.Fatal("attached to boundary")
+	}
+}

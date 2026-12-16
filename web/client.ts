@@ -12,6 +12,7 @@ import { cues, toggle, enableSound } from "./sound";
 import { sample } from "./motion";
 import { createView, type Frame } from "./scene";
 import { initProfile } from "./profile";
+import { followAim } from "./aim_stick";
 import { initTouch } from "./touch";
 import { createServerTransport, type GameTransport } from "./transport";
 import { initP2PUI } from "./p2p_ui";
@@ -19,6 +20,7 @@ import { element, label, syncP2PChrome, updateHud, type HudState } from "./hud";
 import * as spectate from "./spectate";
 import "./console.css";
 import "./phone.css";
+import "./field.css";
 
 const canvas = element<HTMLCanvasElement>("canvas");
 const render = createView(canvas);
@@ -44,7 +46,7 @@ initTouch({
   keys,
   aim,
   setFire: (on) => (firing = on),
-  setHook: (on) => (hooking = on),
+
   send: () => send(),
   enableSound,
 });
@@ -121,6 +123,9 @@ function send(Join = false) {
   if (!transport) {
     return;
   }
+  if (latest) {
+    followAim(aim, latest.Players[latest.ID], origin);
+  }
   const payload = JSON.stringify({
     ...selection,
     Armor: transport.mode === "server" ? armor : [0, 0, 0],
@@ -138,7 +143,8 @@ function send(Join = false) {
     Down: keys.has("KeyS"),
     Fire: firing,
     Hook: hooking,
-    Jump: keys.has("Space"),
+    Jump: keys.has("Space") || keys.has("Flick"),
+    Climb: keys.has("Climb"),
     Use: keys.has("KeyE"),
     Boost: keys.has("ShiftLeft") || keys.has("ShiftRight"),
     Aim: { X: aim.X + origin.X, Y: aim.Y + origin.Y },
@@ -211,7 +217,11 @@ function target(e: MouseEvent) {
   aim.X = ((e.clientX - box.left) * 160) / box.width;
   aim.Y = ((e.clientY - box.top) * 90) / box.height;
 }
-canvas.onpointermove = target;
+canvas.onpointermove = (e) => {
+  if (e.pointerType !== "touch") {
+    target(e);
+  }
+};
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onmousedown = (e) => {
   target(e);

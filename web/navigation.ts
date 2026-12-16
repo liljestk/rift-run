@@ -52,8 +52,53 @@ function drawStrip(
 
 export function navigation(c: Paint, f: Frame, showMap: boolean, now: number) {
   const me = f.Players[f.ID];
-  if (me.Status !== "live") {
+  if (document.body.classList.contains("touch") || me.Status !== "live") {
     return;
   }
   drawStrip(c, f, me, showMap, now);
+}
+
+export function touchMap(
+  c: Paint,
+  f: Frame,
+  now: number,
+  w: number,
+  h: number,
+) {
+  const me = f.Players[f.ID];
+  const zoom = Math.min(1.35, (w - (w > 580 ? 280 : 32)) / 480);
+  const gate = Math.round(Math.hypot(me.X - f.Exit.X, me.Y - f.Exit.Y));
+  c.save();
+  c.translate(w / 2, h / 2);
+  c.fillStyle = "#07182ff5";
+  c.beginPath();
+  c.roundRect(
+    -240 * zoom - 8,
+    -26 * zoom - 25,
+    480 * zoom + 16,
+    52 * zoom + 50,
+    12,
+  );
+  c.fill();
+  c.textAlign = "center";
+  c.font = '700 12px "Space Grotesk",sans-serif';
+  c.fillStyle = "#83edff";
+  c.fillText(
+    (f.Compact ? "Vault Run" : "Frontier") + "   /   " + f.Online + " online",
+    0,
+    -26 * zoom - 8,
+  );
+  c.fillStyle = "#84ffd4";
+  c.fillText(
+    "◆ You     • Gates     /     Nearest gate " + gate + " tiles",
+    0,
+    26 * zoom + 16,
+  );
+  c.restore();
+  c.save();
+  c.translate(w / 2, h / 2);
+  c.scale(zoom, zoom);
+  c.translate(-458, -241);
+  drawStrip(c, f, f.Players[f.ID], true, now);
+  c.restore();
 }

@@ -1,7 +1,9 @@
 // Native-DPI 2D overlay for crisp icon-first world markers, pointers and callsigns.
 import { bossMarkers } from "./boss";
 import { drawPilotsOverlay } from "./actors";
-import { height, scale, width } from "./art";
+import { scale } from "./art";
+import { viewport, syncOverlay } from "./viewport";
+import { touchMap } from "./navigation";
 import {
   drawCachePip,
   drawCallsign,
@@ -159,7 +161,11 @@ function drawActorsOverlay(
     drawCoreMarker(ctx, pt.x, pt.y, now);
   }
   for (const [id, p] of Object.entries(f.Players)) {
-    if (p.Status !== "live" || !p.Name) {
+    if (
+      p.Status !== "live" ||
+      !p.Name ||
+      (id === f.ID && document.body.classList.contains("touch"))
+    ) {
       continue;
     }
     const pt = project(p.X, p.Y, eye, kick, sx, sy, scale);
@@ -167,47 +173,11 @@ function drawActorsOverlay(
   }
 }
 
-type OverlayState = { lastW: number; lastH: number; cleared: boolean };
-
-function syncOverlay(
-  overlay: HTMLCanvasElement,
-  ctx: Paint,
-  state: OverlayState,
-  visible: boolean,
-) {
-  if (!visible) {
-    if (!state.cleared) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, overlay.width, overlay.height);
-      state.cleared = true;
-    }
-    return null;
-  }
-  const cssW = overlay.clientWidth;
-  const cssH = overlay.clientHeight;
-  if (cssW <= 0 || cssH <= 0) {
-    return null;
-  }
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  const pw = Math.round(cssW * dpr);
-  const ph = Math.round(cssH * dpr);
-  if (pw !== state.lastW || ph !== state.lastH) {
-    overlay.width = pw;
-    overlay.height = ph;
-    state.lastW = pw;
-    state.lastH = ph;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cssW, cssH);
-  state.cleared = false;
-  return { cssW, cssH };
-}
-
 export function createMarkers(view: HTMLCanvasElement) {
   const overlay =
     view.parentElement?.querySelector<HTMLCanvasElement>("#overlay");
   const ctx = overlay?.getContext("2d");
-  const state: OverlayState = { lastW: 0, lastH: 0, cleared: true };
+  const state = { lastW: 0, lastH: 0, cleared: true };
 
   return (
     f: Frame,
@@ -225,20 +195,32 @@ export function createMarkers(view: HTMLCanvasElement) {
     if (!size) {
       return;
     }
-    const sx = size.cssW / width;
-    const sy = size.cssH / height;
+    const { cssW: w, cssH: h } = size;
+    const { x, y, sx, sy, touch, focus } = viewport(view, f, eye, w, h);
+    ctx.save();
+    ctx.translate(x, y);
     const live = f.Players[f.ID].Status === "live";
     drawPilotsOverlay(ctx, f, eye, kick, sx, sy, now, aim);
     drawGatesOverlay(ctx, f, eye, kick, sx, sy, live);
     drawCachesOverlay(ctx, f, eye, kick, sx, sy, live);
     drawActorsOverlay(ctx, f, eye, kick, sx, sy, now);
+    ctx.restore();
+    if (touch && showMap && live) {
+      touchMap(ctx, f, now, w, h);
+    }
     if (!showMap && f.Boss) {
-      const me = f.Players[f.ID];
-      const focus = f.Players[me.WatchID ?? ""] ?? me;
-      bossMarkers(ctx, f.Boss, eye, focus, size.cssW, size.cssH, now);
+      const center = {
+        X: eye.X + (w / 2 - x) / (sx * scale),
+        Y: eye.Y + (h / 2 - y) / (sy * scale),
+      };
+      bossMarkers(ctx, f.Boss, center, focus, w, h, now, sx * scale);
     }
     if (live && !showMap) {
-      drawEdgePointers(ctx, f, now, size.cssW, size.cssH);
+      const inset = touch && h < 390 ? 105 : 0;
+      ctx.save();
+      ctx.translate(inset, 0);
+      drawEdgePointers(ctx, f, now, w - 2 * inset, h);
+      ctx.restore();
     }
   };
 }

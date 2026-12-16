@@ -86,7 +86,12 @@ function updateHeader(f: Frame, isP2P: boolean) {
   const clock = new Date(Math.ceil(f.Ticks / f.Hz) * 1000)
     .toISOString()
     .slice(14, 19);
-  label("#clock", online + "    /    " + clock);
+  label(
+    "#clock",
+    document.body.matches(".touch.live") && innerWidth < 940
+      ? clock
+      : online + "    /    " + clock,
+  );
 }
 
 function updateStore(
@@ -146,6 +151,8 @@ function refreshLobby(
   }
   const wasActive = st.lastStatus === "live" || st.lastStatus === "spectating";
   st.lastStatus = me.Status;
+  document.body.classList.remove("pack-open");
+  element("#kit").setAttribute("aria-expanded", "false");
   recordP2POutcome(me, transport?.mode !== "server", wasActive && !live, st);
   const button = element<HTMLButtonElement>("#drop");
   button.disabled = false;

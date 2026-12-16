@@ -40,6 +40,7 @@
         <div id="debrief" hidden></div>
         <div class="p2p-actions">
           <button id="drop" disabled>Connecting…</button>
+          <button type="button" id="expand" hidden>Fullscreen</button>
           <button id="p2p-open" type="button" class="p2p-btn sec">
             Switch to Offline P2P
           </button>
@@ -110,10 +111,14 @@
         <span><kbd>W S</kbd> Reel</span><span><kbd>LMB</kbd> Drill / fire</span>
         <span><kbd>E</kbd> Extract</span><span><kbd>M</kbd> Map</span>
       </footer>
-      <div id="rotate-hint" hidden>
-        <span>Rotate phone to landscape for best view</span>
-        <button id="rotate-dismiss" type="button">OK</button>
-      </div>
+      <button
+        id="kit"
+        aria-label="Pack"
+        aria-expanded="false"
+        aria-controls="pack"
+      >
+        <strong></strong><span></span>
+      </button>
       <dialog id="p2p-dialog" aria-labelledby="p2p-title">
         <div class="p2p-head">
           <h2 id="p2p-title">Offline P2P Multiplayer</h2>

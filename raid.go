@@ -22,7 +22,7 @@ type Input struct {
 	Select                                                          int
 	Mode, Buy                                                       int
 	Mission, Gear, Suit                                             int
-	Pick, Assist                                                    bool
+	Pick, Assist, Climb                                             bool
 	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join bool
 	Aim                                                             Point
 }

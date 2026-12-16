@@ -1,0 +1,211 @@
+/* Fit the world by cropping the long axis. Keep the HUD and marker surface at screen resolution. */
+.touch:is(.live, .watching) #view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(100vw, 177.778dvh, 880px);
+  height: auto;
+}
+body:not(.live, .watching) #view {
+  transform: none !important;
+}
+.touch:is(.live, .watching) #overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+#kit {
+  display: none;
+}
+.touch.live {
+  --top: max(6px, env(safe-area-inset-top));
+  --left: max(8px, env(safe-area-inset-left));
+  --right: max(8px, env(safe-area-inset-right));
+  --hud: linear-gradient(135deg, #0b2138ed, #061323c9);
+  --rim-light: 1px solid #c1e9ff5e;
+  --tray: clamp(84px, 16vw, 144px);
+}
+.touch.live header {
+  height: 80px;
+  background: linear-gradient(#04112377, transparent);
+}
+.touch.live header > div:not(#clock) {
+  display: none;
+}
+.touch.live #clock {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  background: var(--hud);
+  padding: 4px 12px;
+  font:
+    italic 900 21px/1 "Barlow Condensed",
+    sans-serif;
+  border-radius: 10px;
+  letter-spacing: 0.04em;
+}
+.touch.live aside {
+  top: var(--top);
+  left: var(--left);
+  bottom: auto;
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
+  background: var(--hud);
+  border: var(--rim-light);
+  border-radius: 12px;
+  padding: 6px 9px;
+  font:
+    700 11px/1.1 "Space Grotesk",
+    sans-serif;
+  letter-spacing: 0;
+}
+.touch.live #meters {
+  min-width: 0;
+  width: clamp(93px, 17vw, 160px);
+}
+.touch.live #meters span {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.touch.live #meters span::after {
+  flex: 1;
+  margin-left: 5px;
+  width: auto;
+  height: 7px;
+}
+.touch.live #route {
+  font-size: 10px;
+  color: #ffdc81;
+}
+.touch.live #tracker {
+  top: calc(var(--top) + 32px);
+  width: max-content;
+  max-width: calc(100vw - 2 * (var(--right) + var(--tray) + 58px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 3px 8px;
+  font:
+    700 11px/1.15 "Space Grotesk",
+    sans-serif;
+  background: #071a30b8;
+}
+.touch.live #warning {
+  top: calc(var(--top) + 58px);
+  font-size: 10px;
+}
+.touch.live #kit {
+  display: grid;
+  position: absolute;
+  z-index: 5;
+  right: calc(var(--right) + 50px);
+  top: var(--top);
+  width: var(--tray);
+  height: 44px;
+  clip-path: none;
+  border-radius: 12px;
+  background: var(--hud);
+  border: var(--rim-light);
+  padding: 5px 16px 5px 7px;
+  font:
+    700 12px/1.2 "Space Grotesk",
+    sans-serif;
+  color: white;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+#kit::after {
+  content: "⌄";
+  right: 5px;
+  align-self: center;
+  color: #85ecff;
+}
+#kit strong,
+#kit span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#kit span {
+  color: var(--ice);
+  font-size: 11px;
+}
+.touch.live #pack {
+  display: none;
+  right: var(--right);
+  top: calc(var(--top) + 48px);
+  width: min(230px, 58vw);
+  max-height: calc(100dvh - var(--top) - 62px);
+  overflow: auto;
+  z-index: 6;
+  background: #071526fa;
+  border: var(--rim-light);
+  border-radius: 12px;
+  padding: 5px;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.touch.live.pack-open #pack {
+  display: grid;
+}
+.touch.live.pack-open #pad-actions,
+.touch.live.pack-open [data-key="KeyE"] {
+  visibility: hidden;
+}
+.touch.live #pack div {
+  font-size: 12px;
+  min-height: 44px;
+}
+.touch.live #pack span {
+  display: block;
+}
+.touch.live #discovery {
+  top: auto;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 40%;
+  max-width: 29vw;
+  padding: 5px 9px;
+}
+.touch.live #discovery span {
+  display: none;
+}
+.touch.live #discovery strong {
+  font-size: 13px;
+}
+@media (max-width: 580px) {
+  .touch.live #tracker {
+    top: calc(var(--top) + 74px);
+    max-width: 85vw;
+  }
+  .touch.live #warning {
+    top: calc(var(--top) + 99px);
+  }
+  .touch.live #route {
+    max-width: 97px;
+  }
+  .touch.live #discovery {
+    top: 22%;
+    bottom: auto;
+    left: 6%;
+    max-width: 84vw;
+  }
+}
+@media (max-width: 365px) {
+  .touch.live {
+    --tray: 72px;
+  }
+  .touch.live #meters {
+    width: 86px;
+  }
+  .touch.live #clock {
+    left: 48%;
+    font-size: 18px;
+    padding: 5px 6px;
+  }
+}

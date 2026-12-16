@@ -27,7 +27,10 @@ type movement struct {
 
 // Stop at the first occupied tile along the aim ray, excluding world boundaries.
 func (p *Pilot) cast(w World) {
-	dx, dy := p.input.Aim.X-p.X, p.input.Aim.Y-p.Y
+	p.castRay(w, p.input.Aim.X-p.X, p.input.Aim.Y-p.Y)
+}
+
+func (p *Pilot) castRay(w World, dx, dy float64) {
 	d := math.Hypot(dx, dy)
 	if d < .01 {
 		return
@@ -46,15 +49,44 @@ func (p *Pilot) cast(w World) {
 	}
 }
 
-func (p *Pilot) controls(w World) {
+// A touch climb probes a bounded fan, independently of the firing direction.
+func (p *Pilot) climb(w World) {
+	dir := axis(p.input.Right, p.input.Left)
+	if dir == 0 {
+		p.castRay(w, 0, -1)
+		if p.Anchor != nil {
+			return
+		}
+		dir = 1
+	}
+	for _, slope := range [...]float64{.58, .25, 1, 0, 1.6, -.25, -.58, -1} {
+		p.castRay(w, dir*slope, -1)
+		if p.Anchor != nil {
+			return
+		}
+	}
+}
+
+func (p *Pilot) grapple(w World) {
 	in := p.input
-	if !in.Hook || p.Anchor != nil && !w.solid(p.Anchor.X, p.Anchor.Y) {
+	assisted := in.Assist && in.Climb
+	held := in.Hook || assisted
+	if !held || p.Anchor != nil && !w.solid(p.Anchor.X, p.Anchor.Y) {
 		p.Anchor = nil
 	}
-	if in.Hook && !p.hooked {
-		p.cast(w)
+	if held && !p.hooked {
+		if assisted {
+			p.climb(w)
+		} else {
+			p.cast(w)
+		}
 	}
-	p.hooked = in.Hook
+	p.hooked = held
+}
+
+func (p *Pilot) controls(w World) {
+	in := p.input
+	p.grapple(w)
 	if p.Grounded {
 		p.grace = 4
 	} else {
