@@ -50,7 +50,7 @@ func deploy(in Input, profile Profile) Pilot {
 func (r *Raid) equipment(p *Pilot) {
 	pick := p.input.Pick && !p.picking
 	p.picking = p.input.Pick && p.picking
-	if pick {
+	if pick || p.input.Assist {
 		before := len(r.Caches)
 		r.pickup(p)
 		p.picking = before > len(r.Caches)

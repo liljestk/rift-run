@@ -139,6 +139,17 @@ export function tracker(f: Frame) {
     ? "Extract for +" + me.Bonus + " ◆"
     : task.Goal + " " + me.Progress + "/" + task.Target;
   const dash = me.Dash ? " " + Math.ceil(me.Dash / f.Hz) + "s" : " ready";
+  if (document.body.classList.contains("touch")) {
+    return (
+      status +
+      "  /  " +
+      f.Tools[me.Gear].Name +
+      " · " +
+      magazine(f) +
+      "  /  dash" +
+      dash
+    );
+  }
   return (
     status +
     "   /   " +
@@ -161,5 +172,8 @@ export function objective(f: Frame) {
   if (Math.hypot(me.X - f.Exit.X, me.Y - f.Exit.Y) >= 8) {
     return "Reach extraction";
   }
-  return "Hold E  " + Math.floor((100 * me.Hold) / f.HoldTicks) + "%";
+  const action = document.body.classList.contains("touch")
+    ? "Hold exit "
+    : "Hold E  ";
+  return action + Math.floor((100 * me.Hold) / f.HoldTicks) + "%";
 }

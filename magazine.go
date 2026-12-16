@@ -57,6 +57,12 @@ func (p *Pilot) charge(t Tool) bool {
 
 func (r *Raid) fire(p *Pilot) {
 	p.selectSlot()
+	if p.input.Assist && p.Slot > 0 && tools[p.Gear].Clip > 0 {
+		m := p.Ammo[p.Slot-1]
+		if m.Loaded+m.Reserve == 0 {
+			p.Slot, p.Gear = 0, p.Backup
+		}
+	}
 	if p.cooling > 0 {
 		p.cooling--
 	}

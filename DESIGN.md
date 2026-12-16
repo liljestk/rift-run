@@ -159,3 +159,12 @@ Broken pieces are lost. Remaining pieces drop at their current durability and re
   `main.go` support both static HTTPS hosting and local LAN HTTPS.
 - Phone UI (`web/phone.css`, `web/touch.ts`) tunes compact touch pads, safe-area HUD, and a dismissible portrait
   rotate hint for mobile screens while keeping desktop mouse/keyboard unchanged.
+
+### Shared controls and touch assistance
+
+Desktop and touch share the pale blue lobby, outlined cards, cyan selection highlights and gold deployment action.
+Touch sends an Assist intent. Go checks the normal pickup radius, solid terrain, armor strength and pack limit
+each tick, collecting at most one eligible cache. The first find equips when idle. Later finds and finds while firing
+keep the current selection. Empty magazines reload as usual. An exhausted weapon switches to the backup on touch.
+Drag farther to sprint, tap a pack slot to equip, and hold the contextual Exit control at a gate to extract.
+Keyboard players retain manual pickup, selection and extraction.

@@ -62,3 +62,29 @@ func TestBlackout(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestAssistRecovery(t *testing.T) {
+	r := newRaid(40)
+	p := deploy(Input{}, Profile{})
+	p.Point = r.Caches[0].Point
+	p.input.Assist = true
+	r.Caches = []Cache{{Point: p.Point, Gear: 20}, {Point: p.Point, Gear: 21}}
+	r.equipment(&p)
+	if p.Gear != 20 || p.Finds != 1 {
+		t.Fatal("first find was not equipped", p)
+	}
+	r.equipment(&p)
+	if p.Gear != 20 || p.Finds != 2 || p.Slot != 1 {
+		t.Fatal("second find interrupted active slot", p)
+	}
+	p.Ammo[0] = Magazine{Reserve: 1}
+	r.fire(&p)
+	if p.Slot != 1 || p.Ammo[0].Wait == 0 {
+		t.Fatal("reserve should reload", p)
+	}
+	p.Ammo[0] = Magazine{}
+	r.fire(&p)
+	if p.Gear != p.Backup || p.Slot != 0 {
+		t.Fatal("empty magazine without reserve should fall back", p)
+	}
+}

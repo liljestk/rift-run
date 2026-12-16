@@ -1,6 +1,6 @@
 // Multi-touch controller for iPad, tablets, and phones. Keeps desktop keyboard/mouse clean.
+import { buttons, icon } from "./touch_actions";
 import "./touch.css";
-import "./phone.css";
 
 type TouchAPI = {
   canvas: HTMLCanvasElement;
@@ -11,16 +11,6 @@ type TouchAPI = {
   send: () => void;
   enableSound: () => void;
 };
-
-const buttons: [string, string][] = [
-  ["KeyF", "PICK"],
-  ["KeyE", "EXT"],
-  ["KeyR", "RLD"],
-  ["KeyQ", "DASH"],
-  ["Hook", "HOOK"],
-  ["Space", "JUMP"],
-  ["KeyM", "MAP"],
-];
 
 function activateTouch() {
   document.body.classList.add("touch");
@@ -101,7 +91,6 @@ function wireStick(pad: HTMLElement, nub: HTMLElement, api: TouchAPI) {
 }
 
 function wireButton(btn: HTMLButtonElement, code: string, api: TouchAPI) {
-  let mapOn = false;
   const set = (on: boolean) => {
     btn.classList.toggle("on", on);
     if (code === "Hook") {
@@ -118,8 +107,7 @@ function wireButton(btn: HTMLButtonElement, code: string, api: TouchAPI) {
     api.enableSound();
     activateTouch();
     if (code === "KeyM") {
-      mapOn = !mapOn;
-      set(mapOn);
+      set(!api.keys.has(code));
       return;
     }
     btn.setPointerCapture(e.pointerId);
@@ -132,6 +120,7 @@ function wireButton(btn: HTMLButtonElement, code: string, api: TouchAPI) {
   };
   btn.onpointerup = off;
   btn.onpointercancel = off;
+  btn.onlostpointercapture = off;
 }
 
 function wireCanvas(api: TouchAPI) {
@@ -177,7 +166,7 @@ function wirePack(api: TouchAPI) {
   if (!pack) {
     return;
   }
-  pack.addEventListener("pointerdown", (e) => {
+  pack.addEventListener("click", (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-slot]");
     if (!row?.dataset.slot) {
       return;
@@ -193,9 +182,15 @@ function wirePack(api: TouchAPI) {
 export function initTouch(api: TouchAPI) {
   if (
     window.matchMedia("(pointer: coarse)").matches ||
-    navigator.maxTouchPoints > 0
+    (navigator.maxTouchPoints > 0 &&
+      !window.matchMedia("(pointer: fine)").matches)
   ) {
     activateTouch();
+    const info = document.getElementById("info");
+    if (info) {
+      info.textContent =
+        "Drag to move and sprint. Touch the world to aim and fire. Loot and reload automatically. Hold Exit at a green gate to bank your haul.";
+    }
   }
   const main = document.querySelector("main");
   if (!main) {
@@ -210,14 +205,16 @@ export function initTouch(api: TouchAPI) {
   pad.append(nub);
   const actions = document.createElement("div");
   actions.id = "pad-actions";
-  for (const [code, label] of buttons) {
+  for (const [code, label, path] of buttons) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tbtn";
     btn.dataset.key = code;
-    btn.textContent = label;
+    btn.setAttribute("aria-label", label);
+    btn.append(icon(path), label);
+    btn.hidden = code === "KeyE";
     wireButton(btn, code, api);
-    actions.append(btn);
+    (code === "KeyM" || code === "KeyE" ? ui : actions).append(btn);
   }
   ui.append(pad, actions);
   main.append(ui);

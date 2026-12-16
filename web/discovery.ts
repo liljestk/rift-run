@@ -37,10 +37,11 @@ export function discovery(f: Frame, prior?: Frame) {
   ) {
     return;
   }
-  const t = f.Tools[me.Gear];
+  const slot = me.Bag?.length ?? 0;
+  const t = f.Tools[me.Bag?.[slot - 1] ?? me.Gear];
   node.style.setProperty("--tier", t.Color);
   const header = document.createElement("small");
-  header.textContent = t.Grade.toUpperCase() + "   /   SLOT " + me.Slot;
+  header.textContent = t.Grade.toUpperCase() + "   /   SLOT " + slot;
   const name = document.createElement("strong");
   name.textContent = t.Name;
   const stats = document.createElement("span");

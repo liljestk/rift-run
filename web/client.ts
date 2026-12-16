@@ -17,6 +17,8 @@ import { createServerTransport, type GameTransport } from "./transport";
 import { initP2PUI } from "./p2p_ui";
 import { element, label, syncP2PChrome, updateHud, type HudState } from "./hud";
 import * as spectate from "./spectate";
+import "./console.css";
+import "./phone.css";
 
 const canvas = element<HTMLCanvasElement>("canvas");
 const render = createView(canvas);
@@ -123,6 +125,7 @@ function send(Join = false) {
     ...selection,
     Armor: transport.mode === "server" ? armor : [0, 0, 0],
     Dash: keys.has("KeyQ"),
+    Assist: document.body.classList.contains("touch"),
     Pick: keys.has("KeyF"),
     Reload: keys.has("KeyR"),
     Select:

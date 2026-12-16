@@ -129,7 +129,12 @@ func (r *Raid) pickup(p *Pilot) {
 			if len(p.Bag) >= bagLimit {
 				continue
 			}
+			slot, gear := p.Slot, p.Gear
 			p.pack(c.Gear, c.Remaining)
+			// Only auto-equip the first find, and never interrupt a shot.
+			if p.input.Assist && !p.input.Pick && (p.input.Fire || len(p.Bag) > 1) {
+				p.Slot, p.Gear = slot, gear
+			}
 			p.Finds++
 		}
 		p.Cargo += c.Amber

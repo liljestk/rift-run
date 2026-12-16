@@ -5,6 +5,7 @@ import { pack } from "./discovery";
 import { recordRun } from "./p2p_stats";
 import type { Frame } from "./scene";
 import * as spectate from "./spectate";
+import { updateTouch } from "./touch_actions";
 import { market } from "./store";
 import type { GameTransport } from "./transport";
 
@@ -166,6 +167,7 @@ function updateLiveBars(f: Frame, live: boolean) {
   const me = f.Players[f.ID];
   if (live) {
     vitals(f);
+    updateTouch(f);
   }
   const rope = me.Anchor ? "  /  ROPE " + Math.round(me.Length) : "";
   label(

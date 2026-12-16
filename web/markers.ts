@@ -57,7 +57,10 @@ function drawGatesOverlay(
   live: boolean,
 ) {
   const me = f.Players[f.ID];
-  const hasHaul = live && (me.Cargo > 0 || Boolean(me.Bag?.length));
+  const hasHaul =
+    live &&
+    !document.body.classList.contains("touch") &&
+    (me.Cargo > 0 || Boolean(me.Bag?.length) || me.Armor.some(Boolean));
   for (const g of f.Gates) {
     if (Math.abs(g.X - eye.X - 80) >= 95 || Math.abs(g.Y - eye.Y - 45) >= 60) {
       continue;
@@ -89,7 +92,7 @@ function drawCachesOverlay(
     }
     const pt = project(cache.X, cache.Y, eye, kick, sx, sy, scale);
     const info = cacheInfo(cache, f);
-    if (live && dist <= 4.2) {
+    if (live && dist <= 4.2 && !document.body.classList.contains("touch")) {
       drawKeyPrompt(c, pt.x, pt.y - 20 * sy, "F", info.title, info.color);
     } else {
       drawCachePip(c, pt.x, pt.y - 16 * sy, info.kind, info.color, info.rare);
