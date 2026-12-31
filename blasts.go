@@ -23,6 +23,7 @@ func (r *Raid) detonate(s *Shot) {
 			r.spawnShot(s.owner, s.Point, s.Gear, a+float64(i)*spread, true)
 		}
 	}
+	r.extinguishTorches(s.Point, float64(radius)+1)
 	r.triggerSourcesBy(s.Point, radius, s.owner)
 	r.craterBy(s.Point, radius, s.owner)
 	r.splash(s, float64(radius)+2, t)
@@ -35,6 +36,7 @@ func (r *Raid) crater(at Point, radius int) {
 func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 	removed := 0
 	rSq := float64(radius * radius)
+	wakeR := r.biomeWakeRadius(at, radius)
 	for y := max(0, int(at.Y)-radius); y <= min(r.H-1, int(at.Y)+radius); y++ {
 		dy := float64(y) + .5 - at.Y
 		dy2 := dy * dy
@@ -47,7 +49,7 @@ func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 				removed++
 			}
 			r.Rows[y][x] = '.'
-			for i := -1; i <= 1; i++ {
+			for i := -wakeR; i <= wakeR; i++ {
 				r.wake(x+i, y-1)
 			}
 		}
@@ -56,6 +58,7 @@ func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 	if radius >= 4 && removed >= 6 {
 		r.ejectBy(at, radius, owner)
 	}
+	r.biomeBlastHeat(at, radius)
 }
 
 // miniDamage scales split sub-munitions; ricochetBonus rewards banked Skipper shots.

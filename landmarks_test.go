@@ -41,8 +41,10 @@ func checkSupplies(t *testing.T, w World, i int, area districtSurvey) {
 			t.Fatal("bad landmark", w.Seed, site)
 		}
 		found := slices.ContainsFunc(w.Caches, func(c Cache) bool {
-			return c.Point == site.Point && c.Amber > 0 &&
-				slices.ContainsFunc(w.rotation, func(id int) bool { return (id-legacy)/(patterns*perks) == (c.Gear-legacy)/(patterns*perks) }) && tools[c.Gear].Pattern == 0
+			return c.Point == site.Point && c.Amber > 0 && tools[c.Gear].Pattern == 0 &&
+				slices.ContainsFunc(w.rotation, func(id int) bool {
+					return (id-legacy)/(patterns*perks) == (c.Gear-legacy)/(patterns*perks)
+				})
 		})
 		if !found {
 			t.Fatal("missing supply", w.Seed, site)

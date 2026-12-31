@@ -140,6 +140,56 @@ function fieldCues(f: Frame, last?: Frame) {
     tone(440, 880, 0.4);
   }
   heatAudio(me, prev, f.Hz);
+  tacticalAudio(f, last, me);
+}
+function tacticalAudio(f: Frame, last: Frame | undefined, me: Player) {
+  if (!last || f.Seed !== last.Seed) {
+    return;
+  }
+  const startedLift = f.Gates.some((g) => {
+    if (g.Kind !== "lift" || (g.Wait ?? 0) <= 0) {
+      return false;
+    }
+    const old = last.Gates.find((o) => o.ID === g.ID);
+    return old !== undefined && (old.Wait ?? 0) < 0;
+  });
+  if (startedLift) {
+    tone(190, 145, 0.32);
+  }
+  const newlyDone = (f.CompletedSites ?? 0) & ~(last.CompletedSites ?? 0);
+  if (newlyDone && resuppliedNear(f, me, newlyDone)) {
+    tone(520, 780, 0.14);
+    tone(780, 1040, 0.18, 0.1);
+  }
+  if (torchExtinguished(f, last, me)) {
+    rumble(0.08, 900, 0.14, "highpass");
+  }
+}
+function resuppliedNear(f: Frame, me: Player, mask: number) {
+  for (const area of f.Chart ?? []) {
+    for (const s of area.Sites) {
+      if (
+        (s.Bit & mask) !== 0 &&
+        (s.ID === "mining_camp" || s.ID === "machine_depot") &&
+        Math.hypot(me.X - s.X, me.Y - s.Y) <= 28
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function torchExtinguished(f: Frame, last: Frame, me: Player) {
+  const cur = f.Torches ?? [];
+  for (const t of last.Torches ?? []) {
+    if (Math.hypot(me.X - t.X, me.Y - t.Y) > 45) {
+      continue;
+    }
+    if (!cur.some((c) => c.X === t.X && c.Y === t.Y)) {
+      return true;
+    }
+  }
+  return false;
 }
 function heatAudio(me: Player, prev: Player, hz: number) {
   if (me.Burn && !prev.Burn) {

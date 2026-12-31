@@ -10,14 +10,15 @@ export function forecast(f: Frame) {
   if (f.Condition === "blizzard") {
     return "Blizzard";
   }
-  if (f.Condition !== "seismic") {
-    return "";
+  if (f.Condition === "seismic") {
+    const ticks = f.Tremor ?? 0;
+    if (ticks > 0) {
+      return "Tremor in " + Math.ceil(ticks / f.Hz) + "s";
+    }
+    return ticks < 0 ? "Tremor" : "Seismic activity";
   }
-  const ticks = f.Tremor ?? 0;
-  if (ticks > 0) {
-    return "Tremor in " + Math.ceil(ticks / f.Hz) + "s";
-  }
-  return ticks < 0 ? "Tremor" : "Seismic activity";
+  const me = f.Players[f.ID];
+  return me?.Hidden && !me.Cores ? "Shadow" : "";
 }
 
 // Only environmental sounds lose their high-distance presence. Warnings,

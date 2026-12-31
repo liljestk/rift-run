@@ -20,6 +20,7 @@ type RunReport struct {
 	KillerGear    int
 	Amber         int
 	Bonus         int
+	CoreBonus     int `json:",omitempty"`
 	Cores         int
 	Weapons       []int
 	Armor         outfit

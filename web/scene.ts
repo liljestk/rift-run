@@ -59,6 +59,7 @@ export type RunReport = {
   KillerGear: number;
   Amber: number;
   Bonus: number;
+  CoreBonus?: number;
   Cores: number;
   Weapons: number[] | null;
   Armor: number[];

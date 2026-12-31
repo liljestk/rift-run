@@ -51,7 +51,8 @@ type Pilot struct {
 	movement
 	pursuit
 	kit
-	cooling int
+	cooling    int
+	flashTicks int
 }
 type Raid struct {
 	contest     *competition
@@ -142,6 +143,9 @@ func (r *Raid) stepPilot(p *Pilot) {
 	if p.Status != "live" {
 		return
 	}
+	if p.flashTicks > 0 {
+		p.flashTicks--
+	}
 	from, fired := p.Point, p.Fired
 	hpBefore := p.HP
 	if r.extracting(p) {
@@ -164,6 +168,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 	if p.HP < hpBefore && p.HP > 0 {
 		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
 	}
+	r.updateStealth(p)
 }
 
 func axis(plus, minus bool) float64 {
@@ -225,6 +230,7 @@ func (r *Raid) pulse(p *Pilot) {
 }
 
 func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
+	r.extinguishTorches(hit, torchHitRadius)
 	if r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, tools[gear].Effect) {
 		return true
 	}

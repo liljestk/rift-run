@@ -9,7 +9,12 @@ const (
 	exploreXP      = 10
 	coreXP         = 4
 	recoveryXP     = 1
+	multiCoreAmber = 6
 )
+
+func multiCoreBounty(cores int) int {
+	return multiCoreAmber * max(0, cores-1)
+}
 
 // Each pair gives extraction and contract XP, respectively. Only the best
 // route counts. Working a console with a Core keeps its credit after a new pickup.
@@ -17,7 +22,7 @@ func (rep RunReport) returnXP(introductory bool) (int, int) {
 	switch {
 	case introductory && rep.Bonus > 0, rep.Guardian, rep.Jammed:
 		return fullExitXP, fullContractXP
-	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0:
+	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0, rep.Cores >= 2:
 		return exploreXP, exploreXP
 	case rep.Cores > 0:
 		return coreXP, coreXP

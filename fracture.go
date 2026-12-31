@@ -160,7 +160,7 @@ func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
 	if radius >= 3 && len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{p, float64(radius + 5)})
 	}
-	r.detachBy(p, radius, owner)
+	r.detachBy(p, r.biomeFractureRadius(p, radius), owner)
 	r.breach(p, radius)
 	r.breakTrees(p, radius)
 	r.demolishBy(p, radius, owner)

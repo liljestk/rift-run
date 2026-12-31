@@ -28,9 +28,13 @@ contract bits are stable. Missions use finds, kills, cores, exposed, site, colla
 objectives. Landmark objectives name a site and need exactly one completion. Objectives that can become unavailable
 declare a finds, kills or cores fallback. content/campaign.json, content/caves.json and frostline.json elite names are validated too.
 
-- world.go, biomes.go and world_shapes.go build seeded multi-biome geology across five environments (`alpine`, `cavern`,
+- world.go, biomes.go, biome_rules.go and world_shapes.go build seeded multi-biome geology across five environments (`alpine`, `cavern`,
   `canyon`, `volcanic`, `ruins`) with continuous ridges, subterranean cavern ceilings/tunnels, stepped mesas with arches,
   volcanic calderas/spires, and ruined multi-tier viaducts, while intentionally placing roads, roofs, houses, bases, exits and loot.
+  Each biome adds one readable systemic rule surfaced on the survey map (`M`): `alpine` widens avalanche overhang wakes,
+  `cavern` amplifies acoustic alerts (1.45×) and lowers the shadow threshold, `canyon` drifts weighted/elemental shots with
+  crosswind and extends fuel fire spread, `volcanic` boosts steam updrafts and sparks heavy blast craters, and `ruins` widens
+  structural fracture support checks on viaducts.
   Frontier shuffles biomes across its districts without adjacent repeats; Vault Run rolls one biome per seed.
   Roofs, side walls and floors are solid and destructible. Interior decoration lives in the background.
 - landmarks.go shuffles templates from content/districts.json in groups of four, independently of loot.
@@ -63,8 +67,10 @@ declare a finds, kills or cores fallback. content/campaign.json, content/caves.j
   briefly stagger nearby hostiles (non-boss) and crack open one buried cache cover within 22 tiles. Blizzards lower
   exposed surface enemy sight range (0.62×, or 0.85× against glowing Core carriers) and quench surface flames twice as
   fast, leaving underground caves sheltered. HUD cues stay visible.
-- In Fast, exits.go adds an emergency lift and a hidden maintenance hatch to each district. Hold use at the lift console to
-  call the lift. It opens after 10 seconds. The hatch is revealed within 32 tiles and opens once its shaft is clear.
+- In Fast and Real, exits.go adds an emergency lift and a hidden maintenance hatch to each district. Hold use at the lift console to
+  call the lift (loud); calling and arriving halfway alert nearby non-approach patrols within 52 tiles (scaled by cavern echoes),
+  creating a trade-off between closer loud lifts, quiet distant bunkers, and hidden drilled hatches. It opens after 10 seconds.
+  The hatch is revealed within 32 tiles (or by Relay station) and opens once its shaft is clear.
   recovery_exit.go rechecks starting routes every second. If none still reach a standard gate, it opens a recovery
   beacon on a safe pad and moves it if that pad is destroyed. Auxiliary exits need line of sight and never count
   toward last-gate protection. web/exits.ts only labels state. The server decides extraction range.
@@ -75,7 +81,9 @@ declare a finds, kills or cores fallback. content/campaign.json, content/caves.j
   The catalog sends the resolved depth line, lighting parameters and biome palettes as `Depth`. web/depth.ts draws
   biome-tinted cave backdrop walls, deeper rock tinting, topsoil and ore glints; web/cave_lights.ts draws underground
   darkness with light holes around pilots, torches and cores before HUD markers; web/weather.ts stops snow below the
-  cavern line. Vault Run has no caves.
+  cavern line. stealth.go couples cave darkness to enemy vision: unlit pilots below the cavern line (or under cavern
+  roofs) cut enemy sight to 0.52× until illuminated by nearby torches, Cores, burning, or a 1-second muzzle flash, and
+  shots, blasts, water and wind can extinguish wall torches. Vault Run has no caves.
 
 ## Landmark actions
 
@@ -83,8 +91,10 @@ Hold E or the touch Use button for one second within four tiles of a console wit
 Releasing, moving out of reach, losing sight or changing consoles resets progress. Extraction takes priority.
 The first pilot to finish at either console adds two amber to their cargo. The whole room sees the completed
 site until the raid ends. Standard extraction, loss and drop rules apply. Completing a Relay station also reveals
-hidden maintenance hatches in that district, and finishing a landmark via an alternate breach or collapsed-deck route
-grants bonus Workshop parts in Real (scrap in Foothills, circuits in Mines+ at mining camp and bunker).
+hidden maintenance hatches in that district, completing a Mining camp or Machine depot triggers a one-time field
+resupply (station_resupply.go: +1 reserve magazine per carried gun up to cap and +35% patch to intact worn armor plates
+for the operator and nearby allies, never restoring broken plates), and finishing a landmark via an alternate breach or
+collapsed-deck route grants bonus Workshop parts in Real (scrap in Foothills, circuits in Mines+ at mining camp and bunker).
 
 | Landmark | Action | Other route |
 |---|---|---|
@@ -166,7 +176,8 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 
 - Fast offers water, ice, fire and wind on Z, X, C and B or touch. Select again or change slots for ordinary fire.
   content/elements.json sets projectile speeds, gravity, cooldowns, source delay, radii, quantities and phase lifetimes.
-  Projectiles sweep for collisions. Tanks, vents, fuel and fans trigger the same reactions when hit.
+  Projectiles sweep for collisions. Tanks, vents, fuel and fans trigger the same reactions when hit directly or by blasts,
+  and real_hazards.go places shootable canisters in Real bases, landmarks, Vaults and Mines/Depths galleries (outside quiet roads).
 - matter.go keeps up to 16,000 finite cells and processes up to 1,800 queued cells per update, every second tick in Real.
   elements.go sorts up to 64 impacts per tick. Reactions resolve in water, ice, fire and wind order.
   Ice supports pilots until thaw or breakage. Fire melts ice. Water extinguishes flames or forms diggable stone on lava.
@@ -225,7 +236,7 @@ reeling (1.2×) and Fast dash recharge (2s vs 3s); Vanguard starts with 135 HP a
 lower sprint/boost speed (0.90× Real / 0.92× Fast).
 
 Fast Cores grant five temporary amber. Real Cores stay intact, including guardian shares. Both make the pilot glow in violet (with a rival target ping for other players)
-and attract a recurring hunter whose HP scales with repeated interceptions (16 up to 48 HP). Intercepting hunters refreshes dash and counts toward Blackout, but Real combat XP and kill-perk triggers cap at three hunter kills per run so camping exits cannot farm indefinitely. It tracks briefly, locks a line, then dives through rock.
+and attract a recurring hunter whose HP scales with repeated interceptions (16 up to 48 HP). Carrying 2+ Cores escalates hunter pressure (faster lock-on, +5 dive damage per extra Core, shorter recovery) in exchange for a Real multi-Core extraction bounty (+6 amber per extra Core and Explore-tier return XP). Intercepting hunters refreshes dash and counts toward Blackout, but Real combat XP and kill-perk triggers cap at three hunter kills per run so camping exits cannot farm indefinitely. It tracks briefly, locks a line, then dives through rock.
 In Real Frontier a Core carrier can hold Use for one second at an unused landmark console to jam the hunter.
 The operator keeps all Cores and remains visible to rivals. Nearby allies share site credit only. A new Core restarts pursuit
 after four seconds. The jam still counts toward extraction XP. At a bunker, cancel the hold to dodge or shoot during the hold.

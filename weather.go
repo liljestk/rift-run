@@ -113,6 +113,7 @@ func (r *Raid) queueTremor() {
 // support checks and debris limits. Never carve terrain or hit gates directly.
 func (r *Raid) disturb(at Point) {
 	x, y := int(at.X), int(at.Y)
+	alpine := r.biomeAt(x) == biomeAlpine
 	seen := make(map[cell]int)
 	for j := min(y+4, r.H-2); j >= max(1, y-32); j-- {
 		for i := max(1, x-22); i <= min(r.W-2, x+22); i++ {
@@ -120,6 +121,9 @@ func (r *Raid) disturb(at Point) {
 				continue
 			}
 			r.wake(i, j)
+			if alpine {
+				r.wakeAlpineOverhang(i, j)
+			}
 			c := cell{i, j}
 			if j >= y || !r.rock(c) || len(seen) >= 1200 || seen[c] != 0 {
 				continue

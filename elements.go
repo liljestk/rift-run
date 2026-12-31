@@ -66,6 +66,7 @@ func (r *Raid) elementFire(p *Pilot) bool {
 	p.ElementWait = def.Cooldown
 	p.cooling = 4
 	p.Fired++
+	p.flashTicks = muzzleFlashTicks
 	return true
 }
 

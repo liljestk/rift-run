@@ -219,6 +219,30 @@ function progressRows(
     }
   }
 }
+function wonHaulRows(f: Frame, rep: RunReport, list: HTMLDListElement) {
+  const coreBonus = rep.CoreBonus ?? 0;
+  const bonus = rep.Bonus ? " (+" + rep.Bonus + " contract)" : "";
+  addRow(
+    list,
+    "Amber Banked",
+    "+" + (rep.Amber + rep.Bonus + coreBonus) + bonus,
+  );
+  if (rep.CoreBonus) {
+    addRow(list, "Multi-Core Bounty", "+" + rep.CoreBonus + " ◆");
+  }
+  if (rep.Cores > 0) {
+    addRow(list, "Cores Secured", String(rep.Cores));
+  }
+  addRow(list, "Weapons Kept", weaponNames(f, rep.Weapons));
+  addRow(
+    list,
+    "Armor Kept",
+    armorNames(f, [...rep.Armor, ...(rep.PackedArmor ?? [])]),
+  );
+  if (rep.Kills > 0) {
+    addRow(list, "Hostiles Down", String(rep.Kills));
+  }
+}
 function haulRows(
   f: Frame,
   rep: RunReport,
@@ -237,20 +261,7 @@ function haulRows(
     addRow(list, "Exploration", "Gallery cache recovered");
   }
   if (won) {
-    const bonus = rep.Bonus ? " (+" + rep.Bonus + " contract)" : "";
-    addRow(list, "Amber Banked", "+" + (rep.Amber + rep.Bonus) + bonus);
-    if (rep.Cores > 0) {
-      addRow(list, "Cores Secured", String(rep.Cores));
-    }
-    addRow(list, "Weapons Kept", weaponNames(f, rep.Weapons));
-    addRow(
-      list,
-      "Armor Kept",
-      armorNames(f, [...rep.Armor, ...(rep.PackedArmor ?? [])]),
-    );
-    if (rep.Kills > 0) {
-      addRow(list, "Hostiles Down", String(rep.Kills));
-    }
+    wonHaulRows(f, rep, list);
   } else {
     addRow(list, "Amber Lost", rep.Amber > 0 ? "-" + rep.Amber : "0");
     if (rep.Cores > 0) {

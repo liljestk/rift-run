@@ -30,12 +30,27 @@ function range(me: Point, site: Point) {
   );
 }
 
+const biomeTraits: Record<string, string> = {
+  alpine: "ALPINE · AVALANCHE",
+  cavern: "CAVERN · ECHOES",
+  canyon: "CANYON · CROSSWIND",
+  volcanic: "VOLCANIC · THERMALS",
+  ruins: "RUINS · BRITTLE ARCHES",
+};
+
 function header(c: Paint, f: Frame, me: Point, index: number, width: number) {
   const area = f.Chart![index];
+  const biome = f.Biomes?.[index] ?? "alpine";
+  const trait = biomeTraits[biome] ?? biomeTraits.alpine;
   c.textAlign = "left";
   c.font = '600 11px "IBM Plex Mono",monospace';
   c.fillStyle = ice;
-  c.fillText("FROSTLINE  /  " + String(index + 1).padStart(2, "0"), 16, 22);
+  c.fillText(
+    "FROSTLINE  /  " + String(index + 1).padStart(2, "0") + "  ·  " + trait,
+    16,
+    22,
+    width - 132,
+  );
   c.font = 'italic 900 26px "Barlow Condensed",sans-serif';
   c.fillStyle = "#f2fcff";
   c.fillText(area.Name.toUpperCase(), 15, 48);
@@ -105,6 +120,17 @@ function route(c: Paint, f: Frame, me: Point, current: number, width: number) {
   c.restore();
 }
 
+function siteHint(site: Landmark, f: Frame, down: boolean) {
+  const hint = down ? "Use the fallen console on the road" : site.Hint;
+  const pilot = f.Players[f.ID];
+  const jam = f.Real && pilot.Cores && !pilot.Jammed ? "Jam hunter · " : "";
+  const resupply =
+    site.ID === "mining_camp" || site.ID === "machine_depot"
+      ? "Resupply · "
+      : "";
+  return jam + resupply + hint;
+}
+
 function location(
   c: Paint,
   site: Landmark,
@@ -130,10 +156,12 @@ function location(
   c.textAlign = "left";
   c.font = '500 12px "Space Grotesk",sans-serif';
   c.fillStyle = "#b6d0dc";
-  const hint = down ? "Use the fallen console on the road" : site.Hint;
-  const pilot = f.Players[f.ID];
-  const jam = f.Real && pilot.Cores && !pilot.Jammed ? "Jam hunter · " : "";
-  c.fillText(done ? "Completed this raid" : jam + hint, 34, y + 16, width - 48);
+  c.fillText(
+    done ? "Completed this raid" : siteHint(site, f, down),
+    34,
+    y + 16,
+    width - 48,
+  );
 }
 
 export function surveyMap(

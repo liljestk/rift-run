@@ -7,6 +7,8 @@ const (
 	maintenanceExit = "maintenance"
 	recoveryExit    = "recovery"
 	liftDelay       = 10 * hz
+	liftAlertRadius = 52.0   // Tiles within which an emergency lift call draws nearby patrols.
+	liftAlertMemory = 8 * hz // Ticks alerted patrols search the lift pad per pulse.
 	discoveryRadius = 32
 	exitRadius      = 8
 	inactive        = -1
@@ -53,6 +55,18 @@ func (w World) validExits() bool {
 	return true
 }
 
+func (r *Raid) alertLiftCall(at Point) {
+	reach := liftAlertRadius * r.biomeEchoScale(at)
+	for i := range r.Drones {
+		d := &r.Drones[i]
+		if d.Neutral || d.zone == "approach" || d.Kind == leviathan || d.distance(at) > reach {
+			continue
+		}
+		d.lastSeen = at
+		d.memory = max(d.memory, liftAlertMemory)
+	}
+}
+
 func (r *Raid) stepExits() {
 	if len(r.Chart) == 0 {
 		return
@@ -63,6 +77,9 @@ func (r *Raid) stepExits() {
 		case emergencyLift:
 			if g.Wait > 0 {
 				g.Wait--
+				if g.Wait == liftDelay/2 {
+					r.alertLiftCall(g.Point)
+				}
 			}
 		case maintenanceExit:
 			r.checkHatch(g)

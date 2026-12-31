@@ -20,6 +20,7 @@ func (w *World) geology() {
 		if w.Tier == depths {
 			w.basin(244, 95, 14, 2, lava)
 		}
+		w.realHazards()
 		return
 	}
 	rng := rand.New(rand.NewPCG(w.Seed, 109))
@@ -38,6 +39,7 @@ func (w *World) geology() {
 		}
 	}
 	w.Torches = slices.DeleteFunc(w.Torches, func(pt Point) bool { return w.solid(pt.X, pt.Y) })
+	w.realHazards()
 }
 func (w *World) gallery(l stratum, start, level int) {
 	w.layers = append(w.layers, l)

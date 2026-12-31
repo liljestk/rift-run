@@ -14,6 +14,7 @@ export type Exposure = {
   Wet?: number;
   ElementWait?: number;
   Explored?: number;
+  Hidden?: boolean;
 };
 export type RegionState = {
   Regions?: {

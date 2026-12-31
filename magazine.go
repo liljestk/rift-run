@@ -86,6 +86,7 @@ func (r *Raid) fire(p *Pilot) {
 		return
 	}
 	p.Fired++
+	p.flashTicks = muzzleFlashTicks
 	if p.Gear == handgunID {
 		p.cooling = t.Interval
 		r.launch(p, t)

@@ -106,6 +106,7 @@ func (r *Raid) advanceShots() {
 
 func (r *Raid) advance(s *Shot) bool {
 	if s.Element > 0 {
+		r.biomeShotDrift(s, 0)
 		return r.advanceElement(s)
 	}
 	if s.Hostile {
@@ -163,6 +164,7 @@ func (r *Raid) steer(s *Shot, v family) {
 		return
 	}
 	s.VY += v.Weight
+	r.biomeShotDrift(s, v.Weight)
 	switch v.Kind {
 	case "chicken":
 		s.VY += .24 * (math.Sin(float64(s.Age)*.54) - math.Sin(float64(s.Age-1)*.54))
@@ -217,6 +219,13 @@ func (r *Raid) touches(s *Shot) bool {
 	if hitDrone {
 		return true
 	}
+	if r.shotHitsPilot(s) || r.emitterAt(s.Point) {
+		return true
+	}
+	return r.shotHitsGate(s)
+}
+
+func (r *Raid) shotHitsPilot(s *Shot) bool {
 	for _, p := range r.Players {
 		if p.Status != "live" {
 			continue
@@ -228,7 +237,7 @@ func (r *Raid) touches(s *Shot) bool {
 			return true
 		}
 	}
-	return r.shotHitsGate(s)
+	return false
 }
 
 func (s *Shot) expired(t Tool, v family) bool {

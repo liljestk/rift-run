@@ -44,7 +44,7 @@ export function exitName(g: Gate) {
 export function exitStatus(g: Gate, hz: number) {
   const wait = g.Wait ?? 0;
   if (wait > 0) {
-    return "Arriving " + Math.ceil(wait / Math.max(1, hz)) + "s";
+    return "Arriving " + Math.ceil(wait / Math.max(1, hz)) + "s · Loud";
   }
   if (wait === inactive) {
     return g.Kind === "lift" ? "Call at console" : "Blocked";

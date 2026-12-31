@@ -8,7 +8,7 @@ func (r *Raid) reactToBlasts() {
 		if bl.Age != 1 || bl.Radius < 3 {
 			continue
 		}
-		reach := float64(bl.Radius)*6 + 24
+		reach := (float64(bl.Radius)*6 + 24) * r.biomeEchoScale(bl.Point)
 		for i := range r.Drones {
 			d := &r.Drones[i]
 			if d.distance(bl.Point) > reach {

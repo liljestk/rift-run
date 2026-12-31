@@ -52,7 +52,7 @@ func (r *Raid) stationFor(p *Pilot) (*landmark, Point) {
 
 func (r *Raid) prompt(p *Pilot) *stationAction {
 	if lift := r.liftControl(p); lift != nil {
-		return &stationAction{lift.Point, "Call lift", p.work.progress(lift.Point), stationTicks, 0}
+		return &stationAction{lift.Point, "Call lift (loud)", p.work.progress(lift.Point), stationTicks, 0}
 	}
 	site, at := r.stationFor(p)
 	if site == nil {
@@ -92,6 +92,7 @@ func (r *Raid) operate(p *Pilot) {
 	if lift := r.liftControl(p); lift != nil {
 		if p.operateAt(lift.Point) {
 			lift.Wait = liftDelay
+			r.alertLiftCall(lift.Point)
 		}
 		return
 	}
@@ -121,6 +122,7 @@ func (r *Raid) operate(p *Pilot) {
 		r.openHatch(int(s.X))
 	}
 	r.awardBreachBonus(p, s, at)
+	r.applyFieldResupply(p, s, at)
 }
 
 func (r *Raid) revealDistrictHatches(idx int) {

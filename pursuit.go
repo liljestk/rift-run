@@ -18,6 +18,11 @@ const (
 	hunterStepHP         = 10
 	hunterMaxHP          = 48
 	maxHunterRewardKills = 3
+	multiCoreChargeStep  = 4
+	minChargeTicks       = 14
+	multiCoreDamageStep  = 5
+	multiCoreDelayStep   = 9
+	multiCoreMaxExtra    = 2
 )
 
 type Hunter struct {
@@ -74,6 +79,10 @@ func (p *Pilot) dash() {
 	p.Grounded = false
 }
 
+func (p Pilot) coreThreat() int {
+	return max(0, min(multiCoreMaxExtra, p.Cores-1))
+}
+
 func (p *Pilot) pursue(worldWidth int) {
 	if p.Cores == 0 || p.Jammed {
 		return
@@ -89,7 +98,8 @@ func (p *Pilot) pursue(worldWidth int) {
 		}
 		spawn := Point{p.X + side*30, max(2, p.Y-17)}
 		hp := min(hunterMaxHP, hunterBaseHP+p.hunterKills*hunterStepHP)
-		p.Hunter = &Hunter{Point: spawn, Charge: chargeTicks, Target: p.Point, HP: hp}
+		charge := max(minChargeTicks, chargeTicks-p.coreThreat()*multiCoreChargeStep)
+		p.Hunter = &Hunter{Point: spawn, Charge: charge, Target: p.Point, HP: hp}
 		return
 	}
 	h := p.Hunter
@@ -108,10 +118,10 @@ func (p *Pilot) pursue(worldWidth int) {
 	if hit || h.Dive == 0 {
 		if hit && p.Evade == 0 {
 			p.markHit("hunter", "", 0)
-			p.hurt(hunterDamage)
+			p.hurt(hunterDamage + p.coreThreat()*multiCoreDamageStep)
 		}
 		p.Hunter = nil
-		p.delay = max(hz, pursuitDelay-6*(p.Cores-1))
+		p.delay = max(hz/2, pursuitDelay-p.coreThreat()*multiCoreDelayStep)
 	}
 }
 

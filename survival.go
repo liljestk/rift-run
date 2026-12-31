@@ -11,6 +11,7 @@ type exposureState struct {
 	Heat        int    `json:",omitempty"`
 	ElementWait int    `json:",omitempty"`
 	Explored    uint32 `json:",omitempty"`
+	Hidden      bool   `json:",omitempty"`
 }
 
 func (r *Raid) exposure(p *Pilot) {

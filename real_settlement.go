@@ -14,6 +14,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	if rep.Outcome != "extracted" {
 		return
 	}
+	rep.CoreBonus = multiCoreBounty(rep.Cores)
 	// Older pending results already included the sale price in Amber.
 	if intact {
 		c.Cores += rep.Cores
@@ -32,6 +33,6 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	if rep.Bonus > 0 {
 		p.recordMission(mission)
 	}
-	p.Bank += rep.Amber + rep.Bonus
-	p.Earned += rep.Amber + rep.Bonus
+	p.Bank += rep.Amber + rep.Bonus + rep.CoreBonus
+	p.Earned += rep.Amber + rep.Bonus + rep.CoreBonus
 }

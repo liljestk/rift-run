@@ -169,9 +169,10 @@ func (r *Raid) alertNearby(origin, threat Point, radius float64) {
 	if radius <= 0 {
 		return
 	}
+	reach := radius * r.biomeEchoScale(origin)
 	for i := range r.Drones {
 		ally := &r.Drones[i]
-		if ally.Neutral || ally.distance(origin) > radius {
+		if ally.Neutral || ally.distance(origin) > reach {
 			continue
 		}
 		spec := specFor(ally.Kind)

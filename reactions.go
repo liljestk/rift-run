@@ -19,6 +19,9 @@ func (r *Raid) applyImpact(v impact) {
 func (r *Raid) splashElement(v impact, def elementTool) {
 	at := v.at.center()
 	rad := float64(def.Radius)
+	if v.kind == water {
+		r.extinguishTorches(at, rad)
+	}
 	for _, p := range r.Players {
 		if p.Status != "live" || p.distance(at) > rad {
 			continue
@@ -140,6 +143,7 @@ func (r *Raid) freeze(at cell, def elementTool, owner *Pilot) {
 }
 
 func (r *Raid) gustAt(v impact, def elementTool) {
+	r.extinguishTorches(v.at.center(), float64(def.Radius))
 	lift, shards := false, false
 	var fires []cell
 	for x := -def.Radius; x <= def.Radius; x++ {
@@ -157,18 +161,19 @@ func (r *Raid) gustAt(v impact, def elementTool) {
 		}
 	}
 	for _, a := range fires {
-		r.blowFire(a, v.dx, def.Volume, v.owner)
+		r.blowFire(a, v.dx, r.biomeFireReach(a.center(), def.Volume), v.owner)
 	}
 	r.blowObjects(v, def, lift, shards)
 }
 func (r *Raid) blowObjects(v impact, def elementTool, lift, shards bool) {
 	pt := v.at.center()
+	pilotLift, _ := r.biomeSteamLift(pt)
 	for _, p := range r.Players {
 		if p.Status == "live" && p.distance(pt) <= float64(def.Radius) {
 			poise := p.poise()
 			p.vx = min(maxSpeed, max(-maxSpeed, p.vx+float64(v.dx)*1.3*poise))
 			if lift {
-				p.vy = -2.7
+				p.vy = pilotLift
 			}
 			if shards && p.hailWait == 0 {
 				p.hailWait = hz / 2
@@ -193,6 +198,7 @@ func (r *Raid) blowObjects(v impact, def elementTool, lift, shards bool) {
 }
 
 func (r *Raid) blowEnemies(v impact, pt Point, rad float64, lift, shards bool) {
+	_, enemyLift := r.biomeSteamLift(pt)
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		d := &r.Drones[i]
 		if d.distance(pt) > rad+d.Radius {
@@ -202,7 +208,7 @@ func (r *Raid) blowEnemies(v impact, pt Point, rad float64, lift, shards bool) {
 		if d.Kind != "turret" {
 			d.VX += float64(v.dx) * 1.4 / mass
 			if lift {
-				d.VY = min(d.VY, -2.4/mass)
+				d.VY = min(d.VY, enemyLift/mass)
 				d.Grounded = false
 			}
 		}
