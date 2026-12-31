@@ -104,9 +104,14 @@ export function paintStains(
   onCeilingDrip: (wx: number, wy: number, color: string) => void,
 ) {
   c.save();
-  for (const s of stains) {
+  for (let i = stains.length - 1; i >= 0; i--) {
+    const s = stains[i];
     const ch = f.Rows[s.ty - f.Origin.Y]?.[s.tx - f.Origin.X];
-    if (!ch || ch === ".") {
+    if (ch === undefined) {
+      continue; // Off-screen: keep it for later.
+    }
+    if (ch === ".") {
+      stains.splice(i, 1); // The stained tile was destroyed.
       continue;
     }
     if (s.drip < s.maxDrip) {

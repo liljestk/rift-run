@@ -1,8 +1,9 @@
 // Cache per-biome rock tiles, then clip to exposed runs and shade their edges against nearby cliffs.
 import { interiors, materials } from "./district";
 import { height, width, scale, random } from "./art";
-import { biomes, biomeAt, type BiomeID, type BiomeStyle } from "./biomes";
+import { biomes, biomeAt, type BiomeStyle } from "./biomes";
 import { contours } from "./contours";
+import { backdrop, strata, wallTile, type DepthConfig } from "./depth";
 
 import type { Frame } from "./scene";
 type Paint = CanvasRenderingContext2D;
@@ -34,6 +35,15 @@ function buildRockField() {
 
 const baseField = buildRockField();
 
+// FNV-1a over UTF-16 units. Distinct biome ids get distinct seeds (cavern and canyon share a first letter).
+function hashId(id: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  }
+  return h >>> 0;
+}
+
 function rockTile(style: BiomeStyle) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -41,14 +51,20 @@ function rockTile(style: BiomeStyle) {
   if (!c) {
     throw Error("Missing texture context");
   }
-  const roll = random(143 + style.id.charCodeAt(0) * 31);
+  const roll = random(143 + hashId(style.id));
   const raw = c.createImageData(size, size);
+  const data = raw.data;
   const [br, bg, bb] = style.rock;
   for (let i = 0; i < baseField.length; i++) {
     const slope = baseField[i] - baseField[(i + size - 1) % baseField.length];
     const line = Math.sin(baseField[i] * 2 + (i >> 9) * style.strata);
     const delta = baseField[i] * 4 + slope * 24 + line * 7 + roll() * 13;
-    raw.data.set([br + delta, bg + delta, bb + delta, 255], i * 4);
+    // Uint8ClampedArray rounds and clamps each channel exactly like the previous data.set call.
+    const o = i * 4;
+    data[o] = br + delta;
+    data[o + 1] = bg + delta;
+    data[o + 2] = bb + delta;
+    data[o + 3] = 255;
   }
   c.putImageData(raw, 0, 0);
   return canvas;
@@ -72,26 +88,36 @@ function ledge(c: Paint, f: Frame, x: number, y: number, style: BiomeStyle) {
       f.Seed,
   );
   const shadow = shade(f.Rows, x, y);
-
+  const row = f.Rows[y];
   const slope =
-    (Number(f.Rows[y]?.[x - 1] === "#") - Number(f.Rows[y]?.[x + 1] === "#")) *
+    (Number(row.charCodeAt(x - 1) === 35) -
+      Number(row.charCodeAt(x + 1) === 35)) *
     0.44;
-  c.save();
-  c.translate(px + 3, py);
-  c.rotate(slope);
+  const r1 = 2 + roll() * 3;
+  const r2 = 2 + roll();
+  const r3 = 0.75 + roll() * 0.65;
+  const cx = slope ? 0 : px + 3;
+  const cy = slope ? 0 : py;
+  if (slope) {
+    c.save();
+    c.translate(px + 3, py);
+    c.rotate(slope);
+  }
   c.fillStyle = style.ledgeShadow;
   c.beginPath();
-  c.ellipse(0, 3, 4, 2 + roll() * 3, 0, 0, Math.PI * 2);
+  c.ellipse(cx, cy + 3, 4, r1, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = shadow ? style.ledgeMid : style.ledgeLit;
   c.beginPath();
-  c.ellipse(0, 0.8, 4.6, 2 + roll(), 0, 0, Math.PI * 2);
+  c.ellipse(cx, cy + 0.8, 4.6, r2, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = shadow ? style.ledgeLit : style.ledgeTop;
   c.beginPath();
-  c.ellipse(0, -0.8, 4.4, 0.75 + roll() * 0.65, 0, 0, Math.PI * 2);
+  c.ellipse(cx, cy - 0.8, 4.4, r3, 0, 0, Math.PI * 2);
   c.fill();
-  c.restore();
+  if (slope) {
+    c.restore();
+  }
   if (style.icicle && roll() < 0.24) {
     c.fillStyle = style.icicle;
     c.fillRect(px + 1, py + 4, 1, roll() * 9);
@@ -99,41 +125,59 @@ function ledge(c: Paint, f: Frame, x: number, y: number, style: BiomeStyle) {
 }
 
 function relief(c: Paint, f: Frame, covered: Uint8Array, style: BiomeStyle) {
-  f.Rows.forEach((row, y) => {
+  const worldW = f.Size.X;
+  for (let y = 0; y < f.Rows.length; y++) {
+    const row = f.Rows[y];
+    const above = f.Rows[y - 1];
+    const mat = f.Materials[y];
+    const rowBase = (f.Origin.Y + y) * worldW + f.Origin.X;
     for (let x = 0; x < row.length; x++) {
-      if (row[x] !== "#") {
+      if (row.charCodeAt(x) !== 35) {
         continue;
       }
-      const key = (f.Origin.Y + y) * f.Size.X + f.Origin.X + x;
-      if (f.Rows[y - 1]?.[x] === "#") {
+      const key = rowBase + x;
+      const top = above ? above.charCodeAt(x) : 0;
+      if (top === 35) {
         covered[key] = 1;
-      }
-      if (
-        f.Rows[y - 1]?.[x] === "." &&
-        !covered[key] &&
-        f.Materials[y][x] === "s"
-      ) {
+      } else if (top === 46 && !covered[key] && mat.charCodeAt(x) === 115) {
         ledge(c, f, x, y, style);
       }
     }
-  });
+  }
+}
+
+// Build each biome's rock tile once; the cave wall pattern darkens that same tile instead of rebuilding it.
+function patternCache(c: Paint) {
+  const cache = new Map<string, CanvasPattern>();
+  const tiles = new Map<string, HTMLCanvasElement>();
+  return (style: BiomeStyle, wall: boolean, depth?: DepthConfig) => {
+    const key = style.id + (wall ? ":wall" : "");
+    let pat = cache.get(key);
+    if (!pat) {
+      let tile = tiles.get(style.id);
+      if (!tile) {
+        tile = rockTile(style);
+        tiles.set(style.id, tile);
+      }
+      const tone = depth?.Biomes[style.id];
+      const source =
+        wall && depth && tone
+          ? wallTile(tile, tone.Dark, depth.Lighting.WallShadowAlpha)
+          : tile;
+      pat = c.createPattern(source, "repeat") ?? undefined;
+      if (!pat) {
+        throw Error("Missing rock tile");
+      }
+      cache.set(key, pat);
+    }
+    return pat;
+  };
 }
 
 export function terrainPainter(c: Paint) {
   let seed = -1;
   let covered = new Uint8Array();
-  const patterns = new Map<BiomeID, CanvasPattern>();
-  function patternFor(style: BiomeStyle) {
-    let pat = patterns.get(style.id);
-    if (!pat) {
-      pat = c.createPattern(rockTile(style), "repeat") ?? undefined;
-      if (!pat) {
-        throw Error("Missing rock tile");
-      }
-      patterns.set(style.id, pat);
-    }
-    return pat;
-  }
+  const patternFor = patternCache(c);
   return (f: Frame) => {
     c.clearRect(0, 0, width, height);
     if (seed !== f.Seed) {
@@ -141,17 +185,23 @@ export function terrainPainter(c: Paint) {
       covered = new Uint8Array(f.Size.X * f.Size.Y);
     }
     const style = biomes[biomeAt(f)];
-    const texture = patternFor(style);
+    const texture = patternFor(style, false, f.Depth);
+    const wall = patternFor(style, true, f.Depth);
+    const shift = new DOMMatrix().translate(
+      -f.Origin.X * scale,
+      -f.Origin.Y * scale,
+    );
+    wall.setTransform(shift);
+    backdrop(c, f, wall);
     interiors(c, f);
     const path = contours(f.Rows, f.Origin.X, f.Origin.Y);
-    texture.setTransform(
-      new DOMMatrix().translate(-f.Origin.X * scale, -f.Origin.Y * scale),
-    );
+    texture.setTransform(shift);
     c.fillStyle = texture;
     c.fill(path);
     c.save();
     c.clip(path);
     materials(c, f);
+    strata(c, f);
     c.lineJoin = "round";
     c.lineWidth = 7;
     c.strokeStyle = style.outline;

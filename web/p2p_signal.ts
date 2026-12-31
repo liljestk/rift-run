@@ -10,15 +10,8 @@ const PREFIX = "RIFT1:";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-async function pipeStream(
-  bytes: Uint8Array,
-  stream: TransformStream<BufferSource, Uint8Array>,
-): Promise<Uint8Array> {
-  const writer = stream.writable.getWriter();
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const writing = writer.write(copy).then(() => writer.close());
-  const reader = stream.readable.getReader();
+async function readAll(readable: ReadableStream<Uint8Array>) {
+  const reader = readable.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -29,13 +22,26 @@ async function pipeStream(
     chunks.push(value);
     total += value.byteLength;
   }
-  await writing;
   const out = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
     out.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return out;
+}
+
+// Promise.all observes both sides, so corrupt input rejects once and the
+// writable side never leaves an unhandled rejection behind.
+async function pipeStream(
+  bytes: Uint8Array,
+  stream: TransformStream<BufferSource, Uint8Array>,
+): Promise<Uint8Array> {
+  const writer = stream.writable.getWriter();
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const writing = writer.write(copy).then(() => writer.close());
+  const [, out] = await Promise.all([writing, readAll(stream.readable)]);
   return out;
 }
 
@@ -105,13 +111,14 @@ export async function decodeSignal(
 ): Promise<SignalPayload> {
   const clean = code.trim();
   if (!clean.startsWith(PREFIX)) {
-    throw Error("Invalid invite code (must start with RIFT1:)");
+    throw Error("Invalid invite code (must start with " + PREFIX + ")");
   }
   let parsed: unknown;
   try {
     const bytes = fromBase64Url(clean.slice(PREFIX.length));
     parsed = JSON.parse(await decompressText(bytes));
-  } catch {
+  } catch (error) {
+    console.warn("Invite code decode failed", error);
     throw Error("Corrupted or truncated invite code");
   }
   const obj = parsed as Partial<SignalPayload>;

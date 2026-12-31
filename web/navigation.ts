@@ -15,7 +15,7 @@ function drawStrip(
     c.translate(218, 215);
     c.scale(2, 2);
   } else {
-    c.translate(698, 502);
+    c.translate(680, 490);
     c.globalAlpha = 0.62;
   }
   c.fillStyle = "#09151dc2";
@@ -24,12 +24,20 @@ function drawStrip(
   for (let x = 1; x < 238; x += 12) {
     c.strokeRect(x, 1, 12, 24);
   }
+  if (f.Chart) {
+    c.fillStyle = "#91dbff";
+    for (const area of f.Chart) {
+      for (const site of area.Sites) {
+        c.fillRect((238 * site.X) / f.Size.X - 1, 5, 2, 3);
+      }
+    }
+  }
   if (f.Compact) {
     c.fillStyle = "#ec8affb0";
     c.fillRect(116, 9, 8, 7);
   }
   for (const g of f.Gates) {
-    c.fillStyle = "#78ffd2";
+    c.fillStyle = g.Wait ? "#ffbb71" : "#78ffd2";
     c.fillRect((238 * g.X) / f.Size.X - 1.5, (23 * g.Y) / f.Size.Y, 3, 3);
   }
   if (f.Carrier) {
@@ -53,6 +61,9 @@ function drawStrip(
 export function navigation(c: Paint, f: Frame, showMap: boolean, now: number) {
   const me = f.Players[f.ID];
   if (document.body.classList.contains("touch") || me.Status !== "live") {
+    return;
+  }
+  if (showMap && f.Chart) {
     return;
   }
   drawStrip(c, f, me, showMap, now);

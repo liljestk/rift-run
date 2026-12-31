@@ -2,7 +2,6 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 )
 
@@ -20,8 +19,10 @@ func TestLoadout(t *testing.T) {
 }
 
 func TestRecovery(t *testing.T) {
-	r := newRaid(40)
+	r := gameRoom(40, false, true)
+
 	p := deploy(Input{}, Profile{})
+	r.track(&p, "run")
 	item := r.Caches[0].Gear
 	p.Point = r.Caches[0].Point
 	p.input.Pick = true
@@ -30,10 +31,11 @@ func TestRecovery(t *testing.T) {
 	if p.Finds != 1 || p.Bonus != contracts[0].Bonus || p.Gear != item {
 		t.Fatal(p)
 	}
-	path := filepath.Join(t.TempDir(), "pilot.json")
+
 	r.Players["1"] = &p
-	s := &session{path: path}
-	h := hub{raid: r, clients: map[string]*session{"1": s}}
+	s := &session{id: "1", key: "test", real: true}
+	h := hub{pool: testRooms(r), clients: map[string]*session{"1": s}}
+	activeProfile(t, &h, s)
 	p.Status = "lost"
 	h.publish()
 	if s.profile != (Profile{}) {
@@ -42,8 +44,8 @@ func TestRecovery(t *testing.T) {
 	p.Status = "secured"
 	h.publish()
 	h.publish()
-	saved, err := readProfile(path)
-	if err != nil || saved.Bank != p.Cargo+p.Bonus || saved.Completed != 1 || saved.Runs != 1 {
+	saved, err := h.store.load(s.key)
+	if err != nil || saved.Bank != p.Cargo+p.Bonus || saved.missionCount("salvage") != 1 || saved.Runs != 1 {
 		t.Fatal(saved, err)
 	}
 	if deploy(Input{Gear: item}, saved).Gear != item {

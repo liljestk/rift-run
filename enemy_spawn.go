@@ -21,6 +21,11 @@ func (w *World) populateEnemies(rng *rand.Rand) {
 	}
 	w.spawnLootGuards(rng)
 	w.spawnWanderers(rng)
+	if w.Real && !w.Compact {
+		for i := range w.Chart {
+			w.addEnemy(Point{float64(i*district + exitX + scoutOffset), roadY - 3}, "scout", "approach")
+		}
+	}
 	w.spawnBoss()
 }
 
@@ -53,6 +58,9 @@ func (w *World) groundSpot(cx, cy float64) (Point, bool) {
 }
 
 func (w *World) addEnemy(p Point, kind, zone string) {
+	if zone != "approach" && w.quietRoad(p) {
+		return
+	}
 	if p.X < 4 || p.X >= float64(w.W-4) || p.Y < 4 || p.Y >= float64(w.H-4) {
 		return
 	}
@@ -60,7 +68,7 @@ func (w *World) addEnemy(p Point, kind, zone string) {
 		return
 	}
 	d := spawnDrone(p, kind)
-	if !w.placeEnemy(&d) {
+	if !w.placeEnemy(&d) || (!w.Compact && w.nearSpawn(d.Point)) {
 		return
 	}
 	d.ID = len(w.Drones) + 1

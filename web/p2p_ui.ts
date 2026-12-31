@@ -1,14 +1,18 @@
 // Native <dialog> shell for offline P2P entry, peer roster, camera QR scan, and local stats.
 import "./p2p.css";
-import type { Frame } from "./scene";
+import type { GameCatalog } from "./protocol";
 import type { GameTransport } from "./transport";
 import { MAX_P2P_PLAYERS, startHost, type HostAPI } from "./p2p_host";
-import { wireHostPanel, wireJoinPanel } from "./p2p_pairing";
+import {
+  wireHostPanel,
+  wireJoinPanel,
+  type PanelHandle,
+} from "./p2p_pairing";
 import { startScanner } from "./qr";
 import { loadStats, resetStats, saveCallsign } from "./p2p_stats";
 
 export type P2PCallbacks = {
-  onConnected: (transport: GameTransport, tools: Frame["Tools"]) => void;
+  onConnected: (transport: GameTransport, tools: GameCatalog) => void;
 };
 
 export type P2PController = {
@@ -112,6 +116,24 @@ function createScannerControl(showError: (msg: string) => void) {
   return { stopCamera, openScanner };
 }
 
+function wireDialogControls(
+  dialog: HTMLDialogElement,
+  stopCamera: () => void,
+  panels: PanelHandle[],
+) {
+  byId("p2p-close").onclick = () => dialog.close();
+  byId("p2p-scan-cancel").onclick = stopCamera;
+  byId("p2p-reset-stats").onclick = () => {
+    resetStats();
+    renderStatsLine();
+  };
+  // Closing the dialog abandons any half-finished invite or join.
+  dialog.addEventListener("close", () => {
+    stopCamera();
+    panels.forEach((p) => p.cancel());
+  });
+}
+
 export function initP2PUI(cb: P2PCallbacks): P2PController {
   const dialog = byId<HTMLDialogElement>("p2p-dialog");
   const nameInput = byId<HTMLInputElement>("p2p-callsign");
@@ -132,33 +154,34 @@ export function initP2PUI(cb: P2PCallbacks): P2PController {
   };
   wireEntry(nameInput, showError, showView, (api) => {
     hostApi = api;
+    api.transport.onClose(() => {
+      if (hostApi === api) {
+        hostApi = undefined;
+      }
+    });
     api.onPeersChange(() => renderRoster(api));
     renderRoster(api);
     cb.onConnected(api.transport, api.catalog);
     showView("host");
   });
-  wireHostPanel({
+  const hostPanel = wireHostPanel({
     getHost: () => hostApi,
     showError,
     openScanner,
     closeDialog: () => dialog.close(),
   });
-  wireJoinPanel({
+  const joinPanel = wireJoinPanel({
     nameInput,
     showError,
     openScanner,
     onPeerReady: (transport, catalog) => {
+      // Joining another room replaces (and closes) any room this tab hosted.
+      hostApi = undefined;
       cb.onConnected(transport, catalog);
       dialog.close();
     },
   });
-  byId("p2p-close").onclick = () => dialog.close();
-  byId("p2p-scan-cancel").onclick = stopCamera;
-  byId("p2p-reset-stats").onclick = () => {
-    resetStats();
-    renderStatsLine();
-  };
-  dialog.addEventListener("close", stopCamera);
+  wireDialogControls(dialog, stopCamera, [hostPanel, joinPanel]);
   nameInput.value = loadStats().callsign;
   renderStatsLine();
   return {

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "frostline",
+  "tier": 1,
+  "minLevel": 1,
+  "maxLevel": 10,
+  "biomes": [
+    "alpine",
+    "cavern",
+    "canyon",
+    "volcanic",
+    "ruins"
+  ],
+  "guardian": "leviathan",
+  "elites": ["Frostjaw", "Whiteout", "Rimebreaker", "Old Static"],
+  "conditions": [
+    { "id": "normal", "weight": 4 },
+    { "id": "blizzard", "weight": 3 },
+    { "id": "seismic", "weight": 3, "intervalSeconds": 45, "warningSeconds": 5 }
+  ],
+  "formats": [
+    {
+      "id": "frontier",
+      "name": "Frontier",
+      "seconds": 420,
+      "admitSeconds": 300,
+      "capacity": 10
+    },
+    {
+      "id": "vault",
+      "name": "Vault Run",
+      "seconds": 90,
+      "admitSeconds": 75,
+      "capacity": 6
+    }
+  ]
+}

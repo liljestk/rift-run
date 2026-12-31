@@ -6,7 +6,7 @@ import (
 )
 
 func TestEnemyZones(t *testing.T) {
-	w := generate(7)
+	w := buildWorld(7, false, false, 8)
 	counts := make(map[string]int)
 	for _, d := range w.Drones {
 		counts[d.Kind]++

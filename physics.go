@@ -1,10 +1,7 @@
 // Shared loose-body motion. Sleeping loot wakes when its floor disappears or a blast hits it.
 package main
 
-import (
-	"math"
-	"slices"
-)
+import "math"
 
 type dynamics struct {
 	rubble       []Chunk
@@ -84,16 +81,21 @@ type Chunk struct {
 	Size     float64
 	Age, ID  int
 	velocity Point
+	owner    *Pilot
 }
 
 const chunkLimit = 96
 
 func (r *Raid) fragment(p, v Point, kind string, size float64) {
+	r.fragmentBy(p, v, kind, size, nil)
+}
+
+func (r *Raid) fragmentBy(p, v Point, kind string, size float64, owner *Pilot) {
 	if len(r.rubble) >= chunkLimit {
 		return
 	}
 	r.serial++
-	r.rubble = append(r.rubble, Chunk{Point: p, velocity: v, Kind: kind, Size: size, ID: r.serial})
+	r.rubble = append(r.rubble, Chunk{Point: p, velocity: v, Kind: kind, Size: size, ID: r.serial, owner: owner})
 }
 func (r *Raid) debris() {
 	for i := len(r.rubble) - 1; i >= 0; i-- {
@@ -127,7 +129,7 @@ func (r *Raid) tumble(b *Chunk) bool {
 			continue
 		}
 		if ground && (b.Kind == "rock" || b.Kind == "slab") && b.Size >= 2 && speed > 1.3 {
-			r.crater(hit, min(5, int(b.Size)))
+			r.craterBy(hit, min(5, int(b.Size)), b.owner)
 			r.shatter(b, hit, speed)
 		}
 		if len(r.blasts) < flashLimit {
@@ -144,7 +146,7 @@ func (r *Raid) shatter(b *Chunk, hit Point, speed float64) {
 		spread := float64(i)*1.05 - float64(pieces-1)*.52
 		vx := b.velocity.X*.35 + spread*.55
 		vy := -min(1.4, .45+speed*.32+float64(i%2)*.22)
-		r.fragment(Point{hit.X + spread*.4, hit.Y - .9}, Point{vx, vy}, b.Kind, child)
+		r.fragmentBy(Point{hit.X + spread*.4, hit.Y - .9}, Point{vx, vy}, b.Kind, child, b.owner)
 	}
 }
 func (r *Raid) crush(b *Chunk, speed float64) bool {
@@ -152,31 +154,44 @@ func (r *Raid) crush(b *Chunk, speed float64) bool {
 		return false
 	}
 	reach := 1.45 + b.Size*.8
-	before := len(r.Drones)
-	r.Drones = slices.DeleteFunc(r.Drones, func(d Drone) bool {
-		return d.Kind != leviathan && d.distance(b.Point) < reach+.35
-	})
-	crushed := len(r.Drones) < before
+	crushed := r.crushEnemies(b, speed, reach)
+	// Resolve every pilot and gate in reach before reporting the impact.
 	for _, p := range r.Players {
 		if p.Status != "live" {
 			continue
 		}
 		if p.Hunter != nil && p.Hunter.distance(b.Point) < reach+.45 {
-			p.Hunter = nil
-			p.delay = pursuitDelay * 2
+			r.hitHunter(b.owner, p, min(65, int(10+speed*b.Size*16)), b.Point, "")
 			crushed = true
 		}
 		if p.distance(b.Point) < reach {
-			p.markHit("collapse", "", 0)
-			p.hurt(min(65, int(4+speed*b.Size*4)))
-			p.vx += b.velocity.X * .33
-			return true
+			r.inflict(p, min(65, int(4+speed*b.Size*4)), b.velocity.X, b.velocity.Y, "collapse", "", 0)
+			poise := p.poise()
+			p.vx += b.velocity.X * .33 * poise
+			crushed = true
 		}
 	}
-	if r.crushGates(b, speed) {
-		return true
+	return r.crushGates(b, speed) || crushed
+}
+
+func (r *Raid) crushEnemies(b *Chunk, speed, reach float64) bool {
+	dmg := min(75, int(10+speed*b.Size*16))
+	owner := r.liveOwner(b.owner)
+	hit := false
+	for i := len(r.Drones) - 1; i >= 0; i-- {
+		d := &r.Drones[i]
+		if d.distance(b.Point) >= reach+.35 {
+			continue
+		}
+		deal := dmg
+		if d.durable() {
+			// Durable targets take heavy impact damage without instant removal.
+			deal = min(45, min(deal, max(1, d.HP-1)))
+		}
+		r.damageDroneDirect(i, deal, b.velocity.X*0.6, b.velocity.Y*0.6, owner, true, true)
+		hit = true
 	}
-	return crushed
+	return hit
 }
 func (r *Raid) localChunks(p Point) []Chunk {
 	var out []Chunk

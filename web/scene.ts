@@ -1,10 +1,14 @@
+import { preview } from "./rope_preview";
 // Orthographic Three.js layers. Static textures update only on world changes.
 import { collapse, createShake, type Fractures } from "./collapse";
+import type { Career, Parts, Workshop } from "./rank";
 import type { Protection, Locker } from "./armor";
 import { projectiles, type Pack, type Combat } from "./projectiles";
 import type { District } from "./district";
 import { encounters, type Challenge } from "./chase";
 import type { Catalog } from "./briefing";
+import type { DepthLayer } from "./depth";
+import type { Objectives } from "./objectives";
 import { actors as drawActors } from "./actors";
 import { createEffects, light, snowfall } from "./effects";
 import type { Drone } from "./enemies";
@@ -15,16 +19,40 @@ import { createVistaSync } from "./vista";
 import { navigation } from "./navigation";
 import { createMarkers } from "./markers";
 import { drawGates } from "./gates";
-import * as T from "three";
-import { surface, width, height, scale } from "./art";
+import { materials } from "./materials";
+import { drawStations } from "./stations";
+import type { Weather } from "./weather";
+import { compositor } from "./compositor";
+import { width, height, scale, camWidth, camHeight } from "./art";
+import type { Claim, Exposure, RegionState } from "./events";
 export type Point = { X: number; Y: number };
 export type Gate = Point & {
+  Kind?: "lift" | "maintenance" | "recovery";
+  Wait?: number;
   HP: number;
   MaxHP: number;
   ID: number;
   Angle: number;
 };
 export type RunReport = {
+  Retreat?: boolean;
+  Jammed?: boolean;
+  DeepCache?: boolean;
+  Broken?: { Item: number; Cause: string }[];
+  Claim?: Claim;
+  Breakdown?: {
+    Field: number;
+    Extraction: number;
+    Contract: number;
+    Campaign: number;
+    Guardian: number;
+  };
+  Parts: Parts;
+  PackedArmor?: number[];
+  ActiveTicks: number;
+  StartLevel: number;
+  Grapple: boolean;
+  XP: number;
   Outcome: string;
   Cause: string;
   KillerID: string;
@@ -37,16 +65,24 @@ export type RunReport = {
   Kills: number;
 };
 type Pilot = Point &
+  Exposure &
   Protection &
   Pack &
   Challenge & {
     Name: string;
+    Mastery?: number;
+    Tail?: Point;
+    OnRope?: boolean;
+    Throw?: Point;
     Anchor: Point | null;
     Length: number;
     Grounded: boolean;
     Fall: number;
     Facing: number;
     Bag: number[] | null;
+    Grapple?: boolean;
+    Parts: Parts;
+    PackedArmor?: number[];
     HP: number;
     Cargo: number;
     Hold: number;
@@ -55,23 +91,36 @@ type Pilot = Point &
     Report?: RunReport | null;
     WatchID?: string;
   };
-export type Frame = Catalog &
+export type Frame = RegionState &
+  Catalog &
+  DepthLayer &
+  Objectives &
+  Weather &
   Fractures &
   Locker &
   Combat &
   District & {
+    Return?: { XP: number; Retreat?: boolean };
     Gore?: GoreEvent[] | null;
     Cores: Point[];
     CoreHint: Point | null;
     Carrier: Point | null;
     CoreValue: number;
+    Workshop?: Workshop;
+    Career: Career;
+    WorkAck?: string;
+    WorkError?: string;
     Caches: (Point & {
+      Parts: Parts;
+      Cores?: number;
       Armor: number;
       Strength: number;
       Gear: number;
       Amber: number;
       Drop: boolean;
     })[];
+    XP: number;
+    Real: boolean;
     Reach: number;
     Seed: number;
     Origin: Point;
@@ -86,6 +135,7 @@ export type Frame = Catalog &
       | null;
     Ore: Point[];
     Exit: Gate;
+    CanExtract?: boolean;
     Ticks: number;
     Hz: number;
     HoldTicks: number;
@@ -95,95 +145,37 @@ export type Frame = Catalog &
     HighlightID?: string;
   };
 
-function layer(scene: T.Scene, z: number) {
-  const ctx = surface();
-  const map = new T.CanvasTexture(ctx.canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  map.magFilter = T.LinearFilter;
-  map.minFilter = T.LinearFilter;
-  map.generateMipmaps = false;
-  const plane = new T.Mesh(
-    new T.PlaneGeometry(width, height),
-    new T.MeshBasicMaterial({ map, transparent: true }),
-  );
-  plane.position.z = z;
-  scene.add(plane);
-  return { ctx, map, plane };
-}
-
-// Drop only framebuffer resolution after sustained misses. Retain the same aiming coordinates.
-function pacing(renderer: T.WebGLRenderer) {
-  let started = 0;
-  let count = 0;
-  let reduced = false;
-  return (now: number, live: boolean) => {
-    if (!live || !started || now - started > 1800) {
-      started = now;
-      count = 0;
-      if (reduced && !live) {
-        renderer.setSize(width, height, false);
-        reduced = false;
-      }
-      return;
-    }
-    count++;
-    const span = now - started;
-    if (span < 850) {
-      return;
-    }
-    const rate = (count * 1000) / span;
-    if (!reduced && rate < 54) {
-      renderer.setSize(768, 432, false);
-      reduced = true;
-    }
-    started = now;
-    count = 0;
-  };
-}
-
 function positionBackdrop(
-  background: ReturnType<typeof layer>,
+  background: ReturnType<typeof compositor>["background"],
   f: Frame,
+  eye: Point,
   visible: boolean,
 ) {
   background.plane.scale.setScalar(visible ? 1.13 : 1);
-  background.plane.position.x = visible
-    ? 55 - (110 * f.Origin.X) / f.Size.X
-    : 0;
-  background.plane.position.y = visible
-    ? -30 + (60 * f.Origin.Y) / f.Size.Y
-    : 0;
-}
-
-function makeCamera() {
-  const hw = width / 2;
-  const hh = height / 2;
-  const camera = new T.OrthographicCamera(-hw, hw, hh, -hh, 0.1, 10);
-  camera.position.z = 5;
-  return camera;
+  background.plane.position.x = visible ? 55 - (110 * eye.X) / f.Size.X : 0;
+  background.plane.position.y = visible ? -30 + (60 * eye.Y) / f.Size.Y : 0;
 }
 
 export function createView(canvas: HTMLCanvasElement) {
-  const renderer = new T.WebGLRenderer({ canvas });
-  renderer.setSize(width, height, false);
-  const camera = makeCamera();
-  const scene = new T.Scene();
-  const background = layer(scene, 0);
-  const terrain = layer(scene, 1);
-  const actors = layer(scene, 2);
+  const { camera, background, terrain, actors, render, pace } =
+    compositor(canvas);
   const effects = createEffects();
   const gore = createGore();
   const debris = collapse();
   const shake = createShake();
-  const pace = pacing(renderer);
+
   const paintMarkers = createMarkers(canvas);
   const paintTerrain = terrainPainter(terrain.ctx);
   const syncVista = createVistaSync(background.ctx, (redraw) => {
     background.map.needsUpdate = true;
     if (redraw) {
-      renderer.render(scene, camera);
+      render();
     }
   });
+  const offsetX = (width - camWidth) / 2;
+  const offsetY = (camHeight - height) / 2;
+  actors.plane.position.x = offsetX;
+  actors.plane.position.y = offsetY;
   let seed = -1;
   let prev: string[] = [];
   return (f: Frame, showMap: boolean, eye: Point, now: number, aim: Point) => {
@@ -194,8 +186,8 @@ export function createView(canvas: HTMLCanvasElement) {
     const status = f.Players[f.ID].Status;
     const live = status === "live";
     const visible = live || status === "spectating";
-    pace(now, visible);
-    positionBackdrop(background, f, visible);
+    const reduced = pace(now, visible);
+    positionBackdrop(background, f, eye, visible);
     terrain.plane.visible = visible;
     actors.plane.visible = visible;
     if (visible && f.Materials.some((s, i) => s !== prev[i])) {
@@ -206,8 +198,8 @@ export function createView(canvas: HTMLCanvasElement) {
     const kick = live ? shake(f, now) : { x: 0, y: 0 };
     camera.position.set(kick.x, kick.y, 5);
     if (visible) {
-      terrain.plane.position.x = Math.round((f.Origin.X - eye.X) * scale);
-      terrain.plane.position.y = Math.round((eye.Y - f.Origin.Y) * scale);
+      terrain.plane.position.x = offsetX + (f.Origin.X - eye.X) * scale;
+      terrain.plane.position.y = offsetY + (eye.Y - f.Origin.Y) * scale;
       draw(actors.ctx, f, eye, now, effects, gore, debris);
       if (live) {
         navigation(actors.ctx, f, showMap, now);
@@ -215,10 +207,10 @@ export function createView(canvas: HTMLCanvasElement) {
           preview(actors.ctx, f, eye, aim);
         }
       }
+      actors.map.needsUpdate = true;
     }
-    actors.map.needsUpdate = true;
-    renderer.render(scene, camera);
-    paintMarkers(f, showMap, eye, kick, now, visible, aim);
+    render();
+    paintMarkers(f, showMap, eye, kick, now, visible, aim, reduced);
   };
 }
 
@@ -233,61 +225,35 @@ function draw(
   gore: ReturnType<typeof createGore>,
   debris: ReturnType<typeof collapse>,
 ) {
-  c.clearRect(0, 0, width, height);
-  snowfall(c, f, now);
+  c.clearRect(0, 0, camWidth + 2, camHeight + 2);
+  snowfall(c, f, eye, now);
   c.save();
-  c.translate(-Math.round(eye.X * scale), -Math.round(eye.Y * scale));
+  c.translate(-eye.X * scale, -eye.Y * scale);
+  materials(c, f, now);
+  drawStations(c, f, now);
   debris(c, f, now);
-  drawGates(c, f.Gates, eye);
+  drawGates(c, f.Gates, eye, f.Real);
   encounters(c, f, now);
   drawActors(c, f, now);
   gore.world(c, f, now);
   effects(c, f, now);
   projectiles(c, f);
   for (const p of Object.values(f.Players)) {
-    if (!p.Beam || p.Status !== "live") {
+    const tool = f.Tools[p.Gear];
+    if (!p.Beam || p.Status !== "live" || !tool) {
       continue;
     }
     c.beginPath();
     c.moveTo(p.X * scale, p.Y * scale);
     c.lineTo(p.Beam.X * scale, p.Beam.Y * scale);
-    c.strokeStyle = f.Tools[p.Gear].Color + "ad";
+    c.strokeStyle = tool.Color + "ad";
     c.lineWidth = 5;
     c.stroke();
-    c.strokeStyle = f.Tools[p.Gear].Color;
+    c.strokeStyle = tool.Color;
     c.lineWidth = 1.5;
     c.stroke();
     light(c, p.X * scale, p.Y * scale, 47, "#ff8923", 0.72);
   }
   c.restore();
   gore.overlay(c, now);
-}
-
-// Preview the first visible surface. Only the server can attach a line.
-function preview(c: Paint, f: Frame, eye: Point, aim: Point) {
-  const me = f.Players[f.ID];
-  if (me.Anchor) {
-    return;
-  }
-  const angle = Math.atan2(eye.Y + aim.Y - me.Y, eye.X + aim.X - me.X);
-  for (let t = 0.25; t <= f.Reach; t += 0.25) {
-    const x = me.X + t * Math.cos(angle);
-    const y = me.Y + t * Math.sin(angle);
-    if (
-      f.Rows[Math.floor(y) - f.Origin.Y]?.[Math.floor(x) - f.Origin.X] !== "#"
-    ) {
-      continue;
-    }
-    c.save();
-    c.beginPath();
-    c.arc((x - eye.X) * scale, (y - eye.Y) * scale, 4, 0, Math.PI * 2);
-    c.strokeStyle = "#102029";
-    c.lineWidth = 2.8;
-    c.stroke();
-    c.strokeStyle = "#85ffed";
-    c.lineWidth = 1.3;
-    c.stroke();
-    c.restore();
-    return;
-  }
 }

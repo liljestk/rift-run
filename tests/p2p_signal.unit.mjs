@@ -109,3 +109,18 @@ test("local P2P stats persist, update, reset and recover from corrupt JSON", () 
   resetStats(store);
   assert.equal(loadStats(store).runs, 0);
 });
+
+test("decompressText rejects corrupt input without unhandled rejections", async () => {
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    await assert.rejects(() =>
+      decompressText(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0x00, 0x13])),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
+});

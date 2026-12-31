@@ -131,7 +131,7 @@ function drawPines(c: Paint, f: Frame, now: number) {
       0.05 * Math.sin(now * 0.0018 + tree.X * 0.08) +
         0.022 * Math.sin(now * 0.003 + tree.X),
     );
-    conifer(c, 0, 0, tree.Height * scale, biomeAt(f, tree.X));
+    conifer(c, 0, 0, tree.Height * scale, biomeAt(f, tree.X), tree.X);
     c.restore();
   }
 }
@@ -227,7 +227,8 @@ export function createShake() {
       }
     }
     trauma = Math.max(0, trauma - dt * 2.2);
-    const power = trauma * trauma * 7.5;
+    const quake = Math.max(0, -(f.Tremor ?? 0) / f.Hz);
+    const power = Math.max(trauma * trauma * 7.5, quake * 3.2);
     return {
       x: Math.sin(now * 0.091) * power,
       y: Math.cos(now * 0.113) * power,

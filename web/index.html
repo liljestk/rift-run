@@ -29,8 +29,8 @@
         </div>
         <h1>RIFT <em>RUN</em></h1>
         <p id="info">
-          Press F to loot. Reach a green gate and hold E to bank your haul. If
-          you die, rivals can take your pack.
+          Try every weapon in Fast. In Real, extract gear and Cores to research
+          upgrades. Press F to loot and hold E at a mint exit.
         </p>
         <div id="p2p-banner" hidden>
           <strong>Offline P2P · Max 10 Players:</strong> Stats stay local on
@@ -51,41 +51,67 @@
           <nav id="tabs">
             <button value="raid" aria-pressed="true">Deploy</button
             ><button value="gear">Loadout</button
-            ><button value="shop">Shop</button>
+            ><button value="shop">Workshop</button>
           </nav>
           <article id="raid">
+            <h2>MODE <span id="stakes"></span></h2>
+            <div id="Rules"></div>
+            <div id="posting" hidden></div>
+            <div id="route-brief" aria-live="polite" hidden>
+              <strong></strong><b></b>
+              <span></span>
+              <small></small>
+            </div>
+            <button type="button" id="rank" hidden></button>
+            <p id="rules-help"></p>
             <h2>WORLD <span>CHOOSE A ROUTE</span></h2>
             <div id="Mode"></div>
+            <h2 class="campaign">CAMPAIGN <span>EXTRACT TO ADVANCE</span></h2>
+            <p id="campaign"></p>
             <h2>CONTRACT <span>EXTRACT FOR BONUS</span></h2>
+            <p id="availability" aria-live="polite"></p>
             <div id="Mission"></div>
             <div id="outfit"></div>
           </article>
           <article id="armory">
             <h2>SUIT</h2>
             <div id="Suit"></div>
-            <h2>ARMOR <span>SHOP TO UNLOCK</span></h2>
+            <div id="utility"></div>
+            <h2>ARMOR <span id="armor-note">CHOOSE A SET</span></h2>
             <div id="slots"></div>
-            <h2>WEAPON <span>STASH</span></h2>
+            <h2>WEAPON <span>FREE STARTER &amp; STASH</span></h2>
             <p>
-              Loaners are free. Every other pick risks one copy. Raid finds
-              appear here after extraction.
+              Fast gear lasts one run. Real requires level and research. Extract
+              to keep what you carry.
             </p>
+            <div id="families"></div>
             <div id="Gear"></div>
           </article>
           <article id="shop">
-            <h2>SHOP <span>PAY WITH AMBER</span></h2>
-            <p>Buy staples here. Exotic weapons only drop in raids.</p>
-            <h2>ARMOR <span>CHOOSE GRADE</span></h2>
-            <div id="plates"></div>
-            <h2>WEAPONS</h2>
-            <div id="market"></div>
+            <div id="bench"></div>
+            <details id="supplies">
+              <summary>Supply shop · Common gear</summary>
+              <p>Researched staples can also be bought with amber alone.</p>
+              <div id="plates"></div>
+              <h2>WEAPONS</h2>
+              <div id="market"></div>
+            </details>
           </article>
         </div>
       </section>
       <div id="tracker"></div>
+      <div id="case-tracker"></div>
+      <div
+        id="element-bar"
+        role="group"
+        aria-label="Element projectiles"
+        hidden
+      ></div>
       <div id="pack"></div>
       <div id="discovery"></div>
       <div id="warning"></div>
+      <div id="condition" role="status"></div>
+      <div id="recovery" role="status"></div>
       <div id="death-banner" hidden>
         <span id="death-tag">ELIMINATED</span>
         <strong id="death-detail"></strong>
@@ -105,10 +131,13 @@
       <footer id="controls">
         <span><kbd>R</kbd> Reload</span><span><kbd>1–8</kbd> Pack</span
         ><span><kbd>0</kbd> Backup</span> <span><kbd>F</kbd> Equip</span
-        ><span><kbd>Q</kbd> Dash</span><span><kbd>V</kbd> Mute</span>
-        <span><kbd>A D</kbd> Move</span><span><kbd>SHIFT</kbd> Sprint</span>
-        <span><kbd>SPACE</kbd> Jump</span><span><kbd>RMB</kbd> Grapple</span>
-        <span><kbd>W S</kbd> Reel</span><span><kbd>LMB</kbd> Drill / fire</span>
+        ><span class="fast-only"><kbd>Q</kbd> Dash</span
+        ><span class="real-only dig-only"><kbd>Q</kbd> Dig</span
+        ><span><kbd>V</kbd> Mute</span> <span><kbd>A D</kbd> Move</span
+        ><span><kbd>SHIFT</kbd> Sprint</span> <span><kbd>SPACE</kbd> Jump</span
+        ><span class="fast-only"><kbd>RMB</kbd> Grapple</span>
+        <span class="real-only"><kbd>RMB</kbd> Rope</span>
+        <span><kbd>W S</kbd> Reel / climb</span><span><kbd>LMB</kbd> Fire</span>
         <span><kbd>E</kbd> Extract</span><span><kbd>M</kbd> Map</span>
       </footer>
       <button
@@ -224,6 +253,37 @@
         </div>
       </dialog>
     </main>
+    <div
+      id="startup-retry"
+      hidden
+      style="
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: #0b182af5;
+        color: white;
+        text-align: center;
+        padding: 24vh 16px;
+        font: 16px sans-serif;
+      "
+    >
+      Rift Run is taking longer than expected.
+      <br /><br />
+      <a style="color: #83edff; padding: 14px" href="./">Reload game</a>
+    </div>
+    <script>
+      // Keep recovery available even if a cached page references a missing bundle.
+      const retry = document.getElementById("startup-retry");
+      retry.querySelector("a").href = "./?reload=" + Date.now();
+      window.setTimeout(() => {
+        if (
+          document.getElementById("drop").disabled ||
+          !document.querySelector('link[rel="stylesheet"]')?.sheet
+        ) {
+          retry.hidden = false;
+        }
+      }, 8000);
+    </script>
     <script type="module" src="/client.ts"></script>
   </body>
 </html>

@@ -1,4 +1,5 @@
 import { scale } from "./art";
+import { ratio } from "./constants";
 import type { Drone } from "./enemies";
 import type { Frame, Point } from "./scene";
 import type { Paint } from "./marker_icons";
@@ -6,6 +7,8 @@ import type { Paint } from "./marker_icons";
 const gold = "#ffd47a",
   ink = "#100e20",
   red = "#ff2854";
+// Smallest half extent, in CSS pixels, the off-screen beacon may travel from the centre.
+const minBeaconTravel = 8;
 function panel(c: Paint, fill: string, ...points: number[]) {
   c.beginPath();
   c.moveTo(points[0], points[1]);
@@ -123,10 +126,10 @@ function beacon(
 ) {
   const touch = document.body.classList.contains("touch");
   const inset = touch && h < 390 ? 160 : 48;
-  const t = Math.min(
-    (w / 2 - inset) / Math.abs(dx),
-    (h / 2 - 56) / Math.abs(dy),
-  );
+  // Keep a minimum travel box so a narrow or short viewport never divides by a non-positive half extent.
+  const halfW = Math.max(minBeaconTravel, w / 2 - inset);
+  const halfH = Math.max(minBeaconTravel, h / 2 - 56);
+  const t = Math.min(halfW / Math.abs(dx), halfH / Math.abs(dy));
   c.save();
   c.translate(w / 2 + dx * t, h / 2 + dy * t);
   if (touch) {
@@ -200,6 +203,6 @@ export function bossMarkers(
     c.shadowColor = red;
     c.shadowBlur = 10 + 6 * Math.sin(now * 0.012);
   }
-  c.fillRect(-width / 2, 4, (width * b.HP) / b.MaxHP, 6);
+  c.fillRect(-width / 2, 4, width * ratio(b.HP, b.MaxHP), 6);
   c.restore();
 }

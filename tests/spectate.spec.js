@@ -2,6 +2,7 @@
 import { test, expect } from "@playwright/test";
 
 function makeKilledFrame(frame) {
+  frame.Real = true;
   const me = frame.Players[frame.ID];
   me.Status = "spectating";
   me.WatchID = "99";
@@ -41,6 +42,8 @@ test("human kill triggers kill-cam replay, live spectating and loss debrief on e
         left = true;
         if (lastFrame) {
           const done = structuredClone(lastFrame);
+          done.Seq++;
+          done.Type = "lobby";
           done.Players[done.ID].Status = "lost";
           done.Players[done.ID].WatchID = "";
           ws.send(JSON.stringify(done));
@@ -51,7 +54,11 @@ test("human kill triggers kill-cam replay, live spectating and loss debrief on e
     });
     server.onMessage((msg) => {
       const frame = JSON.parse(String(msg));
-      if (injectDeath && !left && frame.Players[frame.ID]?.Status === "live") {
+      if (
+        injectDeath &&
+        !left &&
+        frame.Players?.[frame.ID]?.Status === "live"
+      ) {
         lastFrame = makeKilledFrame(frame);
       }
       if (!left) {

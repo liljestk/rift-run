@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -89,8 +88,8 @@ func TestLootMotion(t *testing.T) {
 	}
 }
 func TestArmorLifecycle(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "p.json")
-	stock, err := (Profile{Bank: 2}).order(path, Input{BuyArmor: 1})
+	l := fundedLedger(t, qualified(Profile{Bank: workshop.Supply[plateKey(1)]}))
+	stock, err := l.shop("test", Input{BuyArmor: 1})
 	if err != nil || stock.Bank != 0 {
 		t.Fatal(stock.Bank, err)
 	}
@@ -98,11 +97,12 @@ func TestArmorLifecycle(t *testing.T) {
 	if pilot.Plates != (outfit{12, 0, 0}) {
 		t.Fatal(pilot.Plates)
 	}
-	empty, err := stock.checkout(path, 0, pilot.Armor)
+	empty, err := l.begin("test", "run", stock, reservation{Real: true, Armor: pilot.Armor})
 	if err != nil || empty.Locker[0] != 0 {
 		t.Fatal(err)
 	}
 	r := rig()
+	r.track(&pilot, "run")
 	pilot.Point = Point{40, 42}
 	r.Players = map[string]*Pilot{"1": &pilot}
 	r.fragment(Point{40, 36}, Point{}, "rock", 1)
@@ -112,11 +112,14 @@ func TestArmorLifecycle(t *testing.T) {
 	if pilot.HP != 100 || pilot.Plates[0] >= 12 || pilot.Plates[0] == 0 {
 		t.Fatal(pilot.HP, pilot.Plates)
 	}
-	r.drop(&pilot)
+	commitDrop(t, l, r, &pilot, "test", "run")
 	other := deploy(Input{}, empty)
+	beginEmpty(t, l, "other", "receive")
+	r.track(&other, "receive")
 	other.Point = pilot.Point
 	r.pickup(&other)
-	restored, err := deposit(path, empty, &other)
+	recordExtract(&other)
+	restored, _, err := l.settle("other", "receive", outcome{Report: *other.Report, Moves: other.transfers()})
 	if err != nil || restored.Locker[0] != 1 || len(r.Caches) != 0 {
 		t.Fatal("armor recovery", err)
 	}
@@ -179,11 +182,12 @@ func TestBuriedCacheAndSmartNPCs(t *testing.T) {
 	}
 }
 func TestProfileCreateAndSwitchByIP(t *testing.T) {
-	t.Setenv("RIFT_DATA", t.TempDir())
+	l := testLedger(t)
 	req := httptest.NewRequest(http.MethodPost, "/profiles", strings.NewReader(`{"Name":"Alpha"}`))
+	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = "192.168.1.10:5000"
 	res := httptest.NewRecorder()
-	handleProfile(res, req)
+	l.handleProfile(res, req)
 	if res.Code != http.StatusCreated || len(res.Result().Cookies()) != 1 {
 		t.Fatal(res.Code)
 	}
@@ -191,16 +195,35 @@ func TestProfileCreateAndSwitchByIP(t *testing.T) {
 	listReq := httptest.NewRequest(http.MethodGet, "/profiles", nil)
 	listReq.RemoteAddr = "192.168.1.10:5001"
 	listRes := httptest.NewRecorder()
-	handleProfile(listRes, listReq)
+	l.handleProfile(listRes, listReq)
 	var list []ProfileSummary
 	if err := json.Unmarshal(listRes.Body.Bytes(), &list); err != nil || len(list) != 1 || list[0].Name != "Alpha" {
 		t.Fatal(list, err)
 	}
 	bad := httptest.NewRequest(http.MethodPost, "/profiles", strings.NewReader(`{"ID":"`+id+`"}`))
+	bad.Header.Set("Content-Type", "application/json")
 	bad.RemoteAddr = "192.168.1.99:5002"
 	badRes := httptest.NewRecorder()
-	handleProfile(badRes, bad)
+	l.handleProfile(badRes, bad)
 	if badRes.Code != http.StatusForbidden {
 		t.Fatal("other IP switched profile", badRes.Code)
 	}
+	// A cross-site form cannot send application/json without a CORS preflight.
+	form := httptest.NewRequest(http.MethodPost, "/profiles", strings.NewReader(`{"Name":"Mallory"}`))
+	form.Header.Set("Content-Type", "text/plain")
+	form.RemoteAddr = "192.168.1.10:5003"
+	formRes := httptest.NewRecorder()
+	l.handleProfile(formRes, form)
+	if formRes.Code != http.StatusUnsupportedMediaType || len(formRes.Result().Cookies()) != 0 {
+		t.Fatal("text/plain post created a profile", formRes.Code)
+	}
+}
+
+func fundedLedger(t *testing.T, p Profile) *ledger {
+	t.Helper()
+	l := testLedger(t)
+	if err := l.create("test", p); err != nil {
+		t.Fatal(err)
+	}
+	return l
 }

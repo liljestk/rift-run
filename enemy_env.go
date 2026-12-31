@@ -50,9 +50,14 @@ func (r *Raid) thrusterWash(p Point) {
 	}
 }
 
+// colossusTreeRadius is the felling radius in tiles. breakTrees only fells at five or more.
+const colossusTreeRadius = 5
+
 func (r *Raid) colossusCrushEnv(b *Drone, dir float64) {
 	ahead := Point{b.X + dir*(b.Radius+0.5), b.Y - 0.5}
-	r.trunk(ahead)
+	if r.trunk(ahead) {
+		r.breakTrees(ahead, colossusTreeRadius)
+	}
 	if r.Ticks%8 == 0 && math.Abs(b.VX) > 0.04 {
 		r.disturbGround(Point{b.X, math.Round(b.Y + hullFor(b).sole)}, 2)
 	}
@@ -91,13 +96,21 @@ func (r *Raid) findNearbyLoot(from Point, maxDist float64) (Point, bool) {
 	return best, bestD < maxDist
 }
 
+// coverDirection retreats away from the target unless only the opposite side offers cover.
 func (r *Raid) coverDirection(b *Drone, target *Pilot) float64 {
 	away := -faceToward(b.X, target.X)
+	if r.coverAlong(b, target, away) || !r.coverAlong(b, target, -away) {
+		return away
+	}
+	return -away
+}
+
+func (r *Raid) coverAlong(b *Drone, target *Pilot, dir float64) bool {
 	for step := 2.0; step <= 8.0; step += 2.0 {
-		probe := Point{b.X + away*step, b.Y - 0.4}
+		probe := Point{b.X + dir*step, b.Y - 0.4}
 		if !r.solid(probe.X, probe.Y) && !r.clearLine(probe, target.Point) {
-			return away
+			return true
 		}
 	}
-	return away
+	return false
 }

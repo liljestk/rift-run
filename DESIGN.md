@@ -4,34 +4,231 @@ Fast side-view extraction across alpine ruins. Cyan marks the player, pink marks
 
 ## World and session rules
 
-The hub owns two independently rotating rooms with up to 20 connected profiles across the server.
-Frontier spans 12,800 × 450 tiles. Twenty starting districts spaced 640 tiles apart contain shelters, a short
-route to a gate, and a more dangerous base further east. Vault Run spans 360 × 170 tiles. Opposing spawns
-flank a central cache guarded by drones. Its two exits are at the edges. Vault Run lasts 90 seconds and
-Frontier lasts four minutes. Late arrivals share the remaining time. Rooms regenerate after the last pilot leaves.
+Fast and Real run in separate rooms. The server accepts up to 20 connected profiles.
+Both hosts use modes.go to choose the most populated compatible room with a free spawn.
+A fresh room opens immediately if all eligible rooms are full or too close to timeout.
+Live pilots and spectators occupy places. Empty rooms release their worlds, and the lobby keeps debriefs.
+
+| Format | Default length | Minimum remaining at admission | Pilots per room |
+|---|---:|---:|---:|
+| Frontier | 7 minutes | 5 minutes | 10 |
+| Vault Run | 90 seconds | 75 seconds | 6 |
+
+Shorter server overrides scale the minimum remaining time proportionally, rounded up to seconds.
+A new Frontier has 4, 6 or 8
+districts of 640 × 450 tiles for estimated populations of 1–4, 5–8 or 9–10. Use the highest
+peak among compatible active rooms and the last closed room, defaulting to four districts.
+Active worlds never resize. Each district starts with a shelter route, a gate or lift and a base farther east.
+Overflow spawns have their own ledges and starter caches. Vault Run spans 360 × 170 tiles. Opposing spawns
+flank a central cache guarded by drones. Its two exits are at the edges.
+
+content.go embeds the same versioned content/*.json files in native and WASM builds. Startup validates
+Frostline formats, biomes, districts and landmarks, projectile families, enemies and missions. Existing family positions and
+contract bits are stable. Missions use finds, kills, cores, exposed, site, collapse, bounty, delivery or guardian
+objectives. Landmark objectives name a site and need exactly one completion. Objectives that can become unavailable
+declare a finds, kills or cores fallback. content/campaign.json, content/caves.json and frostline.json elite names are validated too.
 
 - world.go, biomes.go and world_shapes.go build seeded multi-biome geology across five environments (`alpine`, `cavern`,
   `canyon`, `volcanic`, `ruins`) with continuous ridges, subterranean cavern ceilings/tunnels, stepped mesas with arches,
   volcanic calderas/spires, and ruined multi-tier viaducts, while intentionally placing roads, roofs, houses, bases, exits and loot.
-  Frontier shuffles biomes across its 20 districts without adjacent repeats; Vault Run rolls one biome per seed.
+  Frontier shuffles biomes across its districts without adjacent repeats; Vault Run rolls one biome per seed.
   Roofs, side walls and floors are solid and destructible. Interior decoration lives in the background.
+- landmarks.go shuffles templates from content/districts.json in groups of four, independently of loot.
+  Every Frontier includes a Village relay station, Pass freight bridge, Quarry mining camp and excavation pit,
+  and Facility machine depot and research bunker. These sites lie east of the bases. Each offers a weapon
+  from the rotation and one amber. The pit and bunker offer three amber and a guarded roll, capped by the Real tier.
+  approaches.go opens passages and bridges gaps on the starting routes. Pilots can destroy those crossings.
+- Before admitting pilots, traversal.go checks all ten starts with Real movement, including Fast worlds.
+  Each needs a clear spawn, a handhold within rope reach, a starter weapon and Salvage progress on the
+  run to its gate, and a separate route to the guarded base. Probes run for at most 40 seconds of
+  simulated movement per route, without combat. station_routes.go checks underground shafts against a
+  two-cut roof breach. Invalid layouts get up to eight deterministic retries, then a tested fallback
+  for the same size and rules. Later destruction can still change access.
+- Hold M or tap Map in Frontier to see the district order, local landmarks, hints and distances to sites and
+  the nearest gate. web/survey.ts uses the chart sent on entry. Snapshots carry completion and collapse
+  flags per site. A check mark means the action paid out. The weapon cache is separate.
 - materials.go updates loose cells near destruction. Snow falls vertically, sand can slide diagonally.
   Only disturbed material enters the bounded work queue. Settling costs at most 1,400 updates per tick.
   Airborne flakes are a separate visual effect.
-- rooms.go serializes lobby transactions, deployments and both simulations. snapshot.go crops the view
+- rooms.go owns deployments and simulations. The hub applies storage results between ticks. snapshot.go crops the view
   to 160 × 90 tiles, sends nearby objects and players and reports the total active count for that room.
-  Each WebSocket carries input intents and compressed snapshots. Slow consumers skip frames.
+- protocol.go, commands.go and web/protocol.ts share protocol v2 across native and offline hosts.
+  Clients send bounded join, move, workshop, shop and watch commands (throttling aim-only movement to server cadence).
+  Per-tick server input coalescing collapses bursts of movement updates while preserving discrete commands and short action pulses.
+  The host sends the catalog on connection,
+  profile on change, and ordered receipts, errors and lobby or entry updates. Only live raid snapshots
+  can be skipped under load. Revisions and sequence numbers reject stale frames. Profile IP stays private.
+- weather.go picks a weighted Frontier condition (normal, blizzard or seismic) from content/frostline.json. Seismic
+  tremors follow the room clock with a fixed warning, so late joins cannot reset them; impacts disturb loose overhangs,
+  briefly stagger nearby hostiles (non-boss) and crack open one buried cache cover within 22 tiles. Blizzards lower
+  exposed surface enemy sight range (0.62×, or 0.85× against glowing Core carriers) and quench surface flames twice as
+  fast, leaving underground caves sheltered. HUD cues stay visible.
+- In Fast, exits.go adds an emergency lift and a hidden maintenance hatch to each district. Hold use at the lift console to
+  call the lift. It opens after 10 seconds. The hatch is revealed within 32 tiles and opens once its shaft is clear.
+  recovery_exit.go rechecks starting routes every second. If none still reach a standard gate, it opens a recovery
+  beacon on a safe pad and moves it if that pad is destroyed. Auxiliary exits need line of sight and never count
+  toward last-gate protection. web/exits.ts only labels state. The server decides extraction range.
+- caves.go and caves_config.go generate the winding Frontier cave network from content/caves.json on an independent
+  RNG stream (106). All carving stays below `roadY + cavernOffset` and preserves buried ore and caches, so surface
+  routes and traversal validation never shift. Each district carves winding worm tunnels, pockets with wall torches,
+  tunnel-side ore and an enclosed brick cabin with amber and torches, tuned per biome (`radiusBonus`, `pocketTorches`).
+  The catalog sends the resolved depth line, lighting parameters and biome palettes as `Depth`. web/depth.ts draws
+  biome-tinted cave backdrop walls, deeper rock tinting, topsoil and ore glints; web/cave_lights.ts draws underground
+  darkness with light holes around pilots, torches and cores before HUD markers; web/weather.ts stops snow below the
+  cavern line. Vault Run has no caves.
+
+## Landmark actions
+
+Hold E or the touch Use button for one second within four tiles of a console with a clear line of sight.
+Releasing, moving out of reach, losing sight or changing consoles resets progress. Extraction takes priority.
+The first pilot to finish at either console adds two amber to their cargo. The whole room sees the completed
+site until the raid ends. Standard extraction, loss and drop rules apply. Completing a Relay station also reveals
+hidden maintenance hatches in that district, and finishing a landmark via an alternate breach or collapsed-deck route
+grants bonus Workshop parts in Real (scrap in Foothills, circuits in Mines+ at mining camp and bunker).
+
+| Landmark | Action | Other route |
+|---|---|---|
+| Relay station | Activate the transmitter above the road | Drill into the control room below |
+| Mining camp | Recover supplies in the hut | Break into the buried store |
+| Freight bridge | Open the suspended carriage | Sever both marked cables to drop the deck |
+| Machine depot | Disable the generator on the gantry | Cut both supports to bring it down |
+| Research bunker | Restore hatch power on the surface | Drill through the roof and override the hatch inside |
+| Excavation pit | Reach the drill via the shaft | Dig through the service passage on the right |
+
+stations.go owns holds and shared rewards. station_terrain.go places machinery and resolves structural cuts.
+The fallen console is at road level. Loose loot still follows gravity and blast impulses. web/stations.ts
+renders machines, marked cuts and the current pilot's server-confirmed action.
+
+## Fast and Real
+
+Fast is the default. The native host lends any weapon family and armor grade for free. Ordinary loot lasts one run. The hourly case is the sole durable Fast loot.
+The server awards one XP per find and two per hostile kill even on death or timeout.
+Extracting adds one XP plus cargo and contract bonus. Every ten XP grants a level, starting at one. Every five levels add a star count to the callsign.
+Real has a persistent Workshop, rank and stash. Death, disconnect and timeout forfeit only the equipment
+taken into the raid and any unextracted finds. Banked amber, stored weapons and armor,
+contract progress, achievements and Fast XP remain safe. Offline P2P supports both movement rules with local stats only.
+
+Real uses a 1.8 metre pilot scale. Walk at 0.22 tiles/tick, sprint at 0.54 (about 4 and 9.7 m/s) with no dash.
+Hold RMB to throw up to 24 tiles. The throw follows a gravity arc with a nominal speed of 1.2 tiles per tick.
+The first solid surface catches the line. It hangs vertically to the ground or its length limit. Walk within 1.25 tiles
+to grab it. Hold S when starting at a lip to lower the line over the edge. W and S climb at 0.15 tiles per tick.
+Release to detach. Losing the anchor restores gravity. Falls above 0.84 tiles per tick hurt.
+
+Real always supplies a free Handgun in slot 0. The catalog lists it at ID 340 for rendering and kill reports.
+The original 340 IDs stay unchanged. The reserved Handgun slot never holds copies. IDs 341 and 342 are physical Pulse and Lance copies.
+The Handgun fires a non-explosive 16-damage projectile every seven ticks with unlimited ammunition and a 44-tile sidearm reach.
+Hold Q to excavate within seven tiles independently of the weapon, once per eight ticks. Digging can cause collapse.
+The lobby remembers weapon and armor choices separately per mode. Real shows rank, XP and the next unlock. Fast shows mastery XP.
+
+Each Real Frontier district has an eight-tile practice shaft with amber west of the main start.
+Nearby starter caches offer Common pistol variants. The main road to the exit has a quiet approach with one slow,
+short-range scout on the optional Core detour. The first ground Core delays the first Real hunter by four seconds.
+Real has one numbered bunker per district pair. The other district gets a lift at tile 160.
+Eastern overflow starts have a service lift at tile 471. Hold use to call a lift and wait ten seconds.
+Vault Run retains its two edge exits. A two-second hold, last-gate protection and dry recovery pads apply.
+
+### Real survival tiers
+
+The server matches Real pilots to the highest tier allowed by both committed level and active time.
+The room retains that tier. Both formats scale rewards and enemies. Frontier adds the full underground routes.
+
+| Tier | Entry | Encounters and loot |
+|---|---|---|
+| Foothills | Level 1 | Isolated scouts, shallow water, Common weapons, grade 1 plates and scrap |
+| Mines | Level 3 and 15 active minutes | Patrol pairs and a submerged side room. Guarded caches roll 86% Uncommon and 14% Rare, with circuits |
+| Depths | Level 6 and 45 active minutes | Lava, squads and guardian. Guarded rolls are 75% Rare, 23% Epic and 2% Legendary, with alloy |
+
+- tiers.go separates rooms and grades fresh drops. Starter gear remains Common. Guarded caches also scale Amber by
+  tier (+2 in Mines, +5 in Depths). Mines retains light underground gallery and buried-cache guards alongside surface
+  base patrol pairs. Wrecks and machine depots can provide circuits from Mines onward. Depths vaults raise the minimum grade to Epic.
+- strata.go builds one to three paired shafts, with torchlit landing ledges and an upper dry route across each pool.
+  Cut through a shaft floor to descend. The map shows explored levels, hazards, depth and the return shafts.
+  Water slows pilots. Hold up to swim. Nine seconds underwater exhausts breath. Lava and ignition cause ongoing damage.
+- traversal.go probes the actual nearby bunker or lift from each spawn. recovery_exit.go checks for dry routes after
+  terrain and liquid updates. Vault Run uses shallower pools and keeps the central base.
+
+### Fast case and hourly posting
+
+- postings.go uses UTC server hours and a versioned four-hour rotation. Rewards are one Rare Glass Choir laser,
+  three alloy, one Rare vest or 24 amber. Postings carry exact item keys. The lobby resolves those keys against the
+  catalog and saved career, shows local hours and sends the selected posting ID on join. Stale joins return to the board.
+- The server sends current and next postings on entry and rollover. Match by posting and format. The original hour
+  stays with an active room. Each room gets a unique random claim ID and one case, including solo rooms and mixed contracts.
+- Two scouts guard a marked pad. The case unlocks 45 seconds into Frontier, scaled down on shorter clocks, or 15 seconds
+  into Vault Run. The first live pilot within four tiles and line of sight takes it automatically. Sorted pilot IDs resolve ties.
+  Pickup closes admissions. Rivals see a position ping and can steal a dropped case after the loss commits.
+- competition.go keeps the case separate from gear and allows extraction with it alone. Floods, ice and collapse
+  move it to dry ground. Death and timeout precede extraction. Saving freezes the claim. event_ledger.go commits
+  the claim, reward and receipt together. A failed save retries before announcing the winner. An expired case pays nothing.
+  Won copies still require both Real rank and research. Offline P2P uses a practice case without a claim or payout.
+
+### Elements
+
+- Fast offers water, ice, fire and wind on Z, X, C and B or touch. Select again or change slots for ordinary fire.
+  content/elements.json sets projectile speeds, gravity, cooldowns, source delay, radii, quantities and phase lifetimes.
+  Projectiles sweep for collisions. Tanks, vents, fuel and fans trigger the same reactions when hit.
+- matter.go keeps up to 16,000 finite cells and processes up to 1,800 queued cells per update, every second tick in Real.
+  elements.go sorts up to 64 impacts per tick. Reactions resolve in water, ice, fire and wind order.
+  Ice supports pilots until thaw or breakage. Fire melts ice. Water extinguishes flames or forms diggable stone on lava.
+  Wind spreads fire across connected fuel, fans burning enemies into an armor-piercing flare burst and stagger,
+  drives a hail burst beside wet ice and lifts pilots, enemies and light shots in steam. Enemies also take elemental
+  exposure (wet drag, frost chill slowing movement and fire rate with flash-freeze shatter on wet targets, burn and
+  armor-piercing lava damage) in both modes, and wet enemies take bonus Static chain-lightning damage.
+- Snapshots include sorted nearby material strips and lifetimes. web/materials.ts renders the surfaces and case marker.
+  The HUD prioritizes air and thermal warnings. Local effects never decide support, damage, ownership or payment.
+
+### Real rank and Workshop
+
+- rank.go records active living ticks for movement, firing, throwing, drilling and objective holds. Idle aim, Fast,
+  spectating and disconnects earn no Real time. Each expedition counts a landmark once within 16 tiles.
+- Earn 5 XP per ordinary hostile up to 100, 20 per elite and 10 per landmark up to 50. PvP awards no XP.
+  A new campaign stage and qualifying guardian each add 100 on extraction. Death and timeout keep a quarter of
+  combat and discovery XP rounded down. Disconnect earns zero. Each next level costs `120 + 12 × (level − 1)` up to level 10.
+- real_rewards.go uses the best matching row below. Only a completed contract earns the second column of XP.
+  The first two clears of each stable contract ID in Real pay the full rate. Repeat clears keep all amber, parts and gear.
+  The server previews capped XP for the current haul. Only settlement grants rewards.
+
+| Best qualifying result | Exit XP | Contract XP |
+|---|---:|---:|
+| First two clears, a hunter jam or guardian credit | 20 | 40 |
+| Landmark discovery, site or event credit, gallery cache, elite kill or three hostile kills | 10 | 10 |
+| Carry a Core | 4 | 4 |
+| Other recovery, combat or new stage | 1 | 1 |
+| Withdrawal with no field gain | 0 | 0 |
+
+- Withdrawing with only checked-out gear returns surviving copies and counts active time without a win or XP.
+  New equipment from world or drop custody, cargo, parts, Cores, combat, discovery or objective credit qualify as field gains.
+- research.go publishes 26 stable projects and 356 recipes. Spend intact Cores once per family, armor grade or hook.
+  A copy requires both research and the higher of its family and grade levels. The grade floors are 1, 3, 5, 8 and 10.
+  The server freezes these permissions at deployment. Locked finds consume pack space, can extract and drop,
+  and cannot fire, auto-equip or protect. Locked weapons count for Salvage.
+- Starter caches supply scrap. Recover circuits in Mines and Depths, and alloy from valuable Depths caches. Components and Cores permit extraction independently and drop on loss after commit.
+  Build one physical copy with parts and amber. Eligible Common staples cost double the build amber in the supply shop.
+  A recovered copy skips construction. One Core sells for five amber.
+- At level 4, research a grappling hook for two Cores. Each copy costs two scrap, one circuit and six amber.
+  Equipping one replaces the rope with an 88-tile swing and reel. Real walking, digging and fall damage still apply.
+  Extraction returns the hook. A failed expedition destroys it. The basic rope and learned projects remain available.
+- web/workshop.ts shows requirements, sources, owned copies and a persistent goal. Select a related contract or equip
+  an eligible copy for Real. Fast remains independent. web/rank.ts drives XP, unlocks and goal markers.
 
 ## Movement and combat
 
-Go advances at 30 Hz. A held grapple attaches to the first solid tile within 88 tiles. The rope limits radial movement
+Go advances at 30 Hz. In Fast, a held grapple attaches to the first solid tile within 88 tiles. The rope limits radial movement
 while preserving tangential velocity. Reeling adjusts the constraint. A release keeps momentum,
 a jump detaches with upward speed, and drilling out the anchor breaks the line on the next step.
 Downward impacts above 2.78 tiles per tick cause damage. The rope can cross terrain without wrapping.
 A dash propels a pilot toward the cursor. Destroying a drone or hunter refreshes the dash.
 
-Cores are worth five amber, make the carrying pilot glow in violet (with a rival target ping for other players)
-and attract a recurring hunter. It tracks briefly, locks a line, then dives through rock.
+Scout and Vanguard suits differentiate mobility and durability across both modes: Scout reduces enemy sight range to
+0.80× while carrying no Core, raises safe fall tolerance 1.2×, speeds up Real upward rope climbs (1.35×), Fast grapple
+reeling (1.2×) and Fast dash recharge (2s vs 3s); Vanguard starts with 135 HP and resists knockback (0.65×) at slightly
+lower sprint/boost speed (0.90× Real / 0.92× Fast).
+
+Fast Cores grant five temporary amber. Real Cores stay intact, including guardian shares. Both make the pilot glow in violet (with a rival target ping for other players)
+and attract a recurring hunter whose HP scales with repeated interceptions (16 up to 48 HP). Intercepting hunters refreshes dash and counts toward Blackout, but Real combat XP and kill-perk triggers cap at three hunter kills per run so camping exits cannot farm indefinitely. It tracks briefly, locks a line, then dives through rock.
+In Real Frontier a Core carrier can hold Use for one second at an unused landmark console to jam the hunter.
+The operator keeps all Cores and remains visible to rivals. Nearby allies share site credit only. A new Core restarts pursuit
+after four seconds. The jam still counts toward extraction XP. At a bunker, cancel the hold to dodge or shoot during the hold.
 A timely dash avoids the dive. Ten hostile enemy archetypes (`mite`, `scout`, `leaper`, `walker`, `digger`, `sentry`, `striker`, `sniper`, `turret`, `colossus`
 in enemy_specs.go, enemies.go, enemy_env.go, enemy_move.go, enemy_ai.go and enemy_ground.go) plus neutral alpine `drifter` NPCs
 span tiny swarmers to towering siege mechs with size-scaled hitboxes, knockback mass, and sight/attack ranges from 22 to 64 tiles.
@@ -41,8 +238,8 @@ against their mounting tile. Flyers use momentum steering with obstacle whiskers
 lead moving pilots, broadcast squad alerts, investigate nearby explosions, remember last-known positions, seek cover when
 wounded, and fire plasma bolts, long-range sniper rails or lobbed cratering mortars (`Hostile` shots in shots.go).
 Direct and splash hits focus hostiles on the latest attacker for six seconds within 200 tiles. Each hit refreshes
-the timer. Melee enemies can outrun a walking pilot, ranged units return fire beyond normal sight, and colossi
-advance into mortar range. Cover still blocks direct fire. Turrets track threats behind cover and investigate blasts
+the timer. Melee enemies can outrun a walking pilot (scaled to 1.3 tiles/tick in Fast and 0.62 in Real), ranged units return fire beyond normal sight, and colossi
+advance into mortar range. Cover still blocks direct fire. Heavy mechanical units carry flat ballistic armor (`colossus` 9, `turret` 6); heavy blasts (`Blast >= 5`), elemental burn/lava/hail, collapse chunks and `Static` lightning bypass or halve this plating. Turrets track threats behind cover and investigate blasts
 by turning toward them. The Leviathan retains its home leash and committed attacks. Drifters still flee.
 NPCs physically interact with terrain: stomps, landings and thruster wash wake loose snow/sand, colossi fell pine trees and
 breach thin barricades, ceiling turrets mount inverted, and ambient drifters locate and scan surface ore/caches.
@@ -51,12 +248,13 @@ outlined armor, two-bone IK legs with heel and toe terrain probes, contact shado
 Zoned placement (enemy_spawn.go) keeps starting areas clear, scatters wanderers, mite packs and neutral drifters across open
 terrain, guards surface loot and buried caches (with diggers), and garrisons bases with coordinated squads, snipers and colossi.
 Frontier buries select high-value weapon, armor and ore caches inside rock that must be dug or blasted out.
+In Fast, buried armor rolls any slot at Common or Uncommon grade. Base armor caches roll any slot up to Rare.
 Pulses drill rock or hit the first target in range.
 The first twenty IDs preserve existing pulse gear and saves. IDs 20 through 339 combine sixteen projectile
-families, five firing patterns and four perks. Catalog order is persistent. Append new families without
+families, five firing patterns (`Solo` single, `Skipper` +3 bounces with +25% ricochet damage, `Duet` tight twin shots at 0.78× per bolt, `Titan` 1.55× damage / +5 blast / halved clip heavy siege ordnance, and `Carnival` triple fan at 0.68× per bolt) and four perks (`Vampire` +12 HP on kill, `Popcorn` +2 amber on kill, `Comet` recoil jump with +20% shot speed and 1.6× knockback, and `Static` bounded 28-damage chain lightning, 42 against wet enemies). Catalog order is persistent. Append new families without
 reordering existing entries. The browser requests the catalog once and snapshots use numeric IDs.
 The server rolls twelve distinct families per seed. Common and uncommon appear outside strongholds.
-Guarded caches roll rare and epic variants with a one-in-three chance of one legendary cache per world.
+In Fast, guarded caches roll rare and epic variants with a one-in-three chance of one legendary cache per world. Real applies the tier table.
 The shop cannot sell the new variants.
 
 Shots sweep in sub-tile steps. Splitting is limited to one generation. Each room caps active shots at 360
@@ -66,9 +264,9 @@ Field pickups retain remaining ammo from the previous owner. Redeploying from st
 
 ## Leviathan
 
-Each raid has one hovering Leviathan above the second Frontier base (1,400 HP) or central Vault base (750 HP).
+Fast and Real Depths each have one hovering Leviathan above the second Frontier base (1,400 HP) or central Vault base (750 HP).
 A global beacon points to it and a health bar appears within 140 tiles. Frontier limits pursuit to 220 tiles from home.
-The boss telegraphs alternating siege salvos and piercing beam sweeps, with a seismic slam against nearby pilots.
+The boss telegraphs alternating siege salvos and piercing beam sweeps, with a seismic slam against nearby pilots (16-tile trigger, 17.5-tile shockwave so stationary hovering inside trigger range cannot dodge it).
 Below half health it fires more often and adds two shots per salvo and sweep. Terrain impacts use normal collapse
 and gate protection. Falling debris, gates and chain kills cannot instantly remove it.
 
@@ -79,18 +277,82 @@ The leader and anyone with at least 40% receive a second Core. Pilot ID breaks t
 An empty armor slot earns a matching grade 3–4 plate at the pilot’s feet (4–5 for the leader).
 The wreck scatters a Legendary weapon, grade 5 armor, one Core and six amber. All rewards require extraction.
 
+## Profile persistence
+
+The native server owns one SQLite ledger. On first startup, migration.go validates and imports legacy
+JSON profiles in a transaction, keeping original bytes and the legacy files. Offline play never opens the ledger.
+A profile can have one connected session and one active expedition. The hub permits at most one
+outstanding storage operation per session. Only the hub mutates simulation state.
+
+- Checkout reserves the Real loadout and creates the expedition atomically before spawning. Fast borrows its loadout. If a session disconnects while checkout is still in flight, the hub abandons and refunds the reservation instead of recording a disconnect loss.
+- custody.go tracks individual Real weapons and plates on the server. transfer.go journals each copy's
+  source and disposition with the pending result, including broken and replaced armor. Each source can be
+  consumed once. A committed drop supplies a new source for its next owner.
+- The server journals the terminal result, then commits the receipt and profile changes together.
+  A repeat returns the same receipt. An extraction shows as banked only after commit. Pending saves
+  block deployment and purchases and retry once per second, including after a disconnect.
+- Equipment changes hands only after a loss. The server unlocks those drops for pickup after the
+  loss commits. On restart, journaled outcomes settle first for their owners. Interrupted raids
+  without an outcome refund only the original Real checkout. Unextracted finds disappear. The lobby
+  displays a recovery notice until the next deployment.
+  If storage fails before journaling and the host stops, that outcome cannot be recovered.
+- Schema 3 (records.go, migration.go) stores contract completions as `{ID, Count}` records keyed by stable mission
+  IDs in a fixed 16-entry array, so profiles stay comparable. Startup converts the legacy index bitmask once inside
+  the open transaction. Journals carry the mission ID; older journals fall back to the index. The client still
+  receives a `Completed` mask projected onto current catalog positions.
+
+- Schema 5 adds prize_claims with unique room and expedition IDs. Journaled rewards survive restarts and rotation changes.
+- Schema 4 adds work_orders to SQLite. Legacy profiles read with zero Real progress and keep Fast XP and owned gear.
+  The server stores Workshop order IDs, actions and targets atomically with balances, including denied requests.
+  Replays return the original decision and current balance. Interrupted checkouts also restore utility copies.
+  Legacy pending results already included the Core sale price, so settlement skips the new Core credit.
+
+## Campaign
+
+campaign.go and content/campaign.json define five fixed stages: First Light (find), Dead Air (relay site),
+Something Below (buried cache), Structural Problems (depot collapse) and The Warden (guardian contribution).
+The profile stores the committed stage index. A pilot deploys with that stage, and the raid marks it done once the
+objective credit exists. Any successful Fast or Real server extraction with the stage done advances it by one.
+Loss, disconnect, an unfinished objective or a stale stage changes nothing, and replayed receipts cannot advance it
+twice. Several pilots can pursue the same stage. If someone else uses up the target, the stage is unavailable for the
+rest of the raid only. Fast loaners preserve the committed stage. A completed stage alone permits extraction.
+The lobby shows the next stage or a route requirement. The three middle stages need Frontier, and The Warden
+requires Fast or Real Depths. Offline P2P disables the campaign.
+
 ## Economy
 
-Contracts reward extraction. Salvage requires one find, Blackout three drone or hunter kills and Redline one core.
-Pressing F arms one pickup until released. The eight-slot pack carries all finds and the last pickup becomes active.
+Contracts reward extraction. objectives.go evaluates every contract and campaign stage from per-pilot credit flags set
+once by gameplay events, so duplicate events and repeated frames add nothing. The eight Frostline contracts are:
+
+| Contract | Objective | Fallback |
+|---|---|---|
+| Salvage | one find | |
+| Blackout | three drone or hunter kills | |
+| Redline | one core | |
+| Dead Frequency | finish the relay station action (`site`) | finds |
+| Demolition | be near when the machine depot deck collapses (`collapse`, 48 tiles) | kills |
+| Buried Treasure | be within 24 tiles when a buried cache is dug free (`exposed`, checked each second) | finds |
+| Bounty | kill, or be within 24 tiles of, the named elite (`bounty`) | kills |
+| High Voltage | carry a personal cell token from the excavation pit to the research bunker (`delivery`) | finds |
+
+The operator and live pilots within 24 tiles of a finished site share credit. Vault Run offers Salvage, Blackout and
+Redline. The server maps incompatible requests to the matching backup before play. If a Frontier target is missing
+or used up without this pilot, the HUD shows "Backup". The replacement contract owns the target, bonus, repeat rate
+and saved completion. A kill backup requires all three Blackout kills. events.go crowns
+one non-turret base enemy per Frontier as a named elite with triple health. It is durable like the guardian:
+debris, gates and chain kills cannot delete it. Power cell tokens are never consumed and only High Voltage pilots see
+the route. A contract bonus alone permits extraction.
+Pressing F arms one pickup until released. The eight-slot pack carries weapons and locked armor. Manual pickup selects an eligible weapon.
 Holding E within eight tiles of an exit with cargo or gear stops movement for two seconds.
 Damage is still possible. Death and timeout take precedence over extraction.
 
 - The shop is lobby only. It deducts banked amber and adds a copy to the stash.
-  On deployment, one selected non-loaner copy is removed from the profile before the pilot enters play.
-  The two starter tools and suit selections are free. The earlier unlock mask migrates into single item copies.
-- Successful extraction stores carried copies, cargo, contract rewards and completion flags in one profile update,
+  On Real deployment, one selected non-loaner copy is removed from the profile before the pilot enters play.
+  Fast offers Pulse and Lance as free starters. Real offers the Handgun. Suits are free in both modes.
+  The earlier unlock mask migrates into single item copies.
+- Successful Real extraction stores carried copies, cargo, contract rewards and a mission record in one profile update,
   recording a structured `RunReport` for the lobby debrief (amber, bonus, cores, weapons, armor, kills).
+  Both successful and lost Real runs report the first eight broken armor pieces and their damage sources.
   Death or disconnect removes the pack and drops its contents as loot for remaining pilots. World reset clears drops.
   Eliminated pilots record their lost haul and cause of death, then stay in the room in `spectating` state until
   they exit (`Leave`) or the raid timer expires. The server focuses spectator snapshots on the human killer (if alive),
@@ -98,8 +360,11 @@ Damage is still possible. Death and timeout take precedence over extraction.
   When killed by another pilot, the client replays the last ~3.5 seconds from a bounded 105-frame ring buffer as a
   kill-cam before handing off to live spectating, and displays the casualty debrief upon exiting to the lobby.
   A cookie identifies the local profile. Players can create named passwordless profiles and switch between
-  profiles created from the same client IP via `/profiles`. Clearing cookies loses access to unlinked profiles.
-- Lifetime amber drives level and achievements. One level per five earned amber starting at level one.
+  profiles created from the same client IP via `/profiles` (creating a named profile also binds any existing
+  IP-less starter profile on the active cookie to that IP so it remains switchable). Clearing cookies loses access to unlinked profiles.
+  `/profiles` only accepts `application/json` posts, which blocks simple cross-site form submissions.
+  The cookie is `Secure` under TLS, and the host refuses to start with only one of the TLS variables set.
+- Real achievements persist across deaths.
   First escape unlocks on one success, Prospector at ten amber and Regular at five escapes.
 
 ## Client and verification
@@ -107,21 +372,24 @@ Damage is still possible. Death and timeout take precedence over extraction.
 Three.js composites orthographic layers over per-biome parallax vistas (web/vista.ts, using frostline.png for alpine and
 procedural vistas for cavern, canyon, volcanic and ruins). Cached per-biome rock textures (web/biomes.ts, web/terrain.ts),
 biome flora/props (web/forest.ts), weather particles (web/effects.ts), rounded contours, directional shading and contact shadows
-preserve the side view. Web Audio starts on deployment.
-Adjacent snapshots interpolate at display cadence with up to one tick of visual delay.
+preserve the side view. If the browser cannot create a WebGL2 context, web/compositor.ts draws the same
+layers with Canvas 2D. Web Audio starts on deployment.
+Snapshots interpolate at display cadence through an adaptive jitter buffer (1.15–3 ticks) across consecutive or skipped frames,
+while continuous sub-tile camera framing (156 × 87.75 tiles inside the 160 × 90 snapshot overscan) prevents integer-tile camera lurching.
 Effects are bounded to 420 particles and 24 flashes. Pilot hits and kills emit bounded server gore events (`Gore` in
-gore.go) rendered in web/gore.ts, web/gibs.ts and web/splatter.ts as arterial blood spray, crimson mist clouds,
+gore.go, tagged with the victim's ID so only that client flashes its hit vignette) rendered in web/gore.ts, web/gibs.ts and web/splatter.ts as arterial blood spray, crimson mist clouds,
 kill shockwaves, tumbling pilot gibs (cracked helmets, limbs, bone shards, viscera), a splattered local hit vignette,
 and persistent organic terrain bloodstains with oozing wall/ceiling drips and floor puddles (capped at 420 drops,
 48 mist puffs, 64 gibs, 560 stains) that clear automatically when their tile is destroyed.
 Under sustained load below 54 FPS, the framebuffer drops from 960 × 540 to 768 × 432 until the next lobby.
+web/vite.config.js splits vendor bundles (`three`, `qr`) from the application chunk while `scripts/gen-sw.mjs` precaches all output assets.
 A transparent native-DPI 2D overlay (`#overlay`, `web/markers.ts` and `web/marker_icons.ts`) renders crisp icon-first
 world markers (cores, loot pips, gate beacons, directional edge pointers), pilot callsigns, and proximity-only `[F]` / `[E]`
 prompts aligned with camera shake without upscaling the WebGL canvas.
 The browser test measures WebGL submissions over four seconds of sprinting and firing.
 The Go benchmark measures 20 simulated pilots including serialization, excluding sockets and browser rendering.
 
-For public play add authenticated profiles, independent room workers, durable raid receipts and rate limits.
+For public play add authenticated profiles, independent room workers and rate limits.
 
 
 ## Collapse and protection
@@ -129,8 +397,8 @@ For public play add authenticated profiles, independent room workers, durable ra
 Go tracks support in connected rock around each cut. Ground and buried shelf anchors support rock.
 Search stops at 1,200 cells per component. Larger masses remain supported until split further.
 Disconnected rock becomes rotating chunks, grouped in batches of 55 cells with 96 active bodies per room.
-Sub-tile sweeps resolve damage to pilots, drones and hunters, plus secondary craters and one-generation
-shattering of heavy rock or concrete slabs on high-speed impact. Shells of snow and sand use the sediment queue.
+Sub-tile sweeps resolve scaled crush damage (crediting the pilot who triggered the excavation or collapse) to pilots, drones and hunters, plus secondary craters and one-generation
+shattering of heavy rock or concrete slabs on high-speed impact. Durable enemies (Elites and Leviathan) take capped impact damage without instant deletion. Shells of snow and sand use the sediment queue.
 Trees sway on the client and break on the server. Shelters fail at blast radius 5 and bases at 9,
 or when most of the foundation is gone, ejecting mixed concrete slabs, steel beams, panels, timber and a shockwave.
 Client destruction renders seeded polygonal debris, cached volumetric smoke/dust/fire sprites (capped at 150 plumes
@@ -140,22 +408,28 @@ Extraction gates are heavy physics bodies (600 HP, 20 flat armor) that fall, til
 or blasted, crush targets beneath them, and require sustained heavy explosives to shatter into structural debris.
 The final remaining gate in a room holds at 1 HP so pilots are never left without an exit.
 
-The lobby sells five grades each of helmet, vest and greaves. Go validates owned copies and slots,
-then checks out the selected armor and weapon in one profile write. Armor absorbs damage in slot order.
+The Workshop builds five grades each of helmet, vest and greaves. Go validates owned copies and slots,
+then checks out the selected armor and weapon in one profile write. Each armor slot specializes and absorbs matching
+damage first with mitigation before overflow falls through remaining plates: Helmet reduces collapse, sniper, hunter
+and gate hits by 35% and adds 3–7s of underwater breath; Vest reduces direct combat and blast damage by 35%; Greaves
+reduce fall, lava and fire damage by 45% and raise safe fall speed by 30%.
 Broken pieces are lost. Remaining pieces drop at their current durability and repair on extraction.
 
 ## Offline P2P and phone UI
 
-- Pure-Go `p2pHub` (`p2p_hub.go`, `profile_types.go`) compiles to WebAssembly (`wasm_js.go` → `sim.wasm`) and runs
+- Pure-Go `p2pHub` (`p2p_hub.go`, `modes.go`, `profile_types.go`) compiles to WebAssembly (`wasm_js.go` → `sim.wasm`) and runs
   at 30 Hz inside a host Web Worker (`web/sim_worker.ts`), keeping 100% of gameplay simulation in Go.
-- P2P rooms cap at 10 pilots (1 host + up to 9 WebRTC peers over local `iceServers: []` DataChannels: reliable
-  `control` for catalog/status, unreliable `stream` with `deflate-raw` compression and 64 KB backpressure frame drop).
+- P2P rooms cap at 10 pilots (1 host and up to 9 local WebRTC peers with `iceServers: []`).
+  Reliable `control` carries the catalog, state transitions and join, shop and watch commands.
+  Unreliable `stream` carries movement and `deflate-raw` raid snapshots. The host skips frames
+  when the stream buffer exceeds 64 KiB.
 - Offline pairing (`web/p2p_signal.ts`, `web/qr.ts`, `web/p2p_ui.ts`) exchanges compressed `RIFT1:` Offer/Answer codes
   via QR display + camera scan or Copy/Share without any signaling server.
 - P2P mode disables shop and cross-raid stash/armor progression (loaners and free suits only), records device-local
   stats in `localStorage` (`web/p2p_stats.ts`), and displays an in-UI notice explaining that stats stay local.
 - A generated Service Worker (`scripts/gen-sw.mjs` → `web/dist/sw.js`) and `manifest.webmanifest` cache static assets
-  and `sim.wasm` for offline PWA launch; relative asset paths (`./`) and optional `RIFT_TLS_CERT`/`RIFT_TLS_KEY` in
+  and `sim.wasm` for offline PWA launch. Online navigation requests the current page first, falling back to
+  the cached entry page offline. Relative asset paths (`./`) and optional `RIFT_TLS_CERT`/`RIFT_TLS_KEY` in
   `main.go` support both static HTTPS hosting and local LAN HTTPS.
 - Touch play fills the available viewport. web/viewport.ts follows the pilot within the 160 × 90 snapshot,
   cropping at a uniform scale. Aim uses the translated playfield rectangle. The native overlay draws
@@ -167,13 +441,13 @@ Broken pieces are lost. Remaining pieces drop at their current durability and re
 
 Desktop and touch share the pale blue lobby, outlined cards, cyan selection highlights and gold deployment action.
 Touch sends an Assist intent. Go checks the normal pickup radius, solid terrain, armor strength and pack limit
-each tick, collecting at most one eligible cache. The first find equips when idle. Later finds and finds while firing
+each tick, collecting at most one eligible cache. The first eligible weapon equips when idle. Later finds and finds while firing
 keep the current selection. Empty magazines reload as usual. An exhausted weapon switches to the backup on touch.
 Drag farther to sprint, tap a pack slot to equip, and hold the contextual Exit control at a gate to extract.
 Keyboard players retain manual pickup, selection and extraction.
 
-The floating left stick jumps on an upward flick. After 230 ms held up, or on a downward pull,
-Go tries an overhead grapple, favoring the movement direction. It checks a bounded fan against
-the normal reach and first-solid rules, independently of firing. Up and down reel, neutral holds
-and lifting the left thumb releases. The right stick aims relative to the pilot and fires outside
-a six-pixel dead zone. Direct touches on the world still aim and fire. Dash stays separate.
+The floating left stick jumps on an upward flick. After 230 ms held up, Go tries an overhead anchor,
+favoring the movement direction. Pulling down from a ledge drops a line in Real. Up and down climb or reel,
+neutral holds and lifting the left thumb releases. The right stick aims relative to the pilot and fires outside
+a six-pixel dead zone. Direct touches on the world also aim and fire. In Real, the Dig button toggles the
+aim control between firing and excavation. It resets on deployment and focus loss. Fast retains its dash button.

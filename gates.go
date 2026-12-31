@@ -20,6 +20,9 @@ const (
 )
 
 type Gate struct {
+	Kind   string `json:",omitempty"`
+	Wait   int    `json:",omitempty"`
+	hidden bool
 	Point
 	HP, MaxHP int
 	ID        int
@@ -99,6 +102,8 @@ func (r *Raid) settleGateTilt(g *Gate, left, mid, right bool) {
 
 func (r *Raid) moveGate(g *Gate) {
 	steps := max(1, math.Ceil(2*max(math.Abs(g.vx), math.Abs(g.vy))))
+	// A falling gate hurts each pilot once per tick, not once per sub-step.
+	crushed := map[*Pilot]bool{}
 	for range int(steps) {
 		dx, dy := g.vx/steps, g.vy/steps
 		if !r.gateBlockedX(g.X+dx, g.Y) {
@@ -113,7 +118,7 @@ func (r *Raid) moveGate(g *Gate) {
 		}
 		g.Y += dy
 		if g.vy > 0.7 {
-			r.crushUnderGate(*g)
+			r.crushUnderGate(*g, crushed)
 		}
 	}
 	if math.Abs(g.vx)+math.Abs(g.vy) < 0.025 {
@@ -154,17 +159,25 @@ func (r *Raid) landGate(g *Gate, dy float64) {
 	}
 }
 
-func (r *Raid) crushUnderGate(g Gate) {
-	r.Drones = slices.DeleteFunc(r.Drones, func(d Drone) bool {
-		return d.Kind != leviathan && math.Abs(d.X-g.X) < gateHalfW+1 && d.Y > g.Y && d.Y < g.Y+gateBaseY+1.5
+// Crush damage per tick for a falling gate, by fall speed in tiles per tick.
+const (
+	gateCrushBase  = 10
+	gateCrushSpeed = 18
+	gateCrushMax   = 55
+)
+
+func (r *Raid) crushUnderGate(g Gate, crushed map[*Pilot]bool) {
+	r.removeDrones(nil, func(d Drone) bool {
+		return math.Abs(d.X-g.X) < gateHalfW+1 && d.Y > g.Y && d.Y < g.Y+gateBaseY+1.5
 	})
 	for _, p := range r.Players {
-		if p.Status != "live" {
+		if p.Status != "live" || crushed[p] {
 			continue
 		}
 		if math.Abs(p.X-g.X) < gateHalfW+0.5 && p.Y > g.Y && p.Y < g.Y+gateBaseY+1.2 {
-			p.markHit("gate", "", 0)
-			p.hurt(min(55, int(10+g.vy*18)))
+			crushed[p] = true
+			dmg := min(gateCrushMax, int(gateCrushBase+g.vy*gateCrushSpeed))
+			r.inflict(p, dmg, g.vx, g.vy, "gate", "", 0)
 		}
 	}
 }

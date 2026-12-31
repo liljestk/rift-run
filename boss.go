@@ -17,12 +17,12 @@ type BossHUD struct {
 }
 
 func (w *World) spawnBoss() {
-	x, y := spawnX+district+285, spawnY-28
+	x, y := district+baseX, spawnY-28
 	if w.Compact {
 		x, y = 180, 54
 	}
 	w.clearBox(x-9, x+9, y-9, y+9)
-	w.addEnemy(Point{float64(x), float64(y)}, leviathan, "boss")
+	w.addEnemy(Point{float64(x), float64(y)}, content.Guardian, "boss")
 	b := &w.Drones[len(w.Drones)-1]
 	if w.Compact {
 		b.HP, b.MaxHP = 750, 750
@@ -71,7 +71,7 @@ func (r *Raid) stepBoss(b *Drone) {
 		return
 	}
 	target, dist := r.bossTarget(b)
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	b.cool = max(0, b.cool-1)
 	goal := b.home
 	b.State = "patrol"

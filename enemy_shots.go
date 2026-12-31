@@ -72,7 +72,7 @@ func (r *Raid) hostileSplash(at Point, s *Shot) {
 		r.blastGates(at, reach, s.damage, s.blast >= gateMinCraterR)
 	}
 	if s.Style == "slam" {
-		reach = 10
+		reach = slamRange + 1.5
 	}
 	for _, p := range r.Players {
 		if p.Status != "live" || p.Evade > 0 {
@@ -85,8 +85,9 @@ func (r *Raid) hostileSplash(at Point, s *Shot) {
 		factor := 1 - 0.5*d/reach
 		a := math.Atan2(p.Y-at.Y, p.X-at.X)
 		if s.Style == "slam" {
-			p.vx += math.Cos(a) * 3.8
-			p.vy += math.Sin(a)*3.8 - 1
+			poise := p.poise()
+			p.vx += math.Cos(a) * 3.8 * poise
+			p.vy += (math.Sin(a)*3.8 - 1) * poise
 			factor = 1
 		}
 		r.inflict(p, int(float64(s.damage)*factor), math.Cos(a)*2.2, math.Sin(a)*2.2-0.5, s.cause, "", 0)
@@ -103,8 +104,9 @@ func (r *Raid) hitPilotHostile(s *Shot) bool {
 			return true
 		}
 		if p.Evade == 0 {
-			p.vx += s.VX * .22
-			p.vy += s.VY * .22
+			poise := p.poise()
+			p.vx += s.VX * .22 * poise
+			p.vy += s.VY * .22 * poise
 			r.inflict(p, s.damage, s.VX*1.4, s.VY*1.4, s.cause, "", 0)
 		}
 		r.hostileImpact(s.Point, s)

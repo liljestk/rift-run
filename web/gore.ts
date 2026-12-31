@@ -1,5 +1,5 @@
 // Client-side arterial blood spray, crimson mist clouds, kill shockwaves and splattered hit vignette.
-import { scale, width, height } from "./art";
+import { scale, camWidth as width, camHeight as height } from "./art";
 import { spawnGibs, stepGibs, type Gib } from "./gibs";
 import type { Frame, Point } from "./scene";
 import { addStain, paintStains, solidCell, type Stain } from "./splatter";
@@ -13,6 +13,7 @@ export type GoreEvent = Point & {
   ID: number;
   Age: number;
   Fatal: boolean;
+  VictimID?: string;
 };
 
 type Drop = {
@@ -261,15 +262,12 @@ export function createGore() {
             0;
       }
       lastMs = now;
-      const me = f.Players[f.ID];
       for (const ev of f.Gore ?? []) {
         if (ev.ID <= lastID) {
           continue;
         }
         lastID = ev.ID;
-        const isSelf = Boolean(
-          me && Math.hypot(ev.X - me.X, ev.Y - me.Y) < 3.2,
-        );
+        const isSelf = ev.VictimID === f.ID;
         emitEvent(drops, mists, gibs, pops, ev, isSelf ? "#38f4ff" : "#ff4078");
         if (isSelf) {
           flashUntil = now + (ev.Fatal ? 760 : 320);

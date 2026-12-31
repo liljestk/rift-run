@@ -9,9 +9,11 @@ test("two pilots share one world and disconnect cleanly", async ({
   await page.goto("/");
   const drop = page.getByRole("button", { name: /Drop in/ });
   await expect(drop).toBeEnabled();
+  await expect(page.locator("#Mode b").first()).toHaveText("7m");
   await page.screenshot({ path: testInfo.outputPath("lobby.png") });
   await drop.click();
   await expect(page.locator("aside")).toContainText("HP 100");
+  await expect(page.locator("#clock")).toContainText(/07:00|06:5\d/);
   const overlayState = await page.evaluate(() => {
     const view = document.getElementById("view")?.getBoundingClientRect();
     const overlay = document.getElementById("overlay");
@@ -51,7 +53,7 @@ test("two pilots share one world and disconnect cleanly", async ({
   await page.keyboard.down("m");
   await page.mouse.move(930, 350);
   await page.mouse.down();
-  await expect(page.locator("#clock")).not.toContainText("04:00");
+  await expect(page.locator("#clock")).not.toContainText("07:00");
   await page.mouse.up();
   await page.keyboard.up("m");
   await page.keyboard.up("d");
@@ -65,7 +67,7 @@ test("selected equipment and contract reach the server", async ({ page }) => {
   await page.getByRole("button", { name: "Loadout" }).click();
   await page.getByText("Lance", { exact: true }).click();
   await page.getByText("Vanguard", { exact: true }).click();
-  await expect(page.locator("#Gear input").nth(2)).toBeDisabled();
+  await expect(page.locator("#Gear input").nth(2)).toBeEnabled();
   await page.getByRole("button", { name: /Drop in/ }).click();
   await expect(page.locator("aside")).toContainText("HP 135");
   await expect(page.locator("#tracker")).toContainText("0/3");

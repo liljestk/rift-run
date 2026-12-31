@@ -1,9 +1,19 @@
+import { casePing } from "./materials";
+import { cargo, cores, forGoal } from "./rank";
+import { canExtract, exitLabel, hasCargo } from "./exits";
 // Native-DPI 2D overlay for crisp icon-first world markers, pointers and callsigns.
 import { bossMarkers } from "./boss";
 import { drawPilotsOverlay } from "./actors";
 import { scale } from "./art";
 import { viewport, syncOverlay } from "./viewport";
+import { surveyMap } from "./survey";
+import { whiteout } from "./weather";
+import { stationPrompt } from "./stations";
 import { touchMap } from "./navigation";
+import { missionMarkers, missionPointers } from "./objectives";
+import { caveLights } from "./cave_lights";
+import { cacheLoot } from "./chase";
+import { gateHealth, gateNearView, gatePalette } from "./gates";
 import {
   drawCachePip,
   drawCallsign,
@@ -15,25 +25,18 @@ import {
   type CacheKind,
   type Paint,
 } from "./marker_icons";
-import type { Frame, Gate, Point } from "./scene";
+import type { Frame, Point } from "./scene";
 
 type Kick = { x: number; y: number };
 type CacheItem = Frame["Caches"][number];
 
-function gateColor(g: Gate) {
-  const ratio = g.MaxHP > 0 ? Math.max(0, Math.min(1, g.HP / g.MaxHP)) : 1;
-  if (ratio > 0.65) {
-    return "#67ffda";
-  }
-  if (ratio > 0.3) {
-    return "#ffd166";
-  }
-  return "#ff6b6b";
-}
+// Matches pickupRadius in inventory.go, in tiles.
+const pickupRadius = 4;
+// Show the core pointer within this many tiles unless a core contract is active.
+const coreHintRange = 190;
 
 function cacheInfo(cache: CacheItem, f: Frame) {
-  const plate = f.ArmorShop[cache.Armor - 1];
-  const tool = plate ?? f.Tools[cache.Gear];
+  const { tool, color, rare } = cacheLoot(cache, f);
   const kind: CacheKind = cache.Drop
     ? "pack"
     : cache.Armor > 0
@@ -41,12 +44,21 @@ function cacheInfo(cache: CacheItem, f: Frame) {
       : tool
         ? "weapon"
         : "amber";
-  const color = tool?.Color ?? "#ffd174";
-  const rare = Boolean(
-    tool?.Grade && !["Common", "Uncommon"].includes(tool.Grade),
-  );
-  const title = tool?.Name ?? "◆ " + cache.Amber;
-  return { kind, color, rare, title };
+  const title =
+    [
+      tool ? tool.Grade + " " + tool.Name : "",
+      cache.Cores ? cores(cache.Cores) : "",
+      cargo(cache.Parts),
+    ]
+      .filter(Boolean)
+      .join(" · ") || "◆ " + cache.Amber;
+  const goal = forGoal(f, cache.Parts, cache.Cores);
+  return {
+    kind,
+    color: goal ? "#7af7ff" : color,
+    rare: goal || rare,
+    title: goal ? "Goal · " + title : title,
+  };
 }
 
 function drawGatesOverlay(
@@ -58,18 +70,20 @@ function drawGatesOverlay(
   sy: number,
   live: boolean,
 ) {
-  const me = f.Players[f.ID];
-  const hasHaul =
-    live &&
-    !document.body.classList.contains("touch") &&
-    (me.Cargo > 0 || Boolean(me.Bag?.length) || me.Armor.some(Boolean));
+  const offer =
+    live && !document.body.classList.contains("touch") && canExtract(f);
   for (const g of f.Gates) {
-    if (Math.abs(g.X - eye.X - 80) >= 95 || Math.abs(g.Y - eye.Y - 45) >= 60) {
+    if (!gateNearView(g, eye)) {
       continue;
     }
     const pt = project(g.X, g.Y, eye, kick, sx, sy, scale);
-    const inRange = hasHaul && Math.hypot(g.X - me.X, g.Y - me.Y) <= 8;
-    drawGateBeacon(c, pt.x, pt.y - 36 * sy, gateColor(g), inRange);
+    const inRange = offer && f.Exit.ID === g.ID;
+    if (g.Kind || g.Wait) {
+      exitLabel(c, g, pt.x, pt.y, sy, f.Hz, inRange);
+    } else {
+      const color = gatePalette(gateHealth(g)).frame;
+      drawGateBeacon(c, pt.x, pt.y - (f.Real ? 50 : 36) * sy, color, inRange);
+    }
   }
 }
 
@@ -94,7 +108,11 @@ function drawCachesOverlay(
     }
     const pt = project(cache.X, cache.Y, eye, kick, sx, sy, scale);
     const info = cacheInfo(cache, f);
-    if (live && dist <= 4.2 && !document.body.classList.contains("touch")) {
+    if (
+      live &&
+      dist <= pickupRadius &&
+      !document.body.classList.contains("touch")
+    ) {
       drawKeyPrompt(c, pt.x, pt.y - 20 * sy, "F", info.title, info.color);
     } else {
       drawCachePip(c, pt.x, pt.y - 16 * sy, info.kind, info.color, info.rare);
@@ -110,12 +128,13 @@ function drawEdgePointers(
   cssH: number,
 ) {
   const me = f.Players[f.ID];
-  if (me.Cargo > 0 || me.Bag?.length) {
+  if (hasCargo(f) && f.Exit.ID) {
     drawEdgePointer(c, me, f.Exit, "#82ffd2", "exit", 0.78, 34, cssW, cssH);
   }
   if (f.CoreHint && me.Cores === 0) {
     const coreDist = Math.hypot(f.CoreHint.X - me.X, f.CoreHint.Y - me.Y);
-    if (me.Mission === 2 || coreDist < 190) {
+    const hunting = f.Contracts[me.Mission]?.Objective === "cores";
+    if (hunting || coreDist < coreHintRange) {
       const pulse = 0.5 + 0.22 * Math.sin(now * 0.005);
       drawEdgePointer(
         c,
@@ -169,8 +188,35 @@ function drawActorsOverlay(
       continue;
     }
     const pt = project(p.X, p.Y, eye, kick, sx, sy, scale);
-    drawCallsign(ctx, pt.x, pt.y - 24 * sy, p.Name, id === f.ID);
+    drawCallsign(
+      ctx,
+      pt.x,
+      pt.y - 24 * sy,
+      p.Mastery ? p.Name + " ✦" + p.Mastery : p.Name,
+      id === f.ID,
+    );
   }
+  missionMarkers(ctx, f, eye, kick, sx, sy);
+}
+
+type Layer = Parameters<typeof caveLights>[2];
+
+// Darkness first, so every marker and label stays readable on top of it.
+function drawWorldLayers(
+  ctx: Paint,
+  f: Frame,
+  v: Layer,
+  now: number,
+  aim: Point,
+  focus: Point,
+  live: boolean,
+) {
+  caveLights(ctx, f, v, now);
+  drawPilotsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now, aim);
+  whiteout(ctx, f, focus, v.eye, v.sx, v.sy);
+  drawGatesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
+  drawCachesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
+  drawActorsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now);
 }
 
 export function createMarkers(view: HTMLCanvasElement) {
@@ -187,11 +233,12 @@ export function createMarkers(view: HTMLCanvasElement) {
     now: number,
     visible: boolean,
     aim: Point,
+    reduced: boolean,
   ) => {
     if (!overlay || !ctx) {
       return;
     }
-    const size = syncOverlay(overlay, ctx, state, visible);
+    const size = syncOverlay(overlay, ctx, state, visible, reduced);
     if (!size) {
       return;
     }
@@ -200,13 +247,15 @@ export function createMarkers(view: HTMLCanvasElement) {
     ctx.save();
     ctx.translate(x, y);
     const live = f.Players[f.ID].Status === "live";
-    drawPilotsOverlay(ctx, f, eye, kick, sx, sy, now, aim);
-    drawGatesOverlay(ctx, f, eye, kick, sx, sy, live);
-    drawCachesOverlay(ctx, f, eye, kick, sx, sy, live);
-    drawActorsOverlay(ctx, f, eye, kick, sx, sy, now);
+    const layer = { eye, kick, sx, sy, x, y, w, h };
+    drawWorldLayers(ctx, f, layer, now, aim, focus, live);
     ctx.restore();
-    if (touch && showMap && live) {
-      touchMap(ctx, f, now, w, h);
+    if (showMap && live) {
+      if (f.Chart) {
+        surveyMap(ctx, f, w, h, touch);
+      } else if (touch) {
+        touchMap(ctx, f, now, w, h);
+      }
     }
     if (!showMap && f.Boss) {
       const center = {
@@ -216,10 +265,15 @@ export function createMarkers(view: HTMLCanvasElement) {
       bossMarkers(ctx, f.Boss, center, focus, w, h, now, sx * scale);
     }
     if (live && !showMap) {
+      if (f.Action) {
+        stationPrompt(ctx, f.Action, w, h, touch);
+      }
+      casePing(ctx, f, layer);
       const inset = touch && h < 390 ? 105 : 0;
       ctx.save();
       ctx.translate(inset, 0);
       drawEdgePointers(ctx, f, now, w - 2 * inset, h);
+      missionPointers(ctx, f, w - 2 * inset, h);
       ctx.restore();
     }
   };

@@ -1,5 +1,6 @@
 // Per-pilot animation state machine, landing spring, aim tracking and trails.
 import type { Frame, Point } from "./scene";
+import { scale as PX } from "./art";
 import {
   buildLeg,
   clamp,
@@ -58,8 +59,9 @@ type RigState = {
   ghostTimer: number;
 };
 
-const PX = 6;
 const SEG = 3.8;
+// A gap longer than this (tab switch, long GC pause) says nothing about current speed, so velocity restarts at rest.
+const HITCH_SEC = 0.5;
 const THRUST: Record<PilotAnimState, number> = {
   idle: 0.16,
   walk: 0.22,
@@ -92,21 +94,23 @@ function makeRig(p: PilotData, now: number): RigState {
   };
 }
 
-function classify(p: PilotData, vel: Vec2): PilotAnimState {
+function classify(p: PilotData, vel: Vec2, real: boolean): PilotAnimState {
   if (p.Evade > 0) {
     return "dash";
   }
-  if (p.Anchor) {
+  if (p.Anchor && (!p.Tail || p.OnRope)) {
     return "grapple";
   }
   if (!p.Grounded) {
-    return vel.y < -4 ? "jump" : "fall";
+    return vel.y < (real ? -2.5 : -4) ? "jump" : "fall";
   }
   if (p.Hold > 0) {
     return "extract";
   }
   const s = Math.abs(vel.x);
-  return s >= 36 ? "run" : s >= 2.2 ? "walk" : "idle";
+  const runAt = real ? 10 : 36;
+  const walkAt = real ? 1.2 : 2.2;
+  return s >= runAt ? "run" : s >= walkAt ? "walk" : "idle";
 }
 
 function aimOf(p: PilotData, dir: number, aim: Point | null, vel: Vec2) {
@@ -148,10 +152,13 @@ function stepMotion(st: RigState, p: PilotData, now: number) {
   const raw = (now - st.lastTime) / 1000;
   const dt = raw > 0 ? clamp(raw, 0.008, 0.05) : 0.016;
   const prevVy = st.vel.y;
-  if (raw > 0.001) {
+  if (raw > HITCH_SEC) {
+    st.vel = v2(0, 0);
+  } else if (raw > 0.001) {
+    // Sample over the real elapsed time; the clamped dt only paces the springs.
     const k = 1 - Math.exp(-dt * 24);
-    st.vel.x += ((p.X - st.pos.x) / dt - st.vel.x) * k;
-    st.vel.y += ((p.Y - st.pos.y) / dt - st.vel.y) * k;
+    st.vel.x += ((p.X - st.pos.x) / raw - st.vel.x) * k;
+    st.vel.y += ((p.Y - st.pos.y) / raw - st.vel.y) * k;
   }
   const hit = Math.max(prevVy, st.vel.y);
   if (!st.grounded && p.Grounded && hit > 4) {
@@ -205,11 +212,12 @@ function buildPose(
   aim: Point | null,
 ): PilotPose {
   const dir = p.Facing || 1;
-  const state = classify(p, st.vel);
-  const spd = clamp(Math.abs(st.vel.x) / 50, 0, 1.25);
+  const state = classify(p, st.vel, Boolean(f.Real));
+  const spd = clamp(Math.abs(st.vel.x) / (f.Real ? 16 : 50), 0, 1.25);
   const moving = state === "walk" || state === "run";
+  const cadence = f.Real ? 1.15 : 0.42;
   st.phase = moving
-    ? st.phase + st.vel.x * dir * dt * 0.42
+    ? st.phase + st.vel.x * dir * dt * cadence
     : st.phase * Math.exp(-dt * 10);
   st.lean +=
     (goalLean(state, p, st.vel.x, dir) - st.lean) * (1 - Math.exp(-dt * 16));

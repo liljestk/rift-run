@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "village",
+      "name": "Village",
+      "sites": [
+        {
+          "id": "relay_station",
+          "name": "Relay station",
+          "action": "Activate relay",
+          "hint": "Climb the mast or dig to the control room"
+        }
+      ]
+    },
+    {
+      "id": "pass",
+      "name": "Pass",
+      "sites": [
+        {
+          "id": "freight_bridge",
+          "name": "Freight bridge",
+          "action": "Open carriage",
+          "hint": "Climb aboard or cut both marked cables"
+        }
+      ]
+    },
+    {
+      "id": "quarry",
+      "name": "Quarry",
+      "sites": [
+        {
+          "id": "mining_camp",
+          "name": "Mining camp",
+          "action": "Recover supplies",
+          "hint": "Search the hut or break into storage below"
+        },
+        {
+          "id": "excavation_pit",
+          "name": "Excavation pit",
+          "action": "Salvage drill",
+          "hint": "Descend the shaft or tunnel in from the right"
+        }
+      ]
+    },
+    {
+      "id": "facility",
+      "name": "Facility",
+      "sites": [
+        {
+          "id": "machine_depot",
+          "name": "Machine depot",
+          "action": "Disable generator",
+          "hint": "Climb the gantry or cut both marked supports"
+        },
+        {
+          "id": "research_bunker",
+          "name": "Research bunker",
+          "action": "Restore power",
+          "hint": "Power the hatch or breach the bunker roof"
+        }
+      ]
+    }
+  ]
+}

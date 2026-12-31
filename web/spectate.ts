@@ -1,6 +1,8 @@
 // Client-side kill-cam ring buffer, death banner and live spectator HUD.
 import "./spectate.css";
+import { command } from "./protocol";
 import { describeCause, renderDebrief } from "./debrief";
+import { smoothEye } from "./motion";
 import type { Frame, Point } from "./scene";
 
 const MAX_BUFFER = 105;
@@ -29,7 +31,7 @@ function setHidden(id: string, hidden: boolean) {
   }
 }
 function sendCommand(payload: Record<string, unknown>) {
-  sendRaw?.(JSON.stringify(payload));
+  sendRaw?.(command("watch", payload));
 }
 
 export function skipKillcam() {
@@ -92,7 +94,11 @@ export function display(
   if (replay.length === 0) {
     return liveSample;
   }
-  const idx = Math.floor(((now - replayStart) / 1000) * REPLAY_FPS);
+  // rAF timestamps can precede performance.now() from the transport callback.
+  const idx = Math.max(
+    0,
+    Math.floor(((now - replayStart) / 1000) * REPLAY_FPS),
+  );
   if (idx >= replay.length) {
     skipKillcam();
     return liveSample;
@@ -102,7 +108,10 @@ export function display(
     fill.style.width = Math.min(100, ((idx + 1) / replay.length) * 100) + "%";
   }
   const base = replay[idx];
-  return { frame: { ...base, HighlightID: killcamKiller }, eye: base.Origin };
+  return {
+    frame: { ...base, HighlightID: killcamKiller },
+    eye: smoothEye(base),
+  };
 }
 
 export function sync(f: Frame) {

@@ -1,6 +1,7 @@
 // Per-NPC procedural IK, terrain foot-snapping, landing spring, recoil and kinematic trails.
 import type { Frame } from "./scene";
 import type { Drone } from "./enemies";
+import { scale as PX } from "./art";
 import {
   clamp,
   probeGroundY,
@@ -19,8 +20,8 @@ export type EnemyPose = {
   crouch: number;
   backLeg: EnemyLeg;
   frontLeg: EnemyLeg;
-  cloak: Vec2[];
-  trail: Vec2[];
+  cloak: readonly Vec2[];
+  trail: readonly Vec2[];
 };
 
 type RigState = {
@@ -38,7 +39,6 @@ type RigState = {
   trail: Vec2[];
 };
 
-const PX = 6;
 const CLOAK_SEG = 3.6;
 const TRAIL_SEG = 5.2;
 
@@ -55,7 +55,7 @@ function legDims(kind: string) {
   return { hipY: -0.5, footY: 9.2, l1: 5.4, l2: 5.6, stride: 3.8, bend: 1 };
 }
 
-function makeRig(bot: Drone, now: number): RigState {
+function makeRig(bot: Drone, now: number, hz: number): RigState {
   const f = bot.Facing || 1;
   const wx = bot.X * PX;
   const wy = bot.Y * PX;
@@ -65,15 +65,12 @@ function makeRig(bot: Drone, now: number): RigState {
     v2(wx - f * CLOAK_SEG * 2, wy - 3.5),
   ];
   const a = bot.Angle ?? 0;
-  const trail: Vec2[] = [];
-  for (let i = 0; i < 5; i++) {
-    trail.push(
-      v2(wx - Math.cos(a) * i * TRAIL_SEG, wy - Math.sin(a) * i * TRAIL_SEG),
-    );
-  }
+  const trail = Array.from({ length: 5 }, (_, i) =>
+    v2(wx - Math.cos(a) * i * TRAIL_SEG, wy - Math.sin(a) * i * TRAIL_SEG),
+  );
   return {
     pos: v2(bot.X, bot.Y),
-    vel: v2((bot.VX ?? 0) * 30, (bot.VY ?? 0) * 30),
+    vel: v2((bot.VX ?? 0) * hz, (bot.VY ?? 0) * hz),
     phase: bot.ID * 0.7,
     grounded: bot.Grounded ?? true,
     comp: 0,
@@ -143,12 +140,13 @@ function buildEnemyLeg(
   };
 }
 
-function stepKinematics(st: RigState, bot: Drone, now: number) {
+// Velocities arrive in tiles per tick; hz converts them to tiles per second.
+function stepKinematics(st: RigState, bot: Drone, now: number, hz: number) {
   const raw = (now - st.lastTime) / 1000;
   const dt = raw > 0 ? clamp(raw, 0.008, 0.05) : 0.016;
   const prevVy = st.vel.y;
-  const vx = (bot.VX ?? 0) * 30;
-  const vy = (bot.VY ?? 0) * 30;
+  const vx = (bot.VX ?? 0) * hz;
+  const vy = (bot.VY ?? 0) * hz;
   const k = 1 - Math.exp(-dt * 20);
   st.vel.x += (vx - st.vel.x) * k;
   st.vel.y += (vy - st.vel.y) * k;
@@ -164,11 +162,9 @@ function stepKinematics(st: RigState, bot: Drone, now: number) {
   return dt;
 }
 
-function stepChains(st: RigState, bot: Drone, dt: number) {
+function stepCloak(st: RigState, bot: Drone, dt: number) {
   const dir = bot.Facing || 1;
-  const wx = bot.X * PX;
-  const wy = bot.Y * PX;
-  st.cloak[0] = v2(wx - dir * 2, wy - 9);
+  st.cloak[0] = v2(bot.X * PX - dir * 2, bot.Y * PX - 9);
   const cdx = (-st.vel.x * PX * 0.06 - dir * 12) * dt;
   const cdy = (28 - st.vel.y * PX * 0.03) * dt;
   for (let i = 1; i < st.cloak.length; i++) {
@@ -178,7 +174,10 @@ function stepChains(st: RigState, bot: Drone, dt: number) {
     const d = Math.hypot(dx, dy) || 0.001;
     st.cloak[i] = v2(p.x + (dx / d) * CLOAK_SEG, p.y + (dy / d) * CLOAK_SEG);
   }
-  st.trail[0] = v2(wx, wy);
+}
+
+function stepTrail(st: RigState, bot: Drone) {
+  st.trail[0] = v2(bot.X * PX, bot.Y * PX);
   for (let i = 1; i < st.trail.length; i++) {
     const p = st.trail[i - 1];
     const dx = st.trail[i].x - p.x;
@@ -186,6 +185,25 @@ function stepChains(st: RigState, bot: Drone, dt: number) {
     const d = Math.hypot(dx, dy) || 0.001;
     st.trail[i] = v2(p.x + (dx / d) * TRAIL_SEG, p.y + (dy / d) * TRAIL_SEG);
   }
+}
+
+// Only snipers render a cloak and only diggers render a trail; other kinds get a shared empty chain.
+// Poses expose the live chain arrays read-only; renderers consume them within the same frame.
+const noChain: readonly Vec2[] = Object.freeze([]);
+
+function stepChains(st: RigState, bot: Drone, dt: number) {
+  const cloaked = bot.Kind === "sniper";
+  const burrowing = bot.Kind === "digger";
+  if (cloaked) {
+    stepCloak(st, bot, dt);
+  }
+  if (burrowing) {
+    stepTrail(st, bot);
+  }
+  return {
+    cloak: cloaked ? st.cloak : noChain,
+    trail: burrowing ? st.trail : noChain,
+  };
 }
 
 function buildEnemyPose(
@@ -206,7 +224,7 @@ function buildEnemyPose(
   const windup = bot.State === "windup";
   st.recoil = st.wasWindup && !windup ? 1 : Math.max(0, st.recoil - dt * 7);
   st.wasWindup = windup;
-  stepChains(st, bot, dt);
+  const chains = stepChains(st, bot, dt);
   const crouch = windup && bot.Kind === "leaper" ? 2.8 : 0;
   const d = legDims(bot.Kind);
   const bob =
@@ -239,8 +257,7 @@ function buildEnemyPose(
       false,
     ),
     frontLeg: buildEnemyLeg(f, bot, hip, st.phase, spd, st.grounded, true),
-    cloak: st.cloak.map((n) => v2(n.x, n.y)),
-    trail: st.trail.map((n) => v2(n.x, n.y)),
+    ...chains,
   };
 }
 
@@ -268,10 +285,16 @@ export function createEnemyRig() {
       }
       let st = states.get(bot.ID);
       if (!st || Math.hypot(bot.X - st.pos.x, bot.Y - st.pos.y) > 8) {
-        st = makeRig(bot, now);
+        st = makeRig(bot, now, f.Hz);
         states.set(bot.ID, st);
       }
-      return buildEnemyPose(f, st, bot, now, stepKinematics(st, bot, now));
+      return buildEnemyPose(
+        f,
+        st,
+        bot,
+        now,
+        stepKinematics(st, bot, now, f.Hz),
+      );
     },
   };
 }

@@ -1,0 +1,196 @@
+package main
+
+import (
+	"math/rand/v2"
+	"slices"
+)
+
+const (
+	foothills      = 1
+	mines          = 2
+	depths         = 3
+	minutesInTicks = 60 * hz
+)
+
+type tierInfo struct {
+	Name           string
+	Level, Minutes int
+	Terrain, Finds string
+}
+
+var regions = []tierInfo{
+	{"Foothills", 1, 0, "Dry trails · lone scouts", "Common gear, scrap and Cores"},
+	{"Mines", 3, 15, "Flooded shafts · patrol pairs", "Uncommon gear, circuits and guarded Rare caches"},
+	{"Depths", 6, 45, "Lava caverns · squads", "Rare gear, alloy and sealed Epic vaults"},
+}
+
+func initialTier(real bool) int {
+	if real {
+		return foothills
+	}
+	return 0
+}
+
+func buildRegion(seed uint64, k roomKey, n int) World {
+	if k.tier <= foothills {
+		return buildWorld(seed, k.compact, k.real, n)
+	}
+	if k.compact {
+		return regionLayout(seed, true, true, n, k.tier)
+	}
+	build := func(seed uint64, compact, real bool, d int) World {
+		return regionLayout(seed, compact, real, d, k.tier)
+	}
+	w := checkedFrontier(seed, true, n, build)
+	if w.Tier != k.tier {
+		return build(fallbackSeed, false, true, n)
+	}
+	return w
+}
+func (c career) tier() int {
+	n := foothills
+	for i, v := range regions {
+		if c.level() >= v.Level && c.ActiveTicks >= v.Minutes*minutesInTicks {
+			n = i + 1
+		}
+	}
+	return n
+}
+
+func (p *Pilot) districtTier(real bool) int {
+	if !real {
+		return 0
+	}
+	if p.permit == nil {
+		return foothills
+	}
+	return p.permit.tier()
+}
+
+// Roll only generated items. Dropped copies always keep the original ID.
+func (w *World) tuneDrops() {
+	rng := rand.New(rand.NewPCG(w.Seed, 111))
+	for i := range w.Caches {
+		c := &w.Caches[i]
+		guarded := c.buried || c.Amber >= 3 || c.Armor > 0
+		if !w.Compact && w.nearSpawn(c.Point) {
+			guarded = false
+		}
+		grade := w.rollGrade(guarded, rng)
+		if w.Tier == depths && c.Amber == 12 && c.Y > roadY+140 {
+			grade = max(grade, 3)
+		}
+		if c.Gear >= legacy && c.Gear < inventorySize {
+			c.Gear += perks * (grade - tools[c.Gear].Pattern)
+		}
+		if c.Armor > 0 {
+			c.Armor = armorID(armorShop[c.Armor-1].Slot, grade+1)
+			c.Strength = armorShop[c.Armor-1].Strength
+		}
+		c.Amber += w.tierAmberBonus(guarded)
+		c.Parts = w.yieldParts(guarded)
+	}
+}
+
+func (w World) tierAmberBonus(guarded bool) int {
+	if !guarded {
+		return 0
+	}
+	if w.Tier == mines {
+		return 2
+	}
+	if w.Tier == depths {
+		return 5
+	}
+	return 0
+}
+func (w World) rollGrade(guarded bool, rng *rand.Rand) int {
+	if !guarded || w.Tier == foothills {
+		return 0
+	}
+	roll := rng.IntN(100)
+	if w.Tier == mines {
+		if roll < 14 {
+			return 2
+		}
+		return 1
+	}
+	if roll < 2 {
+		return 4
+	}
+	if roll < 25 {
+		return 3
+	}
+	return 2
+}
+
+func (w World) yieldParts(guarded bool) parts {
+	if !guarded || w.Tier == foothills {
+		return parts{Scrap: 1}
+	}
+	if w.Tier == mines {
+		return parts{Circuits: 1}
+	}
+	return parts{Alloy: 1}
+}
+
+func (w World) rewardGrade(grade int) int {
+	if !w.Real || w.Tier == 0 {
+		return grade
+	}
+	return min(grade, (w.Tier-1)*2)
+}
+
+// Foothills has a single light guard per site. Mines keeps base pairs plus
+// underground gallery/buried guards. The named bounty stays even when its squad drops.
+func (w *World) tuneGuards() {
+	if w.Tier == depths {
+		return
+	}
+	count := map[int]int{}
+	deep := map[int]int{}
+	w.Drones = slices.DeleteFunc(w.Drones, func(d Drone) bool {
+		if d.zone == "approach" || d.Neutral || d.Elite != "" {
+			return false
+		}
+		if d.Kind == leviathan {
+			return true
+		}
+		group := int(d.X) / district
+		if w.Tier == mines && !w.wet(d.Point) && (d.zone == "buried" || (d.zone == "loot" && d.Y > roadY+40)) && deep[group] < 2 {
+			deep[group]++
+			return false
+		}
+		if d.zone != "base" || count[group] >= (w.Tier-1)*2 {
+			return true
+		}
+		count[group]++
+		return false
+	})
+	w.lightGuards()
+}
+func (w *World) lightGuards() {
+	for i, d := range w.Drones {
+		if d.Neutral || d.zone == "approach" {
+			continue
+		}
+		kind := "walker"
+		if d.Elite != "" {
+			kind = "scout"
+		} else if d.zone == "buried" {
+			kind = "digger"
+		}
+		guard := spawnDrone(d.Point, kind)
+		guard.ID, guard.zone, guard.Elite = d.ID, d.zone, d.Elite
+		if guard.Elite != "" {
+			guard.HP *= eliteHealth
+			guard.MaxHP = guard.HP
+		}
+		if w.placeEnemy(&guard) {
+			w.Drones[i] = guard
+		}
+	}
+	if w.Compact && len(w.Drones) < 2 {
+		w.addEnemy(Point{172, 90}, "scout", "vault")
+	}
+}

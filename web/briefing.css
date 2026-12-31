@@ -1,3 +1,47 @@
+.real .fast-only,
+.real:not(.handgun) [data-key="KeyQ"],
+.real:not(.handgun) .dig-only,
+body:not(.real) .real-only {
+  display: none !important;
+}
+#board #route-brief[hidden] {
+  display: none;
+}
+#board #route-brief {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: #e7f8ff;
+  border-left: 4px solid #087da0;
+  border-radius: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+#board #route-brief b {
+  grid-area: 1/2;
+  color: #172534;
+  background: #ffd263;
+  border-radius: 16px;
+  padding: 4px 10px;
+}
+#route-brief span {
+  grid-column: 1/-1;
+  font:
+    500 0.94em/1.35 "Space Grotesk",
+    sans-serif;
+}
+#board #rules-help {
+  font-size: 0.92em;
+  line-height: 1.4;
+  margin: 0.65em 0 1.15em;
+  max-width: none;
+  color: var(--ink);
+}
+#board #Rules span {
+  grid-column: 1/-1;
+}
+#board #Rules {
+  grid-template-columns: 1fr 1fr;
+}
 /* Deployment options and live mission status. */
 #board {
   pointer-events: auto;

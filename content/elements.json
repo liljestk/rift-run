@@ -1,0 +1,13 @@
+{
+  "Version": 1,
+  "FireTicks": 120,
+  "IceTicks": 270,
+  "SteamTicks": 56,
+  "SourceDelay": 180,
+  "Tools": [
+    {"ID":"water","Name":"Water bomb","Speed":2.1,"Gravity":0.052,"Radius":5,"Cooldown":24,"Volume":20},
+    {"ID":"ice","Name":"Frost bolt","Speed":3.4,"Gravity":0,"Radius":11,"Cooldown":29,"Volume":36},
+    {"ID":"fire","Name":"Fire glob","Speed":2.4,"Gravity":0.035,"Radius":6,"Cooldown":26,"Volume":12},
+    {"ID":"wind","Name":"Gust","Speed":3.6,"Gravity":0,"Radius":12,"Cooldown":20,"Volume":8}
+  ]
+}

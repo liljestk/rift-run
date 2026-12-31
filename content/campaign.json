@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "first_light",
+      "name": "First Light",
+      "goal": "Recover a field weapon and extract",
+      "unlock": "Dispatch office",
+      "objective": "finds",
+      "target": 1
+    },
+    {
+      "id": "dead_air",
+      "name": "Dead Air",
+      "goal": "Restore the radio relay and extract",
+      "unlock": "Survey station",
+      "objective": "site",
+      "site": "relay_station",
+      "target": 1
+    },
+    {
+      "id": "something_below",
+      "name": "Something Below",
+      "goal": "Dig out a buried cache and extract",
+      "unlock": "Underground intelligence",
+      "objective": "exposed",
+      "target": 1
+    },
+    {
+      "id": "structural_problems",
+      "name": "Structural Problems",
+      "goal": "Collapse the machine depot and extract",
+      "unlock": "Guardian location",
+      "objective": "collapse",
+      "site": "machine_depot",
+      "target": 1
+    },
+    {
+      "id": "the_warden",
+      "name": "The Warden",
+      "goal": "Defeat the guardian and extract",
+      "unlock": "Regional promotion eligibility",
+      "objective": "guardian",
+      "target": 1
+    }
+  ]
+}

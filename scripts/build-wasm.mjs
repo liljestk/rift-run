@@ -1,15 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const outDir = join("web", "public");
+// Resolve from this script so the build works from any working directory.
+const root = fileURLToPath(new URL("..", import.meta.url));
+const outDir = join(root, "web", "public");
 mkdirSync(outDir, { recursive: true });
 
 const env = { ...process.env, GOOS: "js", GOARCH: "wasm" };
-execFileSync("go", ["build", "-o", join(outDir, "sim.wasm"), "."], {
-  env,
-  stdio: "inherit",
-});
+// -s -w strips symbols and DWARF, shrinking the offline download.
+execFileSync(
+  "go",
+  ["build", "-ldflags=-s -w", "-o", join(outDir, "sim.wasm"), "."],
+  { cwd: root, env, stdio: "inherit" },
+);
 
 const goroot = execFileSync("go", ["env", "GOROOT"], {
   encoding: "utf8",

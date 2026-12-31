@@ -11,19 +11,12 @@ const (
 	biomeRuins    = "ruins"
 )
 
-var allBiomes = []string{
-	biomeAlpine,
-	biomeCavern,
-	biomeCanyon,
-	biomeVolcanic,
-	biomeRuins,
-}
+var allBiomes = content.Biomes
 
-func assignBiomes(rng *rand.Rand, compact bool) []string {
+func assignBiomes(rng *rand.Rand, compact bool, count int) []string {
 	if compact {
 		return []string{allBiomes[rng.IntN(len(allBiomes))]}
 	}
-	count := width / district
 	out := make([]string, 0, count)
 	for len(out) < count {
 		order := append([]string(nil), allBiomes...)

@@ -1,0 +1,33 @@
+/* Recovery beacon alert. Sits under the weather chip and never takes input. */
+#recovery {
+  display: none;
+}
+.live #recovery:not(:empty) {
+  display: block;
+  position: absolute;
+  left: 2%;
+  top: 86px;
+  z-index: 3;
+  pointer-events: none;
+  color: #ffe4ae;
+  background: #521c1aed;
+  border: 1px solid #ff8f69;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font:
+    600 12px "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.touch.live #recovery:not(:empty) {
+  top: calc(var(--top) + 86px);
+  left: var(--left);
+  padding: 3px 6px;
+  font-size: 10px;
+}
+@media (max-width: 580px) {
+  .touch.live #recovery:not(:empty) {
+    top: calc(var(--top) + 158px);
+  }
+}

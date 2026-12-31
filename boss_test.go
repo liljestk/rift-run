@@ -22,7 +22,7 @@ func TestBossPresence(t *testing.T) {
 		}
 		p := &Pilot{Point: r.Starts[0], Status: "live", HP: 100}
 		r.Players["p"] = p
-		f := r.snapshot("p", Profile{})
+		f := r.snapshot("p")
 		if count != 1 || f.Boss == nil || f.Boss.MaxHP != hp {
 			t.Fatal(count, f.Boss)
 		}
@@ -37,7 +37,7 @@ func TestBossPresence(t *testing.T) {
 func checkSoloBoss(t *testing.T, r *Raid, hp int, p *Pilot) {
 	r.damageDrone(len(r.Drones)-1, hp, p)
 	r.hunt()
-	if r.snapshot("p", Profile{}).Boss != nil {
+	if r.snapshot("p").Boss != nil {
 		t.Fatal("boss persisted after death")
 	}
 	want := 46
@@ -91,7 +91,7 @@ func checkBossDrops(t *testing.T, r *Raid, a, s *Pilot) {
 	if tools[r.Caches[4].Gear].Grade != "Legendary" || r.Caches[5].Armor%5 != 0 {
 		t.Fatal("jackpot")
 	}
-	a.pursue()
+	a.pursue(r.W)
 	if a.Hunter == nil {
 		t.Fatal("no pursuit")
 	}

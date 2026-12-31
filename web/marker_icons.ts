@@ -1,4 +1,5 @@
 // Native-DPI vector icons, proximity keycaps and crisp labels for world markers.
+import { scale } from "./art";
 import type { Point } from "./scene";
 
 export type Paint = CanvasRenderingContext2D;
@@ -12,10 +13,10 @@ export function project(
   kick: { x: number; y: number },
   scaleX: number,
   scaleY: number,
-  tileScale = 6,
+  tileScale = scale,
 ) {
-  const cx = worldX * tileScale - Math.round(eye.X * tileScale);
-  const cy = worldY * tileScale - Math.round(eye.Y * tileScale);
+  const cx = (worldX - eye.X) * tileScale;
+  const cy = (worldY - eye.Y) * tileScale;
   return {
     x: (cx - kick.x) * scaleX,
     y: (cy + kick.y) * scaleY,

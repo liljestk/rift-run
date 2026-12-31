@@ -6,3 +6,4 @@ test-results/
 profiles/
 *.exe
 .env
+profiles-backup-*/

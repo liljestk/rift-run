@@ -1,4 +1,5 @@
-// Touch glyphs and contextual gate visibility.
+import { canExtract } from "./exits";
+// The same hold gesture serves gates and nearby landmark controls.
 import { magazine } from "./discovery";
 import type { Frame } from "./scene";
 export const buttons: [string, string, string][] = [
@@ -24,7 +25,7 @@ export function updateTouch(f: Frame) {
   }
   const exit = document.querySelector<HTMLButtonElement>('[data-key="KeyE"]');
   const me = f.Players[f.ID];
-  showDash(Math.ceil(me.Dash / f.Hz));
+  showAction(f.Real, Math.ceil(me.Dash / f.Hz));
   const title = document.querySelector("#kit strong");
   const count = document.querySelector("#kit span");
   const ammo = magazine(f);
@@ -34,12 +35,23 @@ export function updateTouch(f: Frame) {
   if (count && count.textContent !== ammo) {
     count.textContent = ammo;
   }
-  const haul = me.Cargo || me.Bag?.length || me.Armor.some(Boolean);
   if (exit) {
-    exit.hidden =
-      !haul ||
-      !f.Gates.length ||
-      Math.hypot(me.X - f.Exit.X, me.Y - f.Exit.Y) >= 8;
+    showUse(exit, f);
+  }
+}
+
+function showUse(btn: HTMLButtonElement, f: Frame) {
+  btn.hidden = !canExtract(f) && !f.Action;
+  const label = f.Action ? "Hold use" : "Hold exit";
+  const span = btn.querySelector("span");
+  if (span && span.textContent !== label) {
+    span.textContent = label;
+    btn.setAttribute("aria-label", label);
+    btn.classList.toggle("station", !!f.Action);
+    const path = f.Action
+      ? "M12 2L22 12L12 22L2 12ZM9 12L11 14L16 9"
+      : buttons[0][2];
+    btn.querySelector("svg")?.replaceWith(icon(path));
   }
 }
 
@@ -68,13 +80,24 @@ export function fullscreen() {
   };
 }
 
-function showDash(remaining: number) {
-  const dash = document.querySelector<HTMLElement>('[data-key="KeyQ"] span');
-  if (dash) {
-    const label = remaining ? remaining + "s" : "Dash";
-    if (dash.textContent !== label) {
-      dash.textContent = label;
-      dash.parentElement?.classList.toggle("cooling", remaining > 0);
-    }
+function showAction(real: boolean, remaining: number) {
+  const btn = document.querySelector<HTMLButtonElement>('[data-key="KeyQ"]');
+  const caption = btn?.querySelector("span");
+  if (!btn || !caption) {
+    return;
+  }
+  const label = real ? "Dig" : "Dash";
+  if (btn.getAttribute("aria-label") !== label) {
+    btn.setAttribute("aria-label", label);
+    btn
+      .querySelector("svg")
+      ?.replaceWith(
+        icon(real ? "M4 5Q15 1 21 15L13 9L5 21L3 19L11 7Z" : buttons[1][2]),
+      );
+  }
+  const text = !real && remaining ? remaining + "s" : label;
+  if (caption.textContent !== text) {
+    caption.textContent = text;
+    btn.classList.toggle("cooling", !real && remaining > 0);
   }
 }

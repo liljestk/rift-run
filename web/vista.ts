@@ -157,6 +157,12 @@ export function createVista(onAlpineReady: () => void) {
     alpineLoaded = true;
     onAlpineReady();
   };
+  alpine.onerror = () => {
+    console.warn("frostline.png failed to load; using the ruins vista");
+    cache.set("alpine", makeCanvas("ruins"));
+    alpineLoaded = true;
+    onAlpineReady();
+  };
   function makeCanvas(biome: BiomeID) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -179,6 +185,11 @@ export function createVista(onAlpineReady: () => void) {
   }
   return (ctx: Paint, biome: BiomeID) => {
     if (biome === "alpine") {
+      const fallback = cache.get("alpine");
+      if (fallback) {
+        ctx.drawImage(fallback, 0, 0, width, height);
+        return true;
+      }
       if (alpineLoaded) {
         ctx.drawImage(alpine, 0, 0, width, height);
         return true;
@@ -207,10 +218,13 @@ export function createVistaSync(
     if (biome === active) {
       return false;
     }
-    if (draw(ctx, biome)) {
-      active = biome;
-      onPaint(false);
+    // Report a change only once the vista is painted, so a pending image
+    // does not force a full terrain repaint every frame.
+    if (!draw(ctx, biome)) {
+      return false;
     }
+    active = biome;
+    onPaint(false);
     return true;
   };
 }

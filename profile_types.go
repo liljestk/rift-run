@@ -7,18 +7,30 @@ import (
 )
 
 type Profile struct {
+	Career                          career
+	XP                              int
 	Name                            string
 	IP                              string
-	Locker                          [15]int
-	Stash                           [inventorySize]int
+	Locker                          [armorSlots * armorGrades]int
+	Stash                           [storageSize]int
 	Earned                          int
 	Bank, Runs, Unlocked, Completed int
+	// Missions holds contract completions by ID. Campaign is the committed stage.
+	Missions [maxMissionRecords]missionRecord
+	Campaign int
 }
+
+// Callsigns are printable ASCII, trimmed and capped at maxCallsign bytes.
+const (
+	maxCallsign    = 18
+	firstPrintable = 32
+	lastPrintable  = 126
+)
 
 func cleanName(raw string) string {
 	var b strings.Builder
 	for _, r := range strings.TrimSpace(raw) {
-		if r >= 32 && r <= 126 && b.Len() < 18 {
+		if r >= firstPrintable && r <= lastPrintable && b.Len() < maxCallsign {
 			b.WriteRune(r)
 		}
 	}

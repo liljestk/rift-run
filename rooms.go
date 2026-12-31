@@ -1,70 +1,58 @@
 //go:build !js
 
-// The hub owns both simulations and moves lobby sessions between them on deployment.
+// The hub owns all simulations and moves lobby sessions between them on deployment.
 package main
 
-import "log"
+import (
+	"crypto/rand"
+	"errors"
+	"log"
+)
 
 func (h *hub) roomFor(s *session) *Raid {
-	if s.compact {
-		return h.vault
-	}
-	return h.raid
+	return h.pool.locate(s.id)
 }
 func (h *hub) remove(s *session) {
-	r := h.roomFor(s)
-	if p := r.Players[s.id]; p != nil {
-		if p.Status == "live" {
-			r.drop(p)
-		}
-		delete(r.Players, s.id)
-		if finished(r) {
-			r.Ticks = 0
-		}
+	if s.id == "" {
+		return
 	}
+	s.gone = true
+	if s.busy || s.pending != nil {
+		return
+	}
+	r := h.roomFor(s)
+	p := r.Players[s.id]
+	if p != nil && p.Status == "live" {
+		r.recordLoss(p, "disconnect")
+		r.drop(p)
+		h.settleRun(s, p)
+		return
+	}
+	delete(r.Players, s.id)
 	delete(h.clients, s.id)
+	h.pool.prune()
+	h.dirty = true
 }
 
 func (h *hub) tick() {
 	if len(h.clients) == 0 {
 		return
 	}
-	for _, r := range []*Raid{h.raid, h.vault} {
-		if r != nil && r.Ticks <= 0 {
-			fresh := room(r.Seed+1, r.Compact)
-			fresh.Players = r.Players
-			*r = *fresh
-			h.dirty = true
-		}
-	}
-	for _, s := range h.clients {
-		select {
-		case in := <-s.inputs:
-			h.command(s, in)
-		default:
-		}
-	}
-	var active []*Raid
-	for _, r := range []*Raid{h.raid, h.vault} {
-		if r != nil && !finished(r) {
-			active = append(active, r)
-			r.step()
-		}
-	}
-	if len(active) > 0 || h.dirty {
-		h.publish()
+	h.checkBoard()
+	h.inputs()
+	if h.pool.step() || h.dirty {
 		h.dirty = false
+		h.publish()
 	}
-	for _, r := range active {
-		if finished(r) {
-			r.Ticks = 0
-		}
-	}
+	h.pool.prune()
 }
 
 func (h *hub) command(s *session, in Input) {
 	r := h.roomFor(s)
 	p := r.Players[s.id]
+	if p == nil {
+		return
+	}
 	if p.Status == "live" {
 		p.input = in
 		return
@@ -73,60 +61,135 @@ func (h *hub) command(s *session, in Input) {
 		h.spectate(r, p, in)
 		return
 	}
-	if in.Buy > 0 || in.BuyArmor > 0 {
-		next, err := s.profile.order(s.path, in)
-		if err != nil {
-			log.Print("shop: ", err)
-			p.Status = "save failed"
+	if s.busy || s.pending != nil {
+		return
+	}
+	if in.Buy > 0 || in.BuyArmor > 0 || in.Work != "" {
+		h.submit(s, func() func() {
+			next, err := h.store.shop(s.key, in)
+			return func() {
+				s.feed.ack = in.Request
+				if errors.Is(err, errUnavailable) {
+					s.feed.failure = "Requirements changed. Check your level, research and balance."
+					return
+				}
+				if err != nil {
+					log.Print("shop: ", err)
+					s.feed.failure = "Profile save failed on the server. Try again."
+					p.Status = "save failed"
+					return
+				}
+				s.profile = next
+				if p.Status == "save failed" {
+					p.Status = "ready"
+				}
+			}
+		})
+		return
+	}
+	if in.Join {
+		h.deploy(s, p, in)
+	}
+}
+
+func (h *hub) deploy(s *session, p *Pilot, in Input) {
+	post, ok := h.eventJoin(s, in)
+	if !ok {
+		return
+	}
+	in.Posting = post.ID
+	before := s.profile
+	stock := before
+	if !in.Real {
+		stock = fastLoaners()
+		stock.Campaign = before.Campaign
+	}
+	pilot := deploy(in, stock)
+	pilot.Name = callsign(before.Name, s.key)
+	if !in.Real {
+		pilot.Mastery = (1 + before.XP/10) / 5
+	}
+	id := rand.Text()
+	items := reservation{in.Real, pilot.primary(), pilot.Armor, pilot.Grapple}
+	h.submit(s, func() func() {
+		next, err := h.store.begin(s.key, id, before, items)
+		return func() {
+			if err != nil {
+				log.Print("checkout: ", err)
+				s.feed.failure = "Profile save failed on the server. Try again."
+				p.Status = "save failed"
+				return
+			}
+			s.profile = next
+			s.expedition = id
+			if s.gone {
+				s.abandon = true
+				s.pending = &outcome{Report: RunReport{Outcome: "interrupted"}}
+				h.settleRun(s, p)
+				return
+			}
+			s.real = in.Real
+			s.compact = in.Mode == modeVault
+			pilot.release = new(bool)
+			h.pool.join(s.id, &pilot, in)
+			if in.Real {
+				h.roomFor(s).track(&pilot, id)
+			} else {
+				h.roomFor(s).beginContest(post, rand.Text())
+			}
 		}
-		s.profile = next
-		h.dirty = true
-		return
-	}
-	if !in.Join {
-		return
-	}
-	if in.Mode == 1 && h.vault == nil {
-		h.vault = room(h.raid.Seed+50000, true)
-	}
-	target := h.raid
-	if in.Mode == 1 {
-		target = h.vault
-	}
-	h.dirty = true
-	if target.Ticks <= holdTicks {
-		p.Status = "closing"
-		return
-	}
-	pilot := deploy(in, s.profile)
-	pilot.Name = callsign(s.profile.Name, s.path)
-	next, err := s.profile.checkout(s.path, pilot.Gear, pilot.Armor)
-	if err != nil {
-		log.Print("checkout: ", err)
-		p.Status = "save failed"
-		return
-	}
-	s.profile = next
-	delete(r.Players, s.id)
-	delete(target.bossDamage, s.id)
-	s.compact = target.Compact
-	pilot.Point = target.start()
-	pilot.input = in
-	pilot.home = pilot.Point
-	target.Players[s.id] = &pilot
+	})
 }
 func (h *hub) spectate(r *Raid, p *Pilot, in Input) {
-	if in.Leave {
-		p.Status = "lost"
-		p.WatchID = ""
+	if r.spectateCommand(p, in) {
 		h.dirty = true
-		if finished(r) {
-			r.Ticks = 0
-		}
-		return
 	}
-	if in.Watch != 0 {
-		r.cycleWatch(p, in.Watch)
-		h.dirty = true
+}
+
+func (h *hub) inputs() {
+	for _, s := range h.clients {
+		if s.retry > 0 {
+			s.retry--
+			if s.retry == 0 {
+				h.dirty = true
+			}
+		}
+		if s.busy || s.gone {
+			continue
+		}
+		if in, ok := s.nextInput(); ok {
+			h.command(s, in)
+		}
+	}
+}
+
+// Coalesce queued movement updates within one tick so bursts never build lag,
+// while preserving discrete commands and short button pulses for the next tick.
+func (s *session) nextInput() (Input, bool) {
+	var cur Input
+	if s.deferred != nil {
+		cur = *s.deferred
+		s.deferred = nil
+	} else {
+		select {
+		case cur = <-s.inputs:
+		default:
+			return Input{}, false
+		}
+	}
+	if !cur.movementOnly() {
+		return cur, true
+	}
+	for {
+		select {
+		case next := <-s.inputs:
+			if !next.movementOnly() || dropsPulse(cur, next) {
+				s.deferred = &next
+				return cur, true
+			}
+			cur = next
+		default:
+			return cur, true
+		}
 	}
 }

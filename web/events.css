@@ -1,0 +1,194 @@
+body:not(.live) :is(#element-bar, #case-tracker) {
+  display: none !important;
+}
+#debrief button {
+  min-height: 44px;
+  background: var(--ice);
+  color: var(--ink);
+  border-radius: 8px;
+  clip-path: none;
+  padding: 6px 12px;
+  font:
+    700 13px "Space Grotesk",
+    sans-serif;
+}
+#debrief button:focus-visible {
+  outline: 2px solid var(--gold);
+}
+#board #posting:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 14px;
+  margin-top: 10px;
+  background: linear-gradient(112deg, #142c43, #193e5a);
+  border-radius: 12px;
+  border-left: 4px solid var(--gold);
+  gap: 4px;
+  color: #f3fbff;
+  font:
+    500 0.96em/1.35 "Space Grotesk",
+    sans-serif;
+}
+#posting small {
+  color: var(--gold);
+  font:
+    600 0.85em "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#posting strong {
+  font:
+    italic 900 1.55em/1.05 "Barlow Condensed",
+    sans-serif;
+  text-transform: uppercase;
+}
+#posting em {
+  font-style: normal;
+  font-size: 0.95em;
+  border-top: 1px solid #ffffff36;
+  padding-top: 6px;
+  margin-top: 3px;
+}
+.real #board #posting:not([hidden]) {
+  border-left-color: var(--ice);
+}
+.real #posting small {
+  color: var(--ice);
+}
+#board :is(button, select, label) {
+  min-height: 44px;
+}
+#element-bar:not([hidden]),
+#case-tracker:not(:empty) {
+  display: flex;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+#case-tracker:not(:empty) {
+  top: max(72px, 10.6%);
+  color: var(--gold);
+  background: #07192fee;
+  pointer-events: none;
+  font:
+    700 13px "Space Grotesk",
+    sans-serif;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 4px 10px;
+}
+#case-tracker:not(:empty)::before {
+  content: "";
+  width: 12px;
+  height: 8px;
+  box-shadow: 0 -4px 0 -2px var(--gold);
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  margin-right: 8px;
+}
+#element-bar {
+  bottom: 8%;
+  gap: 4px;
+}
+#element-bar::before {
+  content: attr(data-hint);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    700 12px "Space Grotesk",
+    sans-serif;
+  white-space: nowrap;
+  background: #061931da;
+  border-radius: 4px;
+  pointer-events: none;
+}
+#element-bar:not([data-hint=""])::before {
+  padding: 4px 10px;
+}
+#element-bar button {
+  --tint: #74c9ff;
+  height: 44px;
+  min-width: 62px;
+  padding: 0 10px;
+  font:
+    700 13px "Space Grotesk",
+    sans-serif;
+  color: #fff;
+  border: 1px solid #809eb9;
+  border-bottom: 3px solid var(--tint);
+  border-radius: 8px;
+  clip-path: none;
+  background: linear-gradient(
+    to top,
+    #365773 var(--charge),
+    #08182fec var(--charge)
+  );
+  touch-action: manipulation;
+}
+#element-bar button:nth-child(2) {
+  --tint: #c3faff;
+}
+#element-bar button:nth-child(3) {
+  --tint: #ff9660;
+}
+#element-bar button:nth-child(4) {
+  --tint: #90f4c9;
+}
+#element-bar button[aria-pressed="true"] {
+  color: #092939;
+  background: linear-gradient(
+    to top,
+    #fff8db var(--charge),
+    var(--tint) var(--charge)
+  );
+  border-color: white;
+  transform: translateY(-3px);
+}
+#element-bar button:focus-visible {
+  outline: 2px solid var(--gold);
+}
+#element-bar kbd {
+  padding: 1px 3px;
+  margin-right: 6px;
+  color: var(--ink);
+  background: #e2f4ff;
+  border-radius: 3px;
+}
+body:not(.touch):has(#warning:not(:empty)) #case-tracker:not(:empty) {
+  top: max(106px, 16%);
+}
+.touch #element-bar kbd,
+.touch.pack-open #element-bar:not([hidden]) {
+  display: none;
+}
+.touch #element-bar {
+  bottom: max(7px, env(safe-area-inset-bottom));
+}
+.touch #element-bar button {
+  min-width: 44px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.touch #case-tracker:not(:empty) {
+  top: calc(var(--top) + 60px);
+  font-size: 11px;
+}
+.touch:has(#warning:not(:empty)) #case-tracker:not(:empty) {
+  top: calc(var(--top) + 82px);
+}
+@media (max-width: 580px) {
+  .touch #case-tracker:not(:empty) {
+    top: calc(var(--top) + 108px);
+  }
+  .touch:has(#warning:not(:empty)) #case-tracker:not(:empty) {
+    top: calc(var(--top) + 135px);
+  }
+  .touch #element-bar {
+    bottom: 32%;
+  }
+}

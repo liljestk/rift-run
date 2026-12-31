@@ -2,7 +2,6 @@
 package main
 
 import (
-	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -29,8 +28,9 @@ func TestSettlement(t *testing.T) {
 	r.Drones = nil
 	p := &Pilot{Point: r.Gates[0].Point, Status: "live", HP: 100, Cargo: 3, input: Input{Use: true}}
 	r.Players["1"] = p
-	s := &session{path: filepath.Join(t.TempDir(), "pilot.json"), updates: make(chan []byte, 1)}
-	h := hub{raid: r, clients: map[string]*session{"1": s}}
+	s := &session{id: "1", key: "player", updates: make(chan []byte, 12)}
+	h := hub{pool: testRooms(r), clients: map[string]*session{"1": s}}
+	activeProfile(t, &h, s)
 	for range holdTicks - 1 {
 		h.tick()
 	}
@@ -39,8 +39,8 @@ func TestSettlement(t *testing.T) {
 	}
 	h.tick()
 	h.tick()
-	saved, err := readProfile(s.path)
-	if err != nil || saved != (Profile{Bank: 3, Runs: 1, Earned: 3}) || h.raid.Seed != 2 {
+	saved, err := h.store.load(s.key)
+	if err != nil || saved != (Profile{XP: 4}) || len(h.pool.active) != 0 {
 		t.Fatal(saved, err)
 	}
 }

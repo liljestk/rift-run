@@ -8,14 +8,31 @@ import (
 const (
 	bagLimit = 8
 	maxDrops = 1800
+	// oreLimit bounds loose amber in one room.
+	oreLimit = 8000
+	// pickupRadius is the manual and assisted collection range in tiles.
+	pickupRadius = 4.0
+	// drainHeal is the HP restored by a Vampire kill.
+	drainHeal = 12
+	// arcRadius is the Static chain-lightning reach in tiles.
+	arcRadius = 14.0
+	// arcDamage is bounded chain-lightning damage (amplified against wet foes).
+	arcDamage    = 28
+	arcWetDamage = 42
 )
 
 type Cache struct {
+	Parts           parts
+	Cores           int `json:",omitempty"`
+	ref             copyRef
 	Armor, Strength int
 	Remaining       *Magazine
 	Point
 	Gear, Amber int
 	Drop        bool
+	release     *bool
+	buried      bool
+	gallery     bool
 }
 type Tool struct {
 	Kind                         string
@@ -33,10 +50,22 @@ var colors = []string{"#e2edf0", "#68ffb3", "#50bdff", "#c594ff", "#ffad42"}
 var affixes = []modifier{
 	{"Vampire", "drain", "Heal 12 on kills"},
 	{"Popcorn", "burst", "Drone kills scatter amber"},
-	{"Comet", "kick", "Propels you backwards"},
-	{"Static", "arc", "Chains into nearby drones"},
+	{"Comet", "kick", "Recoil jump · heavy knockback"},
+	{"Static", "arc", "Chains lightning (bonus vs wet)"},
 }
-var tools = catalog()
+var tools = physicalCatalog()
+
+// IDs 0 and 1 are Fast loaners. Their physical Real counterparts have unique
+// IDs so a recovery journal cannot mistake an empty checkout for a Pulse.
+func physicalCatalog() []Tool {
+	base := catalog()
+	physical := append(base, starterHandgun(), base[0], base[1])
+	for i := range loanerWeapons {
+		physical[pulseCopy+i].Name += " Mk I"
+		physical[pulseCopy+i].Price = 0
+	}
+	return physical
+}
 
 func catalog() []Tool {
 	base := []Tool{
@@ -66,78 +95,69 @@ func catalog() []Tool {
 	variants(out)
 	return out
 }
-func (p Profile) purchase(path string, id int) (Profile, error) {
-	if id < 2 || id >= legacy || p.Bank < tools[id].Price {
-		return p, nil
-	}
-	next := p
-	next.Bank -= tools[id].Price
-	next.Stash[id]++
-	return persist(path, p, next)
-}
-func (p Profile) checkout(path string, id int, loadout outfit) (Profile, error) {
-	next := p
-	if id >= 2 && id < len(tools) && p.Stash[id] > 0 {
-		next.Stash[id]--
-	}
-	for _, piece := range loadout {
-		if piece > 0 {
-			next.Locker[piece-1]--
-		}
-	}
-	if next == p {
-		return p, nil
-	}
-	return persist(path, p, next)
-}
-
 func (r *Raid) drop(p *Pilot) {
 	if p.Status != "live" {
 		return
 	}
+	r.releaseCase(p)
 	delete(r.bossDamage, r.pilotID(p))
+	start := len(r.Caches)
 	r.shed(p)
+	r.dropSupplies(p)
 	for i, item := range p.Bag {
+		ref := p.dropCopy("weapon", i, item, len(r.Caches) < maxDrops)
 		if len(r.Caches) >= maxDrops {
-			break
+			continue
 		}
 		value := 0
 		if i == 0 {
 			value = p.Cargo
 		}
-		r.Caches = append(r.Caches, Cache{Point: p.Point, Remaining: &p.Ammo[i], Gear: item, Amber: value, Drop: true})
+		r.Caches = append(r.Caches, Cache{ref: ref, Point: p.Point, Remaining: &p.Ammo[i], Gear: item, Amber: value, Drop: true})
 	}
 	if len(p.Bag) == 0 && p.Cargo > 0 && len(r.Caches) < maxDrops {
 		r.Caches = append(r.Caches, Cache{Point: p.Point, Gear: -1, Amber: p.Cargo, Drop: true})
+	}
+	// The hub releases this loss only after its receipt commits.
+	if p.release != nil {
+		for i := start; i < len(r.Caches); i++ {
+			r.Caches[i].release = p.release
+		}
 	}
 	p.Cargo, p.Cores, p.Bonus, p.Gear, p.Slot = 0, 0, 0, 0, 0
 	p.Ammo = nil
 	p.Bag = nil
 	p.Hunter = nil
+	p.Jammed = false
 	p.Status = "lost"
 }
 
 func (r *Raid) pickup(p *Pilot) {
 	for i, c := range r.Caches {
-		if p.distance(c.Point) > 4 || r.solid(c.X, c.Y) {
+		if c.release != nil && !*c.release {
+			continue
+		}
+		if p.distance(c.Point) > pickupRadius || r.solid(c.X, c.Y) {
 			continue
 		}
 		if c.Armor > 0 && !p.recoverPlate(c) {
 			continue
 		}
 		if c.Gear >= 0 {
-			if len(p.Bag) >= bagLimit {
+			if p.packSize() >= bagLimit {
 				continue
 			}
 			slot, gear := p.Slot, p.Gear
-			p.pack(c.Gear, c.Remaining)
+			p.takeWeapon(c)
 			// Only auto-equip the first find, and never interrupt a shot.
 			if p.input.Assist && !p.input.Pick && (p.input.Fire || len(p.Bag) > 1) {
 				p.Slot, p.Gear = slot, gear
 			}
 			p.Finds++
 		}
+		p.collectSupplies(c)
 		p.Cargo += c.Amber
+		r.exposeCache(&r.Caches[i])
 		r.Caches = slices.Delete(r.Caches, i, i+1)
 		return
 	}
@@ -147,21 +167,36 @@ func (r *Raid) onKill(p *Pilot, pos Point) {
 	r.killEffect(p, pos, tools[p.Gear].Effect)
 }
 func (r *Raid) killEffect(p *Pilot, pos Point, effect string) {
+	if p == nil || p.Status != "live" || p.HP <= 0 {
+		return
+	}
 	p.reward()
 	switch effect {
 	case "drain":
-		p.HP = min(100+35*p.Suit, p.HP+12)
+		p.HP = min(maxHP(p.Suit), p.HP+drainHeal)
 	case "burst":
-		if len(r.Ore) < 8000 {
+		if len(r.Ore) < oreLimit {
 			r.Ore = append(r.Ore, pos, Point{pos.X + 1, pos.Y - 1})
 		}
 	case "arc":
-		r.Drones = slices.DeleteFunc(r.Drones, func(d Drone) bool {
-			if d.Kind == leviathan || pos.distance(d.Point) > 14 {
-				return false
-			}
+		// Chain lightning deals bounded damage (amplified on wet targets) without
+		// re-triggering arc or instantly deleting high-HP heavy units.
+		r.chainLightning(p, pos)
+	}
+}
+
+func (r *Raid) chainLightning(p *Pilot, pos Point) {
+	for i := len(r.Drones) - 1; i >= 0; i-- {
+		d := &r.Drones[i]
+		if d.Neutral || d.Kind == leviathan || pos.distance(d.Point) > arcRadius {
+			continue
+		}
+		dmg := arcDamage
+		if d.Wet > 0 {
+			dmg = arcWetDamage
+		}
+		if r.damageDroneDirect(i, dmg, 0, 0, p, false, true) {
 			p.reward()
-			return true
-		})
+		}
 	}
 }

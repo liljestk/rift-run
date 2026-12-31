@@ -7,9 +7,9 @@ import (
 )
 
 func TestBiomeVariety(t *testing.T) {
-	w := generate(42)
-	if len(w.Biomes) != width/district {
-		t.Fatalf("expected %d biomes, got %d", width/district, len(w.Biomes))
+	w := buildWorld(42, false, false, 8)
+	if len(w.Biomes) != w.W/district {
+		t.Fatalf("expected %d biomes, got %d", w.W/district, len(w.Biomes))
 	}
 	for _, want := range allBiomes {
 		if !slices.Contains(w.Biomes, want) {
@@ -34,7 +34,7 @@ func TestBiomeVariety(t *testing.T) {
 }
 
 func TestCavernHasCeilingAndVaultVaries(t *testing.T) {
-	w := generate(7)
+	w := buildWorld(7, false, false, 8)
 	cavernIdx := slices.Index(w.Biomes, biomeCavern)
 	if cavernIdx < 0 {
 		t.Fatal("missing cavern district")

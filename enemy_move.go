@@ -10,22 +10,29 @@ func faceToward(from, to float64) float64 {
 	return 1
 }
 
+// maxLeadTicks caps how far ahead shooters extrapolate a moving pilot.
+const maxLeadTicks = 26.0
+
+// turnToward rotates by at most maxStep along the shorter arc. Angles stay in [-π, π].
 func turnToward(cur, target, maxStep float64) float64 {
-	diff := math.Mod(target-cur+math.Pi*3, math.Pi*2) - math.Pi
+	diff := math.Remainder(target-cur, 2*math.Pi)
 	if math.Abs(diff) <= maxStep {
-		return target
+		return math.Remainder(target, 2*math.Pi)
 	}
 	if diff > 0 {
-		return cur + maxStep
+		return math.Remainder(cur+maxStep, 2*math.Pi)
 	}
-	return cur - maxStep
+	return math.Remainder(cur-maxStep, 2*math.Pi)
 }
 
 func leadPoint(from Point, target *Pilot, shotSpeed, leadFactor float64) Point {
-	if target == nil || shotSpeed <= 0 || leadFactor <= 0 {
+	if target == nil {
+		return from
+	}
+	if shotSpeed <= 0 || leadFactor <= 0 {
 		return target.Point
 	}
-	t := min(26.0, from.distance(target.Point)/shotSpeed) * leadFactor
+	t := min(maxLeadTicks, from.distance(target.Point)/shotSpeed) * leadFactor
 	return Point{X: target.X + target.vx*t, Y: target.Y + target.vy*t}
 }
 
@@ -132,7 +139,7 @@ func (r *Raid) walkSmart(b *Drone, dir, speed, accel float64, canJump bool) bool
 }
 
 func (r *Raid) diggerStep(b *Drone, target *Pilot, dist float64) {
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	goal := r.orbitPoint(b.home, b.phase, 7, 3.5, 0.032)
 	spd := spec.Speed * 0.55
 	b.State = "patrol"
@@ -150,8 +157,8 @@ func (r *Raid) diggerStep(b *Drone, target *Pilot, dist float64) {
 		spd = spec.Speed * 0.85
 	}
 	r.stepDiggerMove(b, goal, spd, target != nil || b.memory > 0)
-	if target != nil && dist < b.Radius+1.4 && b.cool == 0 {
-		r.inflict(target, 13, math.Cos(b.Angle)*1.5, math.Sin(b.Angle)*1.5-0.3, "digger worm", "", 0)
+	if target != nil && dist < specFor(b.Kind).AttackRange && b.cool == 0 {
+		r.melee(target, 13, math.Cos(b.Angle)*1.5, math.Sin(b.Angle)*1.5-0.3, "digger worm")
 		b.cool = 18
 	}
 }

@@ -1,0 +1,182 @@
+// Only reinforced standard gates participate in gate physics. Auxiliary
+// exits are fixed infrastructure, tracked separately from last-gate protection.
+package main
+
+const (
+	emergencyLift   = "lift"
+	maintenanceExit = "maintenance"
+	recoveryExit    = "recovery"
+	liftDelay       = 10 * hz
+	discoveryRadius = 32
+	exitRadius      = 8
+	inactive        = -1
+	realLiftX       = 471 // Between the two landmark footprints, east of the garrison.
+)
+
+func (w *World) placeExits() {
+	for offset := 0; offset < w.W; offset += district {
+		shaft := offset + 212
+		// Leave the road intact above a four-tile drillable roof.
+		for y := roadY; y <= roadY+3; y++ {
+			w.beam(shaft-7, shaft+7, y)
+		}
+		w.clearBox(shaft-6, shaft+6, roadY+4, roadY+10)
+		w.beam(shaft-7, shaft+7, roadY+11)
+		for _, side := range []int{-7, 7} {
+			w.strut(shaft+side, roadY+4, roadY+11)
+		}
+		id := len(w.Gates) + len(w.exits) + 1
+		x := 397
+		if w.Real {
+			x = realLiftX
+		}
+		lift := newGate(float64(offset+x)+.5, roadY-bodyHeight, id)
+		lift.Kind, lift.Wait = emergencyLift, inactive
+		hatch := newGate(float64(shaft)+.5, roadY+11-bodyHeight, id+1)
+		hatch.Kind, hatch.Wait, hatch.hidden = maintenanceExit, inactive, true
+		w.exits = append(w.exits, lift, hatch)
+	}
+}
+
+func (w World) validExits() bool {
+	if w.Tier == 0 && len(w.exits) != 2*len(w.Chart) {
+		return false
+	}
+	for _, g := range w.exits {
+		if w.solid(g.X, g.Y) || !w.solid(g.X, g.Y+bodyHeight) {
+			return false
+		}
+		if g.Kind == maintenanceExit && !w.canOpenShaft(int(g.X), roadY+11) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Raid) stepExits() {
+	if len(r.Chart) == 0 {
+		return
+	}
+	for i := range r.exits {
+		g := &r.exits[i]
+		switch g.Kind {
+		case emergencyLift:
+			if g.Wait > 0 {
+				g.Wait--
+			}
+		case maintenanceExit:
+			r.checkHatch(g)
+		}
+	}
+}
+
+func (r *Raid) checkHatch(g *Gate) {
+	if g.hidden {
+		for _, p := range r.Players {
+			if p.Status == "live" && p.distance(g.Point) < discoveryRadius {
+				g.hidden = false
+				break
+			}
+		}
+	}
+	g.Wait = inactive
+	if g.hidden {
+		return
+	}
+	for y := roadY; y <= roadY+3; y++ {
+		for dx := -1; dx <= 1; dx++ {
+			if r.Rows[y][int(g.X)+dx] != '.' {
+				return
+			}
+		}
+	}
+	g.Wait = 0
+}
+
+func (r *Raid) liftControl(p *Pilot) *Gate {
+	if p.Status != "live" || p.HP <= 0 || len(r.exits) == 0 {
+		return nil
+	}
+	for i := range r.exits {
+		g := &r.exits[i]
+		if g.Kind == emergencyLift && g.Wait == inactive && r.canReach(p, g.Point) && !r.atGate(p) {
+			return g
+		}
+	}
+	return nil
+}
+
+func (w World) knownExits() []Gate {
+	gates := make([]Gate, 0, len(w.exits)+len(w.Gates))
+	for _, group := range [][]Gate{w.Gates, w.exits} {
+		for _, g := range group {
+			if g.hidden {
+				continue
+			}
+			if g.Wait == 0 && w.solid(g.X, g.Y) {
+				g.Wait = inactive
+			}
+			gates = append(gates, g)
+		}
+	}
+	return gates
+}
+
+func (w World) nearest(p Point) Gate {
+	best := Gate{}
+	for _, group := range [][]Gate{w.Gates, w.exits} {
+		for _, g := range group {
+			if g.hidden || (g.Wait != 0 && !(w.Tier > 0 && g.Kind == emergencyLift)) || w.solid(g.X, g.Y) || w.wet(g.Point) {
+				continue
+			}
+			if best.ID == 0 || p.distance(g.Point) < p.distance(best.Point) {
+				best = g
+			}
+		}
+	}
+	return best
+}
+
+// exitID returns the closest usable exit within range. Auxiliary exits need
+// line of sight, so a walled-off hatch never hides an open gate behind it.
+func (r *Raid) exitID(p *Pilot) int {
+	if !p.canExtractLoot() {
+		return 0
+	}
+	best, bestDist := 0, float64(exitRadius)
+	for _, group := range [][]Gate{r.Gates, r.exits} {
+		for _, g := range group {
+			if g.hidden || g.Wait != 0 || r.solid(g.X, g.Y) || r.wet(g.Point) {
+				continue
+			}
+			d := p.distance(g.Point)
+			if d >= bestDist || (g.Kind != "" && !r.clearLine(p.Point, g.Point)) {
+				continue
+			}
+			best, bestDist = g.ID, d
+		}
+	}
+	return best
+}
+
+func (r *Raid) holdExit(p *Pilot) {
+	id := 0
+	if p.input.Use {
+		id = r.exitID(p)
+	}
+	if id == 0 || p.holdingID != 0 && p.holdingID != id {
+		p.Hold = 0
+	}
+	p.holdingID = id
+	if id != 0 {
+		p.Hold++
+	}
+}
+
+func (r *Raid) stillExtracting(p *Pilot) bool {
+	if p.holdingID != 0 && p.holdingID == r.exitID(p) {
+		return true
+	}
+	p.Hold, p.holdingID = 0, 0
+	return false
+}

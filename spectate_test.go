@@ -2,7 +2,6 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 )
 
@@ -29,7 +28,7 @@ func TestHumanKillSpectate(t *testing.T) {
 	if rep.KillerGear != 1 || rep.Amber != 7 || len(rep.Weapons) != 1 || rep.Armor[0] != 1 {
 		t.Fatalf("expected lost haul in report, got %+v", rep)
 	}
-	if r.snapshot("2", Profile{}).Players["1"] == nil {
+	if r.snapshot("2").Players["1"] == nil {
 		t.Fatal("spectator snapshot missing watched killer")
 	}
 }
@@ -39,8 +38,8 @@ func TestSpectateExitGuards(t *testing.T) {
 	r.Drones = nil
 	victim := &Pilot{Point: Point{20, 10}, Status: "spectating", WatchID: ""}
 	r.Players["2"] = victim
-	s2 := &session{id: "2", path: filepath.Join(t.TempDir(), "p2.json"), profile: Profile{Bank: 50}}
-	h := hub{raid: r, clients: map[string]*session{"2": s2}}
+	s2 := &session{id: "2", key: "player", profile: Profile{Bank: 50}}
+	h := hub{pool: testRooms(r), clients: map[string]*session{"2": s2}}
 	h.command(s2, Input{Buy: 2})
 	if s2.profile.Bank != 50 {
 		t.Fatal("spectator should not buy while in world")
@@ -85,8 +84,9 @@ func TestExtractReport(t *testing.T) {
 	p.Armor = outfit{1, 6, 0}
 	p.Plates = outfit{12, 14, 0}
 	r.Players["1"] = p
-	s := &session{id: "1", path: filepath.Join(t.TempDir(), "p1.json"), updates: make(chan []byte, 1)}
-	h := hub{raid: r, clients: map[string]*session{"1": s}}
+	s := &session{id: "1", key: "player", updates: make(chan []byte, 12)}
+	h := hub{pool: testRooms(r), clients: map[string]*session{"1": s}}
+	activeProfile(t, &h, s)
 	for range holdTicks {
 		h.tick()
 	}

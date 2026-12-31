@@ -1,15 +1,19 @@
 // Verify scrolling window bounds and every public extraction location.
 package main
 
-import "testing"
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
+)
 
 func TestWindow(t *testing.T) {
 	r := newRaid(8)
 	p := &Pilot{Status: "live"}
 	r.Players["1"] = p
-	for _, pos := range []Point{{0, 0}, {width - 1, height - 1}, {width / 2, height / 2}} {
+	for _, pos := range []Point{{0, 0}, {float64(r.W - 1), height - 1}, {float64(r.W / 2), height / 2}} {
 		p.Point = pos
-		f := r.snapshot("1", Profile{})
+		f := r.snapshot("1")
 		if len(f.Rows) != viewHeight || len(f.Rows[0]) != viewWidth {
 			t.Fatal("unexpected dimensions")
 		}
@@ -25,7 +29,7 @@ func TestWindow(t *testing.T) {
 	}
 	for _, gate := range r.Gates {
 		p.Point = gate.Point
-		if r.snapshot("1", Profile{}).Exit != gate || r.solid(gate.X, gate.Y) {
+		if r.snapshot("1").Exit != gate || r.solid(gate.X, gate.Y) {
 			t.Fatal(gate)
 		}
 	}
@@ -43,5 +47,25 @@ func TestCallsign(t *testing.T) {
 	}
 	if got := callsign("", "ab.json"); got != "Pilot" {
 		t.Fatalf("tiny profile = %q", got)
+	}
+}
+
+func TestSnapshotInventory(t *testing.T) {
+	r := newRaid(4)
+	p := &Pilot{Status: "live"}
+	r.Players["p"] = p
+
+	for _, status := range []string{"live", "spectating", "ready", "banked"} {
+		p.Status = status
+		raw, err := json.Marshal(r.snapshot("p"))
+		if err != nil || bytes.Contains(raw, []byte("private")) {
+			t.Fatal("profile leaked", err)
+		}
+
+		for _, field := range []string{"Stash", "Locker"} {
+			if bytes.Contains(raw, []byte(field)) {
+				t.Fatal(status, field)
+			}
+		}
 	}
 }

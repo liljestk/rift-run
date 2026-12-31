@@ -1,0 +1,75 @@
+// Real rank and inventory settle from the same frozen outcome. Only the
+// hub's receipt can grant these rewards. Previewing a run has no side effects.
+package main
+
+const (
+	introClears    = 2
+	fullExitXP     = 20
+	fullContractXP = 40
+	exploreXP      = 10
+	coreXP         = 4
+	recoveryXP     = 1
+)
+
+// Each pair gives extraction and contract XP, respectively. Only the best
+// route counts. Working a console with a Core keeps its credit after a new pickup.
+func (rep RunReport) returnXP(introductory bool) (int, int) {
+	switch {
+	case introductory && rep.Bonus > 0, rep.Guardian, rep.Jammed:
+		return fullExitXP, fullContractXP
+	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0:
+		return exploreXP, exploreXP
+	case rep.Cores > 0:
+		return coreXP, coreXP
+	default:
+		return recoveryXP, recoveryXP
+	}
+}
+
+func (rep RunReport) fieldGain() bool {
+	return rep.Bonus > 0 || rep.Amber > 0 || rep.Cores > 0 || rep.Parts != (parts{}) ||
+		rep.Kills > 0 || rep.Discoveries > 0 || rep.Guardian || rep.Objective || rep.DeepCache
+}
+
+func newEquipment(moves []itemMove) bool {
+	for _, move := range moves {
+		if move.Action == "banked" && move.Source != "checkout" {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Profile) scoreReal(rep *RunReport, mission string, index int, done bool, moves []itemMove) {
+	stage := done && index == p.Campaign && index < len(campaign)
+	rep.StartLevel = p.Career.level()
+	rep.Retreat = rep.Outcome == "extracted" && !stage && !rep.fieldGain() && !newEquipment(moves)
+	xp := rep.rankXP(stage, p.missionCount(mission) < introClears)
+	rep.XP = max(0, min(xp, workshop.Thresholds[maxLevel-1]-p.Career.RealXP))
+}
+
+type returnQuote struct {
+	XP      int
+	Retreat bool `json:",omitempty"`
+}
+
+func (p *Profile) preview(pilot *Pilot) *returnQuote {
+	if pilot.permit == nil || pilot.copies == nil || pilot.Status != "live" || !pilot.canExtractLoot() {
+		return nil
+	}
+	rep := pilot.extraction()
+	var moves []itemMove
+	if !rep.fieldGain() {
+		moves = pilot.transfers()
+	}
+	p.scoreReal(&rep, contracts[pilot.Mission].ID, pilot.Stage, pilot.StageDone, moves)
+	return &returnQuote{rep.XP, rep.Retreat}
+}
+
+type routeRates struct {
+	Clears, Full, Explore, Core, Recovery int
+}
+
+func rates() routeRates {
+	return routeRates{introClears, fullExitXP + fullContractXP, 2 * exploreXP, 2 * coreXP, 2 * recoveryXP}
+}

@@ -1,4 +1,5 @@
 // Lobby-only shop. The server verifies funds, ownership and deployment status.
+import { needed } from "./rank";
 import type { Frame } from "./scene";
 
 export function market(f: Frame, buy: (id: number) => void) {
@@ -8,15 +9,15 @@ export function market(f: Frame, buy: (id: number) => void) {
   }
   const list = document.createDocumentFragment();
   f.Tools.forEach((item, id) => {
-    if (id < 2 || item.Price === 0) {
+    const price = f.Workshop?.Supply["w" + id];
+    if (!price) {
       return;
     }
     const row = document.createElement("button");
     row.type = "button";
-    row.disabled = f.Bank < item.Price;
+    row.disabled = f.Bank < price || !!needed(f, "w" + id);
     row.style.borderLeftColor = item.Color;
-    row.textContent =
-      item.Name + " · " + item.Grade + "  /  " + item.Price + " ◆";
+    row.textContent = item.Name + " · " + item.Grade + "  /  " + price + " ◆";
     row.title = item.Detail;
     row.onclick = () => buy(id);
     const info = document.createElement("small");

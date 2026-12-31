@@ -4,7 +4,7 @@ package main
 import "math"
 
 func (r *Raid) miteStep(b *Drone, target *Pilot, dist float64) {
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
@@ -21,8 +21,8 @@ func (r *Raid) miteStep(b *Drone, target *Pilot, dist float64) {
 	goal := Point{target.X + juke, target.Y + math.Cos(float64(r.Ticks+b.phase)*0.22)*1.8}
 	r.flyToward(b, goal, spec.Speed, spec.Accel)
 	b.Angle = math.Atan2(b.VY, b.VX)
-	if dist < b.Radius+1.2 && b.cool == 0 {
-		r.inflict(target, 5, b.VX*1.5, b.VY*1.2-0.3, "mite swarm", "", 0)
+	if dist < specFor(b.Kind).AttackRange && b.cool == 0 {
+		r.melee(target, 5, b.VX*1.5, b.VY*1.2-0.3, "mite swarm")
 		b.VX *= -0.7
 		b.VY -= 0.25
 		b.cool = 16
@@ -30,7 +30,7 @@ func (r *Raid) miteStep(b *Drone, target *Pilot, dist float64) {
 }
 
 func (r *Raid) scoutStep(b *Drone, target *Pilot, dist float64) {
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
@@ -56,9 +56,9 @@ func (r *Raid) scoutStep(b *Drone, target *Pilot, dist float64) {
 		goal = target.Point
 	}
 	r.flyToward(b, goal, spec.Speed, spec.Accel)
-	if dist < b.Radius+1.3 && b.cool == 0 {
+	if dist < specFor(b.Kind).AttackRange && b.cool == 0 {
 		dx, dy := target.X-b.X, target.Y-b.Y
-		r.inflict(target, 8, dx*1.1, dy*1.1-0.4, "scout drone", "", 0)
+		r.melee(target, 8, dx*1.1, dy*1.1-0.4, "scout drone")
 		b.VX = -dx * 0.16
 		b.VY = -0.25
 		b.cool = 18
@@ -66,7 +66,7 @@ func (r *Raid) scoutStep(b *Drone, target *Pilot, dist float64) {
 }
 
 func (r *Raid) sentryStep(b *Drone, target *Pilot, dist float64) {
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
@@ -81,11 +81,11 @@ func (r *Raid) sentryStep(b *Drone, target *Pilot, dist float64) {
 	b.State = "alert"
 	b.Facing = faceToward(b.X, target.X)
 	orbitA := float64(r.Ticks+b.phase) * 0.055
-	goal := Point{target.X + math.Cos(orbitA)*11, target.Y - 3 + math.Sin(orbitA)*3.5}
+	goal := Point{target.X + math.Cos(orbitA)*spec.MinRange, target.Y - 3 + math.Sin(orbitA)*3.5}
 	r.flyToward(b, goal, spec.Speed, spec.Accel)
 	if dist < b.Radius+1.3 && b.cool == 0 {
 		dx, dy := target.X-b.X, target.Y-b.Y
-		r.inflict(target, 11, dx*1.2, dy*1.2-0.4, "sentry drone", "", 0)
+		r.melee(target, 11, dx*1.2, dy*1.2-0.4, "sentry drone")
 		b.cool = 16
 		return
 	}
@@ -105,7 +105,7 @@ func (r *Raid) sentryFire(b *Drone, target *Pilot, dist float64, spec enemySpec)
 }
 
 func (r *Raid) strikerStep(b *Drone, target *Pilot, dist float64) {
-	spec := b.combatSpec(dist)
+	spec := b.combatSpec(dist, r.Real)
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
@@ -118,25 +118,26 @@ func (r *Raid) strikerStep(b *Drone, target *Pilot, dist float64) {
 		return
 	}
 	b.Facing = faceToward(b.X, target.X)
-	aim := leadPoint(b.Point, target, 1.65, spec.LeadFactor)
+	aim := leadPoint(b.Point, target, strikerShotSpeed, spec.LeadFactor)
 	b.Angle = math.Atan2(aim.Y-b.Y, aim.X-b.X)
 	r.strikerMove(b, target, dist, spec)
 	if dist > spec.AttackRange || !r.clearLine(b.Point, target.Point) {
 		b.State = "alert"
+		holdTelegraph(b, strikerWindup)
 		return
 	}
 	if b.cool == 0 {
 		b.cool = 48
 	}
-	if b.cool <= 14 {
+	if b.cool <= strikerWindup {
 		b.State = "windup"
 		b.Lock = &aim
 	} else {
 		b.State = "alert"
 	}
 	if b.cool == 1 {
-		r.spawnHostileShot(Point{b.X, b.Y + 0.6}, b.Angle-0.05, 1.65, 11, "striker gunship")
-		r.spawnHostileShot(Point{b.X, b.Y + 0.6}, b.Angle+0.05, 1.65, 11, "striker gunship")
+		r.spawnHostileShot(Point{b.X, b.Y + 0.6}, b.Angle-0.05, strikerShotSpeed, 11, "striker gunship")
+		r.spawnHostileShot(Point{b.X, b.Y + 0.6}, b.Angle+0.05, strikerShotSpeed, 11, "striker gunship")
 	}
 }
 
@@ -156,7 +157,7 @@ func (r *Raid) strikerMove(b *Drone, target *Pilot, dist float64, spec enemySpec
 
 func (r *Raid) drifterStep(b *Drone, target *Pilot, dist float64) {
 	spec := specFor(b.Kind)
-	if (target != nil && dist < 16) || b.provoked > 0 {
+	if (target != nil && dist < spec.MinRange) || b.provoked > 0 {
 		b.State = "flee"
 		threat := b.lastSeen
 		if target != nil {

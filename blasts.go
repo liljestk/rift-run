@@ -14,7 +14,7 @@ func (r *Raid) detonate(s *Shot) {
 	}
 	if !s.Mini && (t.Kind == "egg" || t.Kind == "prism") {
 		a := math.Atan2(s.VY, s.VX)
-		spread := .31
+		spread := .14
 		if t.Kind == "egg" {
 			a = -math.Pi / 2
 			spread = .86
@@ -23,15 +23,24 @@ func (r *Raid) detonate(s *Shot) {
 			r.spawnShot(s.owner, s.Point, s.Gear, a+float64(i)*spread, true)
 		}
 	}
-	r.crater(s.Point, radius)
+	r.triggerSourcesBy(s.Point, radius, s.owner)
+	r.craterBy(s.Point, radius, s.owner)
 	r.splash(s, float64(radius)+2, t)
 }
 
 func (r *Raid) crater(at Point, radius int) {
+	r.craterBy(at, radius, nil)
+}
+
+func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 	removed := 0
+	rSq := float64(radius * radius)
 	for y := max(0, int(at.Y)-radius); y <= min(r.H-1, int(at.Y)+radius); y++ {
+		dy := float64(y) + .5 - at.Y
+		dy2 := dy * dy
 		for x := max(0, int(at.X)-radius); x <= min(r.W-1, int(at.X)+radius); x++ {
-			if r.Rows[y][x] == '.' || math.Hypot(float64(x)+.5-at.X, float64(y)+.5-at.Y) > float64(radius) {
+			dx := float64(x) + .5 - at.X
+			if r.Rows[y][x] == '.' || dx*dx+dy2 > rSq {
 				continue
 			}
 			if r.Rows[y][x] == '#' {
@@ -43,51 +52,87 @@ func (r *Raid) crater(at Point, radius int) {
 			}
 		}
 	}
-	r.fracture(at, radius)
+	r.fractureBy(at, radius, owner)
 	if radius >= 4 && removed >= 6 {
-		r.eject(at, radius)
+		r.ejectBy(at, radius, owner)
 	}
 }
 
-func (r *Raid) splash(s *Shot, radius float64, t Tool) {
+// miniDamage scales split sub-munitions; ricochetBonus rewards banked Skipper shots.
+const (
+	miniDamage    = .45
+	ricochetBonus = 1.25
+	cometKnock    = 1.6
+)
+
+func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 	kills := 0
+	scale := 1.0
+	if s.Mini {
+		scale = miniDamage
+	} else if s.bounced && t.Pattern == 1 {
+		scale = ricochetBonus
+	}
+	knock := 1.2
+	if t.Effect == "kick" {
+		knock *= cometKnock
+	}
 	for i := len(r.Drones) - 1; i >= 0; i-- {
-		d := r.Drones[i]
+		d := &r.Drones[i]
 		reach := radius + max(0, d.Radius-1.5)
-		dist := d.distance(s.Point)
-		if math.Abs(d.X-s.X) <= reach && dist <= reach {
-			factor := 1 - .5*dist/reach
-			angle := math.Atan2(d.Y-s.Y, d.X-s.X)
-			ix, iy := math.Cos(angle)*factor*1.2, math.Sin(angle)*factor*1.2-0.3
-			if r.damageDroneImpulse(i, max(12, int(float64(t.Damage)*factor)), ix, iy, s.owner, false) {
-				if d.Kind != "drifter" && d.Kind != leviathan {
-					kills++
-				}
-			}
+		if math.Abs(d.X-s.X) > reach || math.Abs(d.Y-s.Y) > reach {
+			continue
+		}
+		distSq := d.distSq(s.Point)
+		if distSq > reach*reach {
+			continue
+		}
+		dist := math.Sqrt(distSq)
+		factor := 1 - .5*dist/reach
+		angle := math.Atan2(d.Y-s.Y, d.X-s.X)
+		ix, iy := math.Cos(angle)*factor*knock, math.Sin(angle)*factor*knock-0.3
+		kind := d.Kind
+		dmg := max(int(12*scale), int(float64(t.Damage)*factor*scale))
+		if !s.Mini && t.Blast >= gateMinCraterR {
+			dmg += enemyArmor(kind) / 2
+		}
+		if r.damageDroneImpulse(i, dmg, ix, iy, s.owner, false) && !specFor(kind).Neutral && kind != leviathan {
+			kills++
 		}
 	}
+	return kills
+}
+
+func (r *Raid) splash(s *Shot, radius float64, t Tool) {
+	kills := r.splashDrones(s, radius, t)
+	rSq := radius * radius
 	for _, p := range r.Players {
 		if p.Status != "live" {
 			continue
 		}
-		if p.Hunter != nil && p.Hunter.distance(s.Point) <= radius {
-			p.Hunter = nil
-			p.delay = pursuitDelay * 2
-			kills++
+		if p.Hunter != nil && p.Hunter.distSq(s.Point) <= rSq {
+			r.hitHunter(s.owner, p, max(12, t.Damage), s.Point, t.Effect)
 		}
-		dist := p.distance(s.Point)
-		if dist > radius {
+		distSq := p.distSq(s.Point)
+		if distSq > rSq {
 			continue
 		}
+		dist := math.Sqrt(distSq)
 		factor := 1 - .6*dist/radius
 		angle := math.Atan2(p.Y-s.Y, p.X-s.X)
-		p.vx += math.Cos(angle) * factor * radius * .14
-		p.vy += math.Sin(angle) * factor * radius * .14
+		push := factor * radius * .14
+		if p != s.owner {
+			push *= p.poise()
+		}
+		p.vx += math.Cos(angle) * push
+		p.vy += math.Sin(angle) * push
 		if p == s.owner {
 			continue
 		}
 		if s.Mini {
-			factor *= .45
+			factor *= miniDamage
+		} else if s.bounced && t.Pattern == 1 {
+			factor *= ricochetBonus
 		}
 		r.inflict(p, int(float64(t.Damage)*factor), math.Cos(angle)*factor*2.6, math.Sin(angle)*factor*2.6, "pilot", r.pilotID(s.owner), s.Gear)
 	}
@@ -101,12 +146,12 @@ func (r *Raid) visibleShots(focus Point) ([]Shot, []Blast) {
 	var shots []Shot
 	var blasts []Blast
 	for _, s := range r.shots {
-		if focus.distance(s.Point) < 200 {
+		if math.Abs(focus.X-s.X) < 200 && math.Abs(focus.Y-s.Y) < 200 && focus.distSq(s.Point) < 200*200 {
 			shots = append(shots, s)
 		}
 	}
 	for _, b := range r.blasts {
-		if focus.distance(b.Point) < 210 {
+		if math.Abs(focus.X-b.X) < 210 && math.Abs(focus.Y-b.Y) < 210 && focus.distSq(b.Point) < 210*210 {
 			blasts = append(blasts, b)
 		}
 	}

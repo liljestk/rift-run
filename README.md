@@ -11,6 +11,19 @@ Open [the local game](http://127.0.0.1:8080). Open a private window for a second
 Keep this prototype local. RIFT_ADDR changes the listen address. RIFT_DATA selects the parent of the profiles directory.
 Set RIFT_TLS_CERT and RIFT_TLS_KEY to serve HTTPS directly on a LAN (required on phones/iPads for Service Worker caching and camera QR scanning).
 
+On first start the server imports existing JSON saves into `profiles/rift.db` under `RIFT_DATA`
+(default current directory). It preserves the originals and stores a backup in each imported row.
+Invalid legacy saves stop the import. Correct the reported file and restart. Use one host per data directory.
+Stop the host before backing up the profiles directory. Keep it out of Git.
+
+The server upgrades the SQLite schema to version 5 on startup (Workshop orders and unique prize claims). Protocol v2 requires matching
+server, browser and offline worker builds. Restart the host and reload each device after upgrading.
+
+Set `RIFT_FRONTIER_SECONDS` to an integer from 60 through 3599 before starting the server
+to override the seven-minute default. For example, in PowerShell, run
+`$env:RIFT_FRONTIER_SECONDS = "600"` before `npm start`. This applies to Fast and Real.
+Offline hosts use the definitions in `content/frostline.json`. Rebuild after changing embedded content.
+
 ## Offline P2P (iPad & phone)
 
 Click **Offline P2P** in the lobby (or open the cached PWA while offline) to host or join a local Wi-Fi / hotspot room
@@ -21,29 +34,68 @@ and landscape.
 
 ## First extraction
 
-Pick Frontier and Salvage. Hold D and F to take the first cache to the right of spawn. Continue through
-the shelter and hold E at the mint gate for two seconds. Spend amber in Shop and select equipment in Loadout.
-Pulse and Lance are free loaners. Each other weapon you deploy costs one stash copy. Extract it to bring it back.
+Pick Real, Frontier and Salvage. Hold D and F to take the first cache to the right of the main spawn. Continue through
+the shelter and hold E at the mint bunker for two seconds. Open Workshop to see your Real XP, research costs and next goal.
+Real provides a free handgun and rope. Practice in the shaft just left of the main spawn. Hold S and right mouse
+at the edge to lower a line, then climb using W and S. On touch, pull the left stick down at a ledge.
+If your nearest exit is a lift, collect the cache between you and the lift. Hold E at the lift to call it.
+Wait ten seconds and hold E again to extract without crossing the guarded base.
+The native Fast armory lends every weapon family and armor grade. Choose a family in Loadout. Each owned weapon you deploy in Real costs one stash copy. Extract it to bring it back.
 Death and disconnect drop carried gear and amber. Other players can take your pack.
 
-Frontier has 20 starting districts and four minutes per world. Continue east past the gate for guarded bases.
+Frontier starts with four to eight districts and seven minutes per world. Continue east past the gate for guarded bases.
+Hold **M** or tap **Map** to find landmarks, see local search hints and check the distance to the nearest gate.
+At a landmark console hold **E** or **Hold use** for one second. The first pilot earns two amber to extract.
+Try drilling below the relay or shooting both red crosses on the freight bridge. Check marks show completed
+actions. The weapon cache may still be there.
+
 Vault Run gives you 90 seconds to rush the central vault and return to an edge gate. Look for violet cores
-worth five amber each. Taking one attracts a hunter. Dodge when its red line locks or shoot it down.
+worth five temporary amber each in Fast. Real keeps them intact on extraction. Taking one attracts a hunter. Dodge when its red line locks or shoot it down.
 
 | Input | Action |
 |---|---|
 | A / D, Shift, Space | Move, sprint, jump |
-| Right mouse, W / S | Hold to grapple, reel in or pay out |
-| Left mouse | Fire or drill |
+| Right mouse, W / S | Hold to throw and climb in Real, grapple and reel in Fast |
+| Left mouse | Fire the selected weapon or element |
+| Z / X / C / B | Fast water, ice, fire or wind. Select again or change weapons to stow |
 | 1–8 / 0 | Choose pack slot / unlimited backup |
 | R | Reload the selected weapon |
-| Q | Dash toward cursor. Destroy a drone or hunter to recharge |
+| Q | Real digs toward the cursor. On touch, tap Dig and aim. Fast dashes toward the cursor |
 | F | Take one item. Release and repeat to take more |
-| E | Hold to extract |
+| E | Hold one second to use a landmark or two seconds to extract |
 | M / V | Enlarge route map / toggle sound |
 
-Release the grapple to carry speed or jump off with Space. Catch a high fall before landing to avoid damage.
+In Fast, release the grapple to carry speed or jump off with Space. Destroying a drone or hunter recharges your dash.
 Scout recharges a dash in two seconds. Vanguard starts with 135 HP and recharges in three seconds.
+
+## Fast hourly case
+
+The board shows this hour’s prize, its Real requirements and the next prize in local time.
+Every server room has one permanent prize, even solo. The gold case opens 45 seconds into a normal Frontier
+or 15 seconds into Vault Run. Approach it to take it, even with a full pack. Rivals can track the carrier.
+Extract with the case to keep its contents. Death drops it for other pilots. All other Fast gear is temporary.
+Offline cases are for practice.
+
+Try freezing a lake, melting a bridge, dousing fire or cooling lava into stone. Aim wind at a fire to spread
+it along fuel. Gust through steam for a lift or across wet ice for hail. Tap the element buttons on touch.
+
+## Your first Real upgrade
+
+Open **Workshop**, choose **Grade 1 armor** and **Common Vest**, then **Choose Redline**.
+On the main Frontier route, pick up the first cache for scrap. Sprint past the mint bunker to the violet Core,
+turn back and hold E at the bunker. After extraction, research the grade for one Core and build the vest for
+one scrap and four amber. **Equip in Real** selects the new copy. Only a deployed copy is at risk.
+
+Real level and research both apply to new finds and older stored copies. You can extract a locked item and use
+it after both requirements are met. Pin a blueprint to track it between runs. Collect amber in the field and from contracts. The level 4 grappling hook
+replaces the rope when equipped. Losing the hook leaves its research intact.
+
+## Exploring Real
+
+Foothills offers Common gear, intact Cores and scrap. Dig through the floor of the practice shaft for a torchlit loop.
+At **level 3 and 15 active minutes**, Mines opens flooded passages and adds circuits at wrecks, depots and guarded caches.
+At **level 6 and 45 active minutes**, Depths adds lava, alloy, sealed vaults and the guardian. The next deployment
+uses your highest eligible tier. Check the map for return shafts. Hold up to swim and surface before air runs out.
 
 ## Gear and contracts
 
@@ -57,22 +109,25 @@ three drone or hunter kills, and Redline pays nine for collecting a core.
 ```sh
 npx playwright install chromium --only-shell
 npm run check
-go test -run '^$' -bench BenchmarkFrontier -benchtime=100x .
+go test -run '^$' -bench 'BenchmarkFrontier|BenchmarkElements' -benchtime=100x .
+$env:RIFT_MAP_SWEEP = '1'
+go test -run '^TestTierRoutes$' -timeout 8m .
+Remove-Item Env:RIFT_MAP_SWEEP
 ```
 
 Read [DESIGN.md](DESIGN.md) and [AGENTS.md](AGENTS.md) before changing the game.
 
 ## Field finds
 
-Each seed selects up to twelve new variants from a pool of 320. They cannot be purchased.
-Look for colored beacons. A nearby cache shows the item name and traits. Hold F to equip it.
-Guarded bases have better rolls. A world has a one-in-three chance of a single legendary field find.
+Each seed selects twelve families from the projectile catalog. Research their blueprints to build copies.
+Look for colored beacons. A nearby cache shows the item name and traits. Press F to collect it. Locked finds travel as cargo.
+Guarded bases have better rolls. Real tiers limit weapon and armor grades.
 
 The new weapons have one magazine loaded and three in reserve. Empty magazines reload automatically.
 Switching away pauses a reload. Dropped copies retain their ammo. Extracted copies start the next raid full.
-Press 0 to return to the loaner. Its drill has no ammo limit.
+Press 0 to return to your unlimited backup.
 
-Buy a helmet, vest or greaves under Shop, then choose each piece under Loadout. The blue bar tracks
-armor and the green bar tracks health. F equips a dropped piece if its remaining armor is higher,
+Research helmets, vests and greaves by grade in Workshop, then choose each piece under Loadout. The blue bar tracks
+armor and the green bar tracks health. F equips an eligible dropped piece if its remaining armor is higher,
 replacing your current piece. Extract to repair surviving armor. Nova can fell trees or destroy
 shelters. Cut through the middle of a floating shelf to dislodge rock. Falling fragments hurt you too.

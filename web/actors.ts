@@ -87,19 +87,27 @@ function coreAura(c: Paint, p: Frame["Players"][string], now: number) {
 }
 
 function rope(c: Paint, p: Frame["Players"][string], sx: number, sy: number) {
-  const a = p.Anchor;
+  const a = p.Anchor ?? p.Throw;
   if (!a) {
     return;
   }
-  const slack = Math.max(0, p.Length - Math.hypot(a.X - p.X, a.Y - p.Y));
+  const slack = p.Throw
+    ? 0
+    : Math.max(0, p.Length - Math.hypot(a.X - p.X, a.Y - p.Y));
   c.beginPath();
-  c.moveTo(sx, sy);
-  c.quadraticCurveTo(
-    (a.X * scale + sx) / 2,
-    (a.Y * scale + sy) / 2 + Math.min(14, slack) * scale,
-    a.X * scale,
-    a.Y * scale,
-  );
+  if (p.Tail) {
+    c.moveTo(a.X * scale, a.Y * scale);
+    c.lineTo(p.Tail.X * scale, a.Y * scale);
+    c.lineTo(p.Tail.X * scale, p.Tail.Y * scale);
+  } else {
+    c.moveTo(sx, sy);
+    c.quadraticCurveTo(
+      (a.X * scale + sx) / 2,
+      (a.Y * scale + sy) / 2 + Math.min(14, slack) * scale,
+      a.X * scale,
+      a.Y * scale,
+    );
+  }
   c.lineWidth = 2.8;
   c.strokeStyle = "#102029cf";
   c.stroke();
@@ -188,10 +196,7 @@ export function drawPilotsOverlay(
   enemyRig.prune(f);
   c.save();
   c.scale(sx, sy);
-  c.translate(
-    -Math.round(eye.X * scale) - kick.x,
-    -Math.round(eye.Y * scale) + kick.y,
-  );
+  c.translate(-eye.X * scale - kick.x, -eye.Y * scale + kick.y);
   for (const bot of f.Drones) {
     const pose = enemyRig.update(f, bot, now);
     drawEnemyHD(c, bot, pose, now);

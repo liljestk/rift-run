@@ -17,14 +17,16 @@ func (p *Pilot) pack(id int, remaining *Magazine) {
 	}
 	p.Bag = append(p.Bag, id)
 	p.Ammo = append(p.Ammo, m)
-	p.Slot = len(p.Bag)
-	p.Gear = id
+	if p.canUse(weaponKey(id)) {
+		p.Slot = len(p.Bag)
+		p.Gear = id
+	}
 }
 
 func (p *Pilot) selectSlot() {
 	// Input zero is idle. One is the backup, two through nine are stash slots.
 	n := p.input.Select
-	if n != p.switched && n > 0 && n <= len(p.Bag)+1 {
+	if n != p.switched && n > 0 && n <= len(p.Bag)+1 && (n == 1 || p.canUse(weaponKey(p.Bag[n-2]))) {
 		p.Slot = n - 1
 		p.Gear = p.Backup
 		if p.Slot > 0 {
@@ -55,7 +57,7 @@ func (p *Pilot) charge(t Tool) bool {
 	return mag.Loaded > 0
 }
 
-func (r *Raid) fire(p *Pilot) {
+func (p *Pilot) selectLoadedSlot() {
 	p.selectSlot()
 	if p.input.Assist && p.Slot > 0 && tools[p.Gear].Clip > 0 {
 		m := p.Ammo[p.Slot-1]
@@ -63,14 +65,32 @@ func (r *Raid) fire(p *Pilot) {
 			p.Slot, p.Gear = 0, p.Backup
 		}
 	}
+}
+
+func (r *Raid) fire(p *Pilot) {
+	p.selectLoadedSlot()
 	if p.cooling > 0 {
 		p.cooling--
+	}
+	if r.elementFire(p) {
+		return
+	}
+	if r.Real && p.input.Dig {
+		if p.cooling == 0 {
+			r.excavate(p)
+		}
+		return
 	}
 	t := tools[p.Gear]
 	if !p.charge(t) || p.cooling > 0 || !p.input.Fire {
 		return
 	}
 	p.Fired++
+	if p.Gear == handgunID {
+		p.cooling = t.Interval
+		r.launch(p, t)
+		return
+	}
 	if t.Clip == 0 {
 		r.pulse(p)
 		return

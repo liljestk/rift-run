@@ -2,55 +2,69 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 )
 
 func TestCustody(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "gear.json")
-	p := Profile{Bank: 50, Earned: 50}
-	item := 16
-	bought, err := p.purchase(path, item)
-	if err != nil || bought.Bank != 50-tools[item].Price || bought.Stash[item] != 1 {
+	l := testLedger(t)
+	p := qualified(Profile{Bank: 50, Earned: 50})
+	item := 2
+	if err := l.create("player", p); err != nil {
+		t.Fatal(err)
+	}
+	bought, err := l.shop("player", Input{Buy: item})
+	if err != nil || bought.Bank != 50-workshop.Supply[weaponKey(item)] || bought.Stash[item] != 1 {
 		t.Fatal(bought, err)
 	}
 	runner := deploy(Input{Gear: item}, bought)
-	after, err := bought.checkout(path, item, outfit{})
+	after, err := l.begin("player", "deploy", bought, reservation{Real: true, Gear: item})
 	if err != nil || after.Stash[item] != 0 {
 		t.Fatal(after)
 	}
 	r := newRaid(2)
+	r.track(&runner, "deploy")
 	runner.Cargo = 9
-	r.drop(&runner)
+	commitDrop(t, l, r, &runner, "player", "deploy")
 	if runner.Cargo != 0 || len(runner.Bag) != 0 {
 		t.Fatal("loss kept gear")
 	}
 	rival := deploy(Input{}, Profile{})
+	r.track(&rival, "receive")
 	r.pickup(&rival)
 	if rival.Gear != item || rival.Cargo != 9 {
 		t.Fatal(rival)
 	}
-	next, err := deposit(filepath.Join(t.TempDir(), "other.json"), Profile{}, &rival)
+	if _, err = l.begin("other", "receive", Profile{}, reservation{Real: true}); err != nil {
+		t.Fatal(err)
+	}
+	recordExtract(&rival)
+	next, _, err := l.settle("other", "receive", outcome{Report: *rival.Report, Moves: rival.transfers()})
 	if err != nil || next.Stash[item] != 1 {
 		t.Fatal(next)
 	}
 }
 func TestRooms(t *testing.T) {
-	h := hub{raid: newRaid(2), clients: map[string]*session{}}
+	h := hub{store: testLedger(t), pool: newRooms(2), clients: map[string]*session{}}
 	for i := range capacity {
 		id := string(rune('a' + i))
-		s := &session{id: id}
+		s := &session{id: id, key: id}
 		h.clients[id] = s
-		h.raid.Players[id] = &Pilot{Status: "ready"}
-		h.command(s, Input{Join: true})
-		if len(h.raid.snapshot(id, Profile{}).Players) != 1 {
+		h.pool.lobby.Players[id] = &Pilot{Status: "ready"}
+		h.command(s, Input{Join: true, Posting: news(h.currentTime()).Current.ID})
+		if len(h.roomFor(s).snapshot(id).Players) != 1 {
 			t.Fatal("overlap", id)
 		}
 	}
 	s := h.clients["a"]
-	h.raid.Players["a"].Status = "lost"
-	h.command(s, Input{Join: true, Mode: 1})
-	if !s.compact || h.raid.Players["a"] != nil || h.vault.Players["a"] == nil {
+	first := h.roomFor(s)
+	if len(h.pool.active) != 2 || first.occupancy() != 10 {
+		t.Fatal("capacity")
+	}
+	first.Players["a"].Status = "lost"
+	first.recordLoss(first.Players["a"], "timeout")
+	h.publish()
+	h.command(s, Input{Join: true, Mode: 1, Posting: s.feed.post})
+	if !s.compact || first.Players["a"] != nil || !h.roomFor(s).Compact {
 		t.Fatal("wrong room")
 	}
 	s.profile.Bank = 40

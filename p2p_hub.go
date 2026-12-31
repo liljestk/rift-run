@@ -4,37 +4,38 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 )
 
 const p2pCapacity = 10
 
 type p2pPeer struct {
-	id      string
-	compact bool
-	profile Profile
-	pending *Input
+	feed          feed
+	action        *Input
+	id            string
+	compact, real bool
+	profile       Profile
+	pending       *Input
+	deferred      *Input
 }
 
 type p2pHub struct {
-	raid  *Raid
-	vault *Raid
+	pool  roomPool
 	peers map[string]*p2pPeer
 	dirty bool
 }
 
 func newP2PHub(seed uint64) *p2pHub {
 	return &p2pHub{
-		raid:  newRaid(seed),
+		pool:  newRooms(seed),
 		peers: make(map[string]*p2pPeer),
 		dirty: true,
 	}
 }
 
 func (h *p2pHub) roomFor(s *p2pPeer) *Raid {
-	if s.compact && h.vault != nil {
-		return h.vault
-	}
-	return h.raid
+	return h.pool.locate(s.id)
 }
 
 func (h *p2pHub) addPeer(id, name string) error {
@@ -45,14 +46,14 @@ func (h *p2pHub) addPeer(id, name string) error {
 		return errors.New("peer already joined")
 	}
 	if len(h.peers) >= p2pCapacity {
-		return errors.New("room full (10/10)")
+		return fmt.Errorf("room full (%d/%d)", p2pCapacity, p2pCapacity)
 	}
 	call := cleanName(name)
 	if call == "" {
 		call = callsign("", id)
 	}
 	h.peers[id] = &p2pPeer{id: id, profile: Profile{Name: call}}
-	h.raid.Players[id] = &Pilot{Status: "ready", Name: call}
+	h.pool.lobby.Players[id] = &Pilot{Status: "ready", Name: call}
 	h.dirty = true
 	return nil
 }
@@ -68,11 +69,10 @@ func (h *p2pHub) removePeer(id string) {
 			r.drop(p)
 		}
 		delete(r.Players, id)
-		if finished(r) {
-			r.Ticks = 0
-		}
+
 	}
 	delete(h.peers, id)
+	h.pool.prune()
 	h.dirty = true
 }
 
@@ -81,51 +81,44 @@ func (h *p2pHub) submit(id string, in Input) {
 	if !ok {
 		return
 	}
-	copyIn := in
-	s.pending = &copyIn
+	if in.Join || in.Leave || in.Watch != 0 {
+		// A state change discards movement queued for the previous state.
+		s.action = &in
+		s.pending = nil
+		s.deferred = nil
+		return
+	}
+	if s.pending != nil && dropsPulse(*s.pending, in) {
+		s.deferred = &in
+		return
+	}
+	s.pending = &in
+	s.deferred = nil
 }
 
-func (h *p2pHub) step() map[string][]byte {
+func (h *p2pHub) step() map[string][]json.RawMessage {
 	if len(h.peers) == 0 {
 		return nil
 	}
-	h.resetExpired()
 	for _, s := range h.peers {
+		if s.action != nil {
+			h.command(s, *s.action)
+			s.action = nil
+		}
 		if s.pending != nil {
 			in := *s.pending
-			s.pending = nil
+			s.pending = s.deferred
+			s.deferred = nil
 			h.command(s, in)
 		}
 	}
-	var active []*Raid
-	for _, r := range []*Raid{h.raid, h.vault} {
-		if r != nil && !finished(r) {
-			active = append(active, r)
-			r.step()
-		}
-	}
-	var frames map[string][]byte
-	if len(active) > 0 || h.dirty {
+	var frames map[string][]json.RawMessage
+	if h.pool.step() || h.dirty {
 		frames = h.publish()
 		h.dirty = false
 	}
-	for _, r := range active {
-		if finished(r) {
-			r.Ticks = 0
-		}
-	}
+	h.pool.prune()
 	return frames
-}
-
-func (h *p2pHub) resetExpired() {
-	for _, r := range []*Raid{h.raid, h.vault} {
-		if r != nil && r.Ticks <= 0 {
-			fresh := room(r.Seed+1, r.Compact)
-			fresh.Players = r.Players
-			*r = *fresh
-			h.dirty = true
-		}
-	}
 }
 
 func (h *p2pHub) command(s *p2pPeer, in Input) {
@@ -145,65 +138,53 @@ func (h *p2pHub) command(s *p2pPeer, in Input) {
 	if in.Buy > 0 || in.BuyArmor > 0 || !in.Join {
 		return
 	}
-	h.deployPeer(s, r, p, in)
+	h.deployPeer(s, in)
 }
 
-func (h *p2pHub) deployPeer(s *p2pPeer, r *Raid, p *Pilot, in Input) {
-	if in.Mode == 1 && h.vault == nil {
-		h.vault = room(h.raid.Seed+50000, true)
-	}
-	target := h.raid
-	if in.Mode == 1 {
-		target = h.vault
-	}
+func (h *p2pHub) deployPeer(s *p2pPeer, in Input) {
 	h.dirty = true
-	if target.Ticks <= holdTicks {
-		p.Status = "closing"
-		return
-	}
 	// P2P has no progression: enforce loaner weapons and empty armor.
-	if in.Gear < 0 || in.Gear >= 2 {
+	if in.Gear < 0 || in.Gear >= loanerWeapons {
 		in.Gear = 0
 	}
 	in.Armor = outfit{}
 	pilot := deploy(in, Profile{Name: s.profile.Name})
+	pilot.Stage = len(campaign)
 	pilot.Name = s.profile.Name
-	delete(r.Players, s.id)
-	s.compact = target.Compact
-	pilot.Point = target.start()
-	pilot.input = in
-	pilot.home = pilot.Point
-	target.Players[s.id] = &pilot
+	s.real = in.Real
+	s.compact = in.Mode == modeVault
+	in.Posting = "local"
+	h.pool.join(s.id, &pilot, in)
+	h.roomFor(s).beginContest(posting{ID: "local", Reward: prize{Kind: "practice", Amount: 1}}, "")
 }
 
 func (h *p2pHub) spectate(r *Raid, p *Pilot, in Input) {
-	if in.Leave {
-		p.Status = "lost"
-		p.WatchID = ""
-		h.dirty = true
-		if finished(r) {
-			r.Ticks = 0
-		}
-		return
-	}
-	if in.Watch != 0 {
-		r.cycleWatch(p, in.Watch)
+	if r.spectateCommand(p, in) {
 		h.dirty = true
 	}
 }
 
-func (h *p2pHub) publish() map[string][]byte {
+func (h *p2pHub) publish() map[string][]json.RawMessage {
 	for id, s := range h.peers {
 		p := h.roomFor(s).Players[id]
 		if p != nil && p.Status == "secured" {
 			recordExtract(p)
+			if p.Case {
+				p.contest.State = "paid"
+				p.contest.Winner = p.Name
+			}
 			p.Status = "banked"
 		}
 	}
-	out := make(map[string][]byte, len(h.peers))
+	out := make(map[string][]json.RawMessage, len(h.peers))
 	for id, s := range h.peers {
-		data, err := json.Marshal(h.roomFor(s).snapshot(id, s.profile))
+		messages := s.feed.publish(h.roomFor(s), id, &s.profile, s.real, s.compact)
+		if len(messages) == 0 {
+			continue
+		}
+		data, err := encodeBatch(messages)
 		if err != nil {
+			log.Print("encoding P2P feed: ", err)
 			continue
 		}
 		out[id] = data

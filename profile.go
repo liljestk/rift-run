@@ -1,17 +1,26 @@
 //go:build !js
 
-// Local profile ledger. Atomically replace one complete profile per transition.
+// Passwordless profiles on the local server.
 package main
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"log"
+	"mime"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
+)
+
+const (
+	pilotCookie            = "pilot"
+	profileKeyBytes        = 32
+	pilotCookieMaxAge      = 365 * 24 * 60 * 60 // seconds
+	maxProfileRequestBytes = 512
 )
 
 type ProfileSummary struct {
@@ -30,171 +39,174 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-func profileDir() string {
-	return filepath.Join(os.Getenv("RIFT_DATA"), "profiles")
-}
-
-func profilePath(key string) string {
-	return filepath.Join(profileDir(), key+".json")
-}
-
-func listProfiles(ip, active string) []ProfileSummary {
-	entries, err := os.ReadDir(profileDir())
+func (l *ledger) listProfiles(ip, active string) ([]ProfileSummary, error) {
+	rows, err := l.db.Query("SELECT id,body FROM profiles ORDER BY id")
 	if err != nil {
-		return nil
+		return nil, err
 	}
+	defer rows.Close()
 	var out []ProfileSummary
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".json") {
+	for rows.Next() {
+		var key string
+		var raw []byte
+		if err := rows.Scan(&key, &raw); err != nil {
+			return nil, err
+		}
+		var p Profile
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		if key != active && (p.IP == "" || p.IP != ip) {
 			continue
 		}
-		id := strings.TrimSuffix(name, ".json")
-		if len(id) != 64 {
-			continue
-		}
-		p, err := readProfile(filepath.Join(profileDir(), name))
-		if err != nil {
-			continue
-		}
-		if id != active && (p.IP == "" || p.IP != ip) {
-			continue
-		}
-		out = append(out, ProfileSummary{ID: id, Name: callsign(p.Name, name), Bank: p.Bank, Runs: p.Runs, Active: id == active})
+		out = append(out, ProfileSummary{ID: key, Name: callsign(p.Name, key), Bank: p.Bank, Runs: p.Runs, Active: key == active})
 	}
-	return out
+	return out, rows.Err()
 }
 
-func handleProfile(w http.ResponseWriter, r *http.Request) {
+func (l *ledger) handleProfile(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	active := ""
-	if c, err := r.Cookie("pilot"); err == nil && len(c.Value) == 64 {
-		active = c.Value
+	if c, err := r.Cookie(pilotCookie); err == nil && validKey(c.Value) {
+		active = strings.ToLower(c.Value)
 	}
 	if r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(listProfiles(ip, active))
+		list, err := l.listProfiles(ip, active)
+		if err != nil {
+			http.Error(w, "profiles unavailable", http.StatusInternalServerError)
+			return
+		}
+		if err = json.NewEncoder(w).Encode(list); err != nil {
+			log.Print("profiles: ", err)
+		}
 		return
 	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "method", http.StatusMethodNotAllowed)
 		return
 	}
+	// Requiring JSON blocks simple cross-site form posts from switching profiles.
+	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
+		http.Error(w, "content type", http.StatusUnsupportedMediaType)
+		return
+	}
 	var req struct {
 		Name string
 		ID   string
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&req); err != nil {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxProfileRequestBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	if req.ID != "" {
-		switchProfile(w, ip, req.ID)
+		l.switchProfile(w, r, ip, req.ID)
 		return
 	}
-	createProfile(w, ip, req.Name)
+	l.createProfile(w, r, ip, active, req.Name)
 }
 
-func switchProfile(w http.ResponseWriter, ip, id string) {
-	if len(id) != 64 {
+func (l *ledger) switchProfile(w http.ResponseWriter, r *http.Request, ip, id string) {
+	if !validKey(id) {
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
-	if _, err := hex.DecodeString(id); err != nil {
-		http.Error(w, "invalid id", http.StatusBadRequest)
-		return
-	}
-	p, err := readProfile(profilePath(id))
-	if err != nil || p.IP != ip {
+	id = strings.ToLower(id)
+	p, err := l.load(id)
+	if err != nil || p.IP == "" || p.IP != ip {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	setPilotCookie(w, id)
+	setPilotCookie(w, r, id)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func createProfile(w http.ResponseWriter, ip, rawName string) {
+func (l *ledger) createProfile(w http.ResponseWriter, r *http.Request, ip, active, rawName string) {
 	name := cleanName(rawName)
 	if name == "" {
 		http.Error(w, "name required", http.StatusBadRequest)
 		return
 	}
-	raw := make([]byte, 32)
-	_, _ = rand.Read(raw)
-	id := hex.EncodeToString(raw)
+	id, err := newProfileKey()
+	if err != nil {
+		http.Error(w, "key generation failed", http.StatusInternalServerError)
+		return
+	}
 	next := Profile{Name: name, IP: ip}
-	if _, err := persist(profilePath(id), Profile{}, next); err != nil {
+	if err := l.createWithClaim(id, next, active, ip); err != nil {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
-	setPilotCookie(w, id)
+	setPilotCookie(w, r, id)
 	w.WriteHeader(http.StatusCreated)
 }
 
-func setPilotCookie(w http.ResponseWriter, id string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "pilot",
-		Value:    id,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   31536000,
+// claimUnboundProfile binds an existing IP-less starter profile to the caller's IP
+// before switching cookies away so the user can always switch back to it.
+func claimUnboundProfile(tx *sql.Tx, active, ip string) error {
+	if active == "" || ip == "" {
+		return nil
+	}
+	var raw []byte
+	err := tx.QueryRow("SELECT body FROM profiles WHERE id=?", active).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var cur Profile
+	if err = json.Unmarshal(raw, &cur); err != nil {
+		return err
+	}
+	if cur.IP != "" {
+		return nil
+	}
+	cur.IP = ip
+	return saveProfile(tx, active, cur)
+}
+
+func (l *ledger) createWithClaim(key string, p Profile, active, ip string) error {
+	return l.transact(func(tx *sql.Tx) error {
+		if err := claimUnboundProfile(tx, active, ip); err != nil {
+			return err
+		}
+		raw, err := json.Marshal(p)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec("INSERT INTO profiles(id,body) VALUES(?,?)", key, raw)
+		return err
 	})
 }
 
-func readProfile(path string) (Profile, error) {
-	var p Profile
-	raw, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return p, nil
+func newProfileKey() (string, error) {
+	raw := make([]byte, profileKeyBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
 	}
-	if err != nil {
-		return p, err
-	}
-	err = json.Unmarshal(raw, &p)
-	if p.Unlocked != 0 {
-		for i := 2; i < inventorySize; i++ {
-			if p.Unlocked&(1<<i) != 0 {
-				p.Stash[i]++
-			}
-		}
-		p.Unlocked = 0
-	}
-	p.Earned = max(p.Earned, p.Bank)
-	return p, err
+	return hex.EncodeToString(raw), nil
 }
 
-func deposit(path string, p Profile, pilot *Pilot) (Profile, error) {
-	next := p
-	next.Runs++
-	for _, id := range pilot.Armor {
-		if id > 0 {
-			next.Locker[id-1]++
-		}
-	}
-	next.Bank += pilot.Cargo + pilot.Bonus
-	next.Earned += pilot.Cargo + pilot.Bonus
-	for _, id := range pilot.Bag {
-		next.Stash[id]++
-	}
-	if pilot.Bonus > 0 {
-		next.Completed |= 1 << pilot.Mission
-	}
-	return persist(path, p, next)
-}
-func persist(path string, p, next Profile) (Profile, error) {
-	raw, err := json.Marshal(next)
+func (l *ledger) create(key string, p Profile) error {
+	raw, err := json.Marshal(p)
 	if err != nil {
-		return p, err
+		return err
 	}
-	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return p, err
-	}
-	if err = os.WriteFile(path+".tmp", raw, 0600); err != nil {
-		return p, err
-	}
-	if err = os.Rename(path+".tmp", path); err != nil {
-		return p, err
-	}
-	return next, nil
+	_, err = l.db.Exec("INSERT INTO profiles(id,body) VALUES(?,?)", key, raw)
+	return err
+}
+
+func setPilotCookie(w http.ResponseWriter, r *http.Request, id string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     pilotCookie,
+		Value:    id,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   pilotCookieMaxAge,
+	})
 }

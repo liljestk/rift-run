@@ -1,10 +1,12 @@
 // Render short-lived projectile silhouettes and expanding shock fronts in world coordinates.
+import { bolt } from "./materials";
 import { scale } from "./art";
 import { fireSprite } from "./destruction";
 import { light } from "./effects";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
 type Shot = Point & {
+  Element?: number;
   Gear: number;
   VX: number;
   VY: number;
@@ -103,6 +105,11 @@ function shot(c: Paint, f: Frame, s: Shot) {
   c.save();
   c.translate(s.X * scale, s.Y * scale);
   c.rotate(Math.atan2(s.VY, s.VX));
+  if (s.Element) {
+    bolt(c, s.Element);
+    c.restore();
+    return;
+  }
   if (s.Hostile) {
     const tail =
       Math.hypot(s.VX, s.VY) * scale * (s.Style === "sniper" ? 2.6 : 1.4);
@@ -128,17 +135,17 @@ function shot(c: Paint, f: Frame, s: Shot) {
     return;
   }
   const t = f.Tools[s.Gear];
+  if (!t) {
+    c.restore();
+    return;
+  }
   if (s.Mini) {
     c.scale(0.65, 0.65);
   }
   light(c, 0, 0, 19, t.Color, 0.58);
   c.fillStyle = t.Color + "87";
-  c.fillRect(
-    -Math.hypot(s.VX, s.VY) * scale,
-    -0.8,
-    Math.hypot(s.VX, s.VY) * scale,
-    1.6,
-  );
+  const trail = Math.hypot(s.VX, s.VY) * scale;
+  c.fillRect(-trail, -0.8, trail, 1.6);
   shape(c, t.Kind, s, t.Color);
   c.restore();
 }

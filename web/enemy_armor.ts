@@ -1,5 +1,6 @@
 // Reuse local-space plate outlines at every zoom level.
 import type { LegPose, Vec2 } from "./pilot_ik";
+import { radialSprite } from "./effects";
 export type Paint = CanvasRenderingContext2D;
 const shapes = new Map<string, Path2D>();
 export const ink = "#090f1c";
@@ -23,15 +24,26 @@ export function plate(c: Paint, shape: string, color: string, outline = 0) {
   }
 }
 
+// Lens glows are prebaked per color. The cache resets past lensLimit colors, so it stays bounded.
+const lensLimit = 16;
+const lenses = new Map<string, HTMLCanvasElement>();
+
 export function lens(c: Paint, x: number, y: number, r: number, color: string) {
-  const glow = c.createRadialGradient(x, y, 0, x, y, 3 * r);
-  glow.addColorStop(0, "#fffaff");
-  glow.addColorStop(0.21, "#fff5dc");
-  glow.addColorStop(0.34, color);
-  glow.addColorStop(0.36, color + "99");
-  glow.addColorStop(1, color + "00");
-  c.fillStyle = glow;
-  c.fillRect(x - 3 * r, y - 3 * r, 6 * r, 6 * r);
+  let sprite = lenses.get(color);
+  if (!sprite) {
+    if (lenses.size >= lensLimit) {
+      lenses.clear();
+    }
+    sprite = radialSprite([
+      [0, "#fffaff"],
+      [0.21, "#fff5dc"],
+      [0.34, color],
+      [0.36, color + "99"],
+      [1, color + "00"],
+    ]);
+    lenses.set(color, sprite);
+  }
+  c.drawImage(sprite, x - 3 * r, y - 3 * r, 6 * r, 6 * r);
 }
 
 function piston(c: Paint, a: Vec2, b: Vec2, w: number, front: boolean) {

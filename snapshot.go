@@ -6,29 +6,42 @@ import "math"
 const (
 	viewWidth  = 160
 	viewHeight = 90
+	// viewMargin keeps objects just outside the crop so they slide in smoothly.
+	viewMargin = 4
+	// Pilots and sites within these radii (tiles) of the focus are sent.
+	siteVisibleRadius  = 155
+	pilotVisibleRadius = 190
 )
 
 type frame struct {
-	Boss      *BossHUD
-	Pines     []Pine
-	Chunks    []Chunk
-	ArmorShop []plate
-	Shots     []Shot
-	Blasts    []Blast
-	Gore      []GoreEvent
-	Compact   bool
-	Biomes    []string
-	Sites     []Site
-	Online    int
-	Contracts []Contract
+	Return  *returnQuote `json:",omitempty"`
+	Case    *caseView    `json:",omitempty"`
+	Tier    int
+	Fluids  []strip   `json:",omitempty"`
+	Sources []emitter `json:",omitempty"`
+	weatherView
+	stationState
+	Action *stationAction `json:",omitempty"`
+	Power  *powerCell     `json:",omitempty"`
+	Boss   *BossHUD
+	Pines  []Pine
+	Chunks []Chunk
 
-	Suits []Suit
+	Shots   []Shot
+	Blasts  []Blast
+	Gore    []GoreEvent
+	Compact bool
+	Real    bool
+	Biomes  []string
+	Sites   []Site
+	Online  int
 
 	Caches                            []Cache
 	Reach                             float64
 	Cores                             []Point
+	Torches                           []Point `json:",omitempty"`
 	CoreValue, ChargeTicks, DashDelay int
-	Profile
+
 	ID                   string
 	Seed                 uint64
 	Rows                 []string
@@ -37,35 +50,23 @@ type frame struct {
 	Ore                  []Point
 	Players              map[string]*Pilot
 	Exit                 Gate
+	CanExtract           bool
 	Origin, Size         Point
 	Gates                []Gate
 	Hz, HoldTicks, Ticks int
 }
 
-func (w World) nearest(p Point) Gate {
-	if len(w.Gates) == 0 {
-		return Gate{}
-	}
-	best := w.Gates[0]
-	for _, g := range w.Gates[1:] {
-		if p.distance(g.Point) < p.distance(best.Point) {
-			best = g
-		}
-	}
-	return best
-}
-
 func visible(points []Point, x, y int) []Point {
 	out := make([]Point, 0, 16)
 	for _, p := range points {
-		if math.Abs(p.X-float64(x+viewWidth/2)) < viewWidth/2+4 && math.Abs(p.Y-float64(y+viewHeight/2)) < viewHeight/2+4 {
+		if math.Abs(p.X-float64(x+viewWidth/2)) < viewWidth/2+viewMargin && math.Abs(p.Y-float64(y+viewHeight/2)) < viewHeight/2+viewMargin {
 			out = append(out, p)
 		}
 	}
 	return out
 }
 
-func (r *Raid) snapshot(id string, profile Profile) frame {
+func (r *Raid) snapshot(id string) frame {
 	me := r.Players[id]
 	focus := r.Starts[0]
 	switch me.Status {
@@ -74,15 +75,16 @@ func (r *Raid) snapshot(id string, profile Profile) frame {
 	case "spectating":
 		focus = r.resolveWatch(me)
 	}
-	x := min(r.W-viewWidth, max(0, int(focus.X)-viewWidth/2))
-	y := min(r.H-viewHeight, max(0, int(focus.Y)-viewHeight/2))
-	rows := make([]string, viewHeight)
-	for i, row := range r.Rows[y : y+viewHeight] {
-		rows[i] = string(row[x : x+viewWidth])
+	x := max(0, min(r.W-viewWidth, int(focus.X)-viewWidth/2))
+	y := max(0, min(r.H-viewHeight, int(focus.Y)-viewHeight/2))
+	cols, height := min(viewWidth, r.W), min(viewHeight, r.H)
+	rows := make([]string, height)
+	for i, row := range r.Rows[y : y+height] {
+		rows[i] = string(row[x : x+cols])
 	}
 	var sites []Site
 	for _, s := range r.Sites {
-		if s.distance(focus) < 155 {
+		if s.distance(focus) < siteVisibleRadius {
 			sites = append(sites, s)
 		}
 	}
@@ -91,19 +93,21 @@ func (r *Raid) snapshot(id string, profile Profile) frame {
 	for key, p := range r.Players {
 		if p.Status == "live" {
 			online++
-			if focus.distance(p.Point) < 190 {
+			if focus.distance(p.Point) < pilotVisibleRadius {
 				local[key] = p
 			}
 		}
 	}
 	shots, blasts := r.visibleShots(focus)
-	return frame{Boss: r.bossHUD(), Pines: r.forest(x, y), Chunks: r.localChunks(focus),
-		ArmorShop: armorShop, Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),
-		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes, Contracts: contracts,
-		Suits: suits, Caches: r.nearbyCaches(x, y), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
-		Reach: hookReach, Profile: profile, ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
-		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.Gates,
-		Cores: visible(r.Cores, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,
+	return frame{Case: r.caseMarker(), Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
+		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
+		Boss: r.bossHUD(), Pines: r.forest(x, y), Chunks: r.localChunks(focus),
+		Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),
+		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes,
+		Caches: r.nearbyCaches(x, y), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
+		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
+		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.knownExits(), CanExtract: r.atGate(me),
+		Cores: visible(r.Cores, x, y), Torches: visible(r.Torches, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,
 		Drones: visibleDrones(r.Drones, x, y), Ore: visible(r.Ore, x, y), Hz: hz, HoldTicks: holdTicks, Ticks: r.Ticks}
 }
 

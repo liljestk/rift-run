@@ -1,10 +1,61 @@
 /* Fit the world by cropping the long axis. Keep the HUD and marker surface at screen resolution. */
+#condition {
+  display: none;
+}
+.live #condition:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  left: 2%;
+  top: 52px;
+  z-index: 3;
+  pointer-events: none;
+  color: #ffda8b;
+  background: #081927e6;
+  border: 1px solid #ffffff36;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font:
+    600 12px "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.live #condition::before {
+  content: "∿";
+  font: bold 20px/0.8 sans-serif;
+}
+.live #condition.storm {
+  color: #acf0ff;
+}
+.live #condition.storm::before {
+  content: "❄";
+  font-size: 16px;
+}
+.live #condition.urgent {
+  background: #521c1aed;
+  color: #ffe4ae;
+  border-color: #ff8f69;
+}
+.touch.live #condition:not(:empty) {
+  top: calc(var(--top) + 60px);
+  left: var(--left);
+  padding: 3px 6px;
+  font-size: 10px;
+}
+@media (max-width: 580px) {
+  .touch.live #condition:not(:empty) {
+    top: calc(var(--top) + 132px);
+  }
+}
 .touch:is(.live, .watching) #view {
   position: absolute;
   top: 0;
   left: 0;
   width: max(100vw, 177.778dvh, 880px);
   height: auto;
+  will-change: transform;
 }
 body:not(.live, .watching) #view {
   transform: none !important;
@@ -56,6 +107,7 @@ body:not(.live, .watching) #view {
   align-items: start;
   gap: 4px;
   background: var(--hud);
+  backdrop-filter: none;
   border: var(--rim-light);
   border-radius: 12px;
   padding: 6px 9px;

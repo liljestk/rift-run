@@ -1,7 +1,9 @@
 // Show item details briefly on pickup and keep ammo feedback visible during play.
+import { needed, cargo } from "./rank";
+import { checkedCatalog, type GameCatalog } from "./protocol";
 import type { Frame } from "./scene";
 import "./discovery.css";
-export async function catalog(): Promise<Frame["Tools"]> {
+export async function catalog(): Promise<GameCatalog> {
   const response = await fetch("./catalog", {
     signal: AbortSignal.timeout(2500),
   });
@@ -9,7 +11,7 @@ export async function catalog(): Promise<Frame["Tools"]> {
   if (!response.ok || !ct.includes("application/json")) {
     throw Error("Catalog unavailable");
   }
-  return response.json();
+  return checkedCatalog(await response.text());
 }
 export function magazine(f: Frame) {
   const me = f.Players[f.ID];
@@ -37,6 +39,10 @@ export function discovery(f: Frame, prior?: Frame) {
   ) {
     return;
   }
+  reveal(f, node);
+}
+function reveal(f: Frame, node: HTMLElement) {
+  const me = f.Players[f.ID];
   const slot = me.Bag?.length ?? 0;
   const t = f.Tools[me.Bag?.[slot - 1] ?? me.Gear];
   node.style.setProperty("--tier", t.Color);
@@ -45,7 +51,8 @@ export function discovery(f: Frame, prior?: Frame) {
   const name = document.createElement("strong");
   name.textContent = t.Name;
   const stats = document.createElement("span");
-  stats.textContent = t.Detail;
+  const lock = f.Real ? needed(f, "w" + me.Bag?.[slot - 1]) : "";
+  stats.textContent = lock ? "Cargo only · Requires " + lock : t.Detail;
   const ammo = document.createElement("span");
   ammo.textContent =
     t.Damage +
@@ -53,6 +60,9 @@ export function discovery(f: Frame, prior?: Frame) {
     (t.Clip
       ? t.Clip + " per mag  ·  " + (t.Reload / f.Hz).toFixed(1) + "s reload"
       : "Unlimited");
+  if (lock) {
+    ammo.textContent = cargo(me.Parts) || "Extract to keep this copy";
+  }
   node.replaceChildren(header, name, stats, ammo);
   for (const a of node.getAnimations()) {
     a.cancel();
@@ -77,6 +87,7 @@ export function pack(f: Frame) {
   const items = [me.Backup, ...(me.Bag ?? [])];
   const state =
     items.join(",") +
+    JSON.stringify(me.PackedArmor) +
     "." +
     me.Slot +
     "." +
@@ -99,8 +110,17 @@ export function pack(f: Frame) {
     const count = document.createElement("small");
     count.textContent =
       mag && tool.Clip ? String(mag.Loaded + mag.Reserve) : "∞";
+    if (i && f.Real && needed(f, "w" + id)) {
+      count.textContent = "Locked";
+      row.removeAttribute("data-slot");
+    }
     row.append(index, title, count);
     return row;
   });
+  for (const id of me.PackedArmor ?? []) {
+    const row = document.createElement("div");
+    row.textContent = f.ArmorShop[id - 1].Name + " · Locked";
+    rows.push(row);
+  }
   node.replaceChildren(...rows);
 }

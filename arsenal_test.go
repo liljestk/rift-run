@@ -2,7 +2,6 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 )
 
@@ -13,19 +12,25 @@ func TestCatalog(t *testing.T) {
 			t.Fatal("duplicate", v.Name)
 		}
 		names[v.Name] = true
-		if id < legacy {
+		if id == handgunID {
+			if v.Kind != "pistol" || v.Price != 0 || v.Blast != 0 || v.Clip != 0 {
+				t.Fatal("invalid handgun", v)
+			}
+			continue
+		}
+		if v.Base < legacy {
 			continue
 		}
 		if v.Clip < 1 || v.Reload < 1 || v.Price != 0 || v.Blast < 1 {
 			t.Fatal(v)
 		}
 		p := Profile{Bank: 100}
-		bought, err := p.purchase(filepath.Join(t.TempDir(), "shop.json"), id)
-		if err != nil || bought != p {
+		bought := p.order(Input{Buy: id})
+		if bought != p {
 			t.Fatal("exclusive purchased")
 		}
 	}
-	if len(names) != 340 {
+	if len(names) != storageSize {
 		t.Fatal(len(names))
 	}
 }
@@ -90,7 +95,7 @@ func TestReloadAndDrop(t *testing.T) {
 
 func TestAllShotsExpire(t *testing.T) {
 	r := newRaid(1)
-	for id := legacy; id < len(tools); id++ {
+	for id := legacy; id <= handgunID; id++ {
 		p := deploy(Input{}, Profile{})
 		p.Point = Point{120, 12}
 		p.pack(id, nil)

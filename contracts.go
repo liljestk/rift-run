@@ -2,48 +2,67 @@
 package main
 
 type Contract struct {
+	ID, Objective string
 	Name, Goal    string
 	Target, Bonus int
+	// Site names a landmark for site contracts. Fallback replaces it when unavailable.
+	Site     string `json:",omitempty"`
+	Fallback string `json:",omitempty"`
 }
 type Suit struct{ Name, Detail string }
 type kit struct {
 	Bag                    []int
 	Mission, Gear, Suit    int
 	Progress, Bonus, Finds int
+	// Standby reports that a contract switched to its fallback objective.
+	Standby bool `json:",omitempty"`
+	// Cell reports a carried High Voltage power cell token.
+	Cell bool `json:",omitempty"`
+	campaignRun
 	arsenal
 	picking bool
+	credits missionCredits
 }
 
-var contracts = []Contract{
-	{"Salvage", "Recover a field weapon", 1, 3},
-	{"Blackout", "Destroy drones or hunters", 3, 6},
-	{"Redline", "Steal a violet core", 1, 9},
-}
+var contracts = content.Missions.Entries
 var suits = []Suit{
-	{"Scout", "Faster dash recharge"},
-	{"Vanguard", "Start with 135 HP"},
+	{"Scout", "Stealth signature · faster climb & dash"},
+	{"Vanguard", "135 HP · resists knockback"},
 }
 
-const starters = 3
+const (
+	baseHP          = 100
+	vanguardSuit    = 1
+	vanguardHPBonus = 35
+)
+
+// maxHP is the full health for a suit. Vanguard starts with extra plating.
+func maxHP(suit int) int {
+	if suit == vanguardSuit {
+		return baseHP + vanguardHPBonus
+	}
+	return baseHP
+}
 
 func deploy(in Input, profile Profile) Pilot {
-	p := Pilot{Point: Point{spawnX, spawnY}, HP: 100, Status: "live"}
-	if in.Gear >= 0 && in.Gear < len(tools) && (in.Gear < 2 || profile.Stash[in.Gear] > 0) {
-		p.Gear = in.Gear
-		if p.Gear >= 2 {
-			p.pack(p.Gear, nil)
-		} else {
-			p.Backup = p.Gear
-		}
+	p := Pilot{Point: Point{spawnX, spawnY}, HP: baseHP, Status: "live"}
+	if in.Real {
+		p.permit = &profile.Career
+		p.Grapple = in.Grapple && profile.Career.Hooks > 0 && p.canUse("hook")
 	}
+	p.equipStarter(in, profile)
 	if in.Mission >= 0 && in.Mission < len(contracts) {
 		p.Mission = in.Mission
 	}
-	if in.Suit == 1 {
-		p.Suit = 1
-		p.HP = 135
+	if task := contracts[p.Mission]; in.Mode == modeVault && task.Fallback != "" {
+		p.useBackup(task)
+	}
+	if in.Suit == vanguardSuit {
+		p.Suit = vanguardSuit
+		p.HP = maxHP(vanguardSuit)
 	}
 	p.fit(in.Armor, profile)
+	p.Stage = min(max(profile.Campaign, 0), len(campaign))
 	return p
 }
 
@@ -55,18 +74,8 @@ func (r *Raid) equipment(p *Pilot) {
 		r.pickup(p)
 		p.picking = before > len(r.Caches)
 	}
-	switch p.Mission {
-	case 0:
-		p.Progress = p.Finds
-	case 1:
-		p.Progress = p.Kills
-	case 2:
-		p.Progress = p.Cores
-	}
-	task := contracts[p.Mission]
-	if p.Progress >= task.Target {
-		p.Bonus = task.Bonus
-	}
+	r.contractProgress(p)
+	r.campaignProgress(p)
 }
 
 func (w World) nearbyCaches(x, y int) []Cache {

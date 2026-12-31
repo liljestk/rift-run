@@ -16,6 +16,8 @@ type GoreEvent struct {
 	VX, VY          float64
 	Amount, ID, Age int
 	Fatal           bool
+	// VictimID lets clients flash their own hit vignette without guessing by distance.
+	VictimID string `json:",omitempty"`
 }
 
 type goreState struct {
@@ -23,7 +25,7 @@ type goreState struct {
 	goreID int
 }
 
-func (r *Raid) bleed(at Point, vx, vy float64, amount int, fatal bool) {
+func (r *Raid) bleed(victim *Pilot, vx, vy float64, amount int, fatal bool) {
 	if amount <= 0 && !fatal {
 		return
 	}
@@ -32,12 +34,13 @@ func (r *Raid) bleed(at Point, vx, vy float64, amount int, fatal bool) {
 	}
 	r.goreID++
 	r.gore = append(r.gore, GoreEvent{
-		Point:  at,
-		VX:     vx,
-		VY:     vy,
-		Amount: max(1, amount),
-		ID:     r.goreID,
-		Fatal:  fatal,
+		Point:    victim.Point,
+		VX:       vx,
+		VY:       vy,
+		Amount:   max(1, amount),
+		ID:       r.goreID,
+		Fatal:    fatal,
+		VictimID: r.pilotID(victim),
 	})
 }
 
@@ -70,7 +73,7 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 		vy = vy / spd * 4
 	}
 	if p.HP > 0 {
-		r.bleed(p.Point, vx, vy, dmg, false)
+		r.bleed(p, vx, vy, dmg, false)
 	} else {
 		r.eliminate(p)
 	}

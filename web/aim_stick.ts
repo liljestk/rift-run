@@ -1,4 +1,5 @@
 // Aim is a direction from the pilot, even when the camera stops at the world boundary.
+import { camTilesH, camTilesW } from "./art";
 import type { Frame, Point } from "./scene";
 import type { TouchAPI } from "./touch";
 import { icon } from "./touch_actions";
@@ -33,13 +34,15 @@ function aimPad(actions: HTMLElement) {
 export function wireAim(api: TouchAPI, actions: HTMLElement) {
   const { pad, nub } = aimPad(actions);
   let owner = -1;
+  let cachedBox: DOMRect | undefined;
   const track = (e: PointerEvent) => {
     if (e.pointerId === owner) {
-      trackAim(e, api, pad, nub);
+      trackAim(e, api, pad, nub, cachedBox);
     }
   };
   const reset = () => {
     owner = -1;
+    cachedBox = undefined;
     direction = undefined;
     nub.style.transform = "";
     pad.classList.remove("shooting");
@@ -64,6 +67,7 @@ export function wireAim(api: TouchAPI, actions: HTMLElement) {
       api.enableSound();
       document.body.classList.add("touch");
       owner = e.pointerId;
+      cachedBox = target === pad ? pad.getBoundingClientRect() : undefined;
       target.setPointerCapture(owner);
       track(e);
     });
@@ -79,21 +83,24 @@ function trackAim(
   api: TouchAPI,
   pad: HTMLElement,
   nub: SVGSVGElement,
+  padBox?: DOMRect,
 ) {
   if (e.currentTarget === pad) {
-    const box = pad.getBoundingClientRect();
+    const box = padBox ?? pad.getBoundingClientRect();
     const dx = e.clientX - box.left - box.width / 2;
     const dy = e.clientY - box.top - box.height / 2;
     const dist = Math.hypot(dx, dy);
     const factor = Math.min(1, (box.width * 0.34) / Math.max(1, dist));
-    nub.style.transform = `translate(${dx * factor}px,${dy * factor}px)`;
+    nub.style.transform = `translate3d(${dx * factor}px,${dy * factor}px,0)`;
     direction = dist >= deadZonePx ? { X: dx / dist, Y: dy / dist } : undefined;
     pad.classList.toggle("shooting", !!direction);
     api.setFire(!!direction);
   } else {
     const box = api.canvas.getBoundingClientRect();
-    api.aim.X = ((e.clientX - box.left) * 160) / box.width;
-    api.aim.Y = ((e.clientY - box.top) * 90) / box.height;
+    if (box.width > 0 && box.height > 0) {
+      api.aim.X = ((e.clientX - box.left) * camTilesW) / box.width;
+      api.aim.Y = ((e.clientY - box.top) * camTilesH) / box.height;
+    }
     api.setFire(true);
   }
   api.send();

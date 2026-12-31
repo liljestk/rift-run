@@ -1,6 +1,7 @@
-// Short-lived visual events in world pixels. Never modify gameplay or collision state.
-import { scale, width, height } from "./art";
+﻿// Short-lived visual events in world pixels. Never modify gameplay or collision state.
+import { scale, camWidth, camHeight } from "./art";
 import { biomeAt, type BiomeID } from "./biomes";
+import { flurries } from "./weather";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
 const maxParticles = 420;
@@ -19,6 +20,55 @@ type Particle = {
   size: number;
 };
 
+// Prebaked radial sprites replace per-call gradients. Bounded: the whole cache resets past spriteLimit colors.
+const spriteSize = 64;
+const spriteLimit = 32;
+const glowSprites = new Map<string, HTMLCanvasElement>();
+
+export function radialSprite(stops: [number, string][]) {
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = spriteSize;
+  const g = sprite.getContext("2d");
+  if (!g) {
+    throw Error("Sprite canvas unavailable");
+  }
+  const half = spriteSize / 2;
+  const halo = g.createRadialGradient(half, half, 0, half, half, half);
+  for (const [at, color] of stops) {
+    halo.addColorStop(at, color);
+  }
+  g.fillStyle = halo;
+  g.fillRect(0, 0, spriteSize, spriteSize);
+  return sprite;
+}
+
+function glowFor(color: string) {
+  let sprite = glowSprites.get(color);
+  if (!sprite) {
+    if (glowSprites.size >= spriteLimit) {
+      glowSprites.clear();
+    }
+    sprite = radialSprite([
+      [0, color],
+      [0.28, color + "75"],
+      [1, color + "00"],
+    ]);
+    glowSprites.set(color, sprite);
+  }
+  return sprite;
+}
+
+let smokeSprite: HTMLCanvasElement | undefined;
+
+function smoke() {
+  smokeSprite ??= radialSprite([
+    [0, "#282a2cd1"],
+    [0.52, "#494a49a0"],
+    [1, "#706d6300"],
+  ]);
+  return smokeSprite;
+}
+
 export function light(
   c: Paint,
   x: number,
@@ -30,12 +80,7 @@ export function light(
   c.save();
   c.globalCompositeOperation = "lighter";
   c.globalAlpha = power;
-  const halo = c.createRadialGradient(x, y, 0, x, y, r);
-  halo.addColorStop(0, color);
-  halo.addColorStop(0.28, color + "75");
-  halo.addColorStop(1, color + "00");
-  c.fillStyle = halo;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  c.drawImage(glowFor(color), x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
 
@@ -76,12 +121,7 @@ function fragment(c: Paint, p: Particle) {
   c.globalAlpha = fade;
   if (p.kind === 0) {
     const r = p.size * 2 + p.age * 17;
-    const cloud = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    cloud.addColorStop(0, "#282a2cd1");
-    cloud.addColorStop(0.52, "#494a49a0");
-    cloud.addColorStop(1, "#706d6300");
-    c.fillStyle = cloud;
-    c.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+    c.drawImage(smoke(), p.x - r, p.y - r, 2 * r, 2 * r);
   } else if (p.kind === 1) {
     c.strokeStyle = "#ffbd58";
     c.beginPath();
@@ -144,8 +184,9 @@ export function createEffects() {
     if (tick !== f.Ticks) {
       tick = f.Ticks;
       for (const p of Object.values(f.Players)) {
-        if (p.Beam) {
-          emit(p, p.Beam, now, f.Tools[p.Gear].Reach);
+        const tool = f.Tools[p.Gear];
+        if (p.Beam && tool && p.Status === "live") {
+          emit(p, p.Beam, now, tool.Reach);
         }
       }
     }
@@ -169,65 +210,77 @@ export function createEffects() {
   };
 }
 
-function drawWeatherParticle(
-  c: Paint,
-  biome: BiomeID,
-  x: number,
-  y: number,
-  depth: number,
-) {
-  if (biome === "ruins") {
-    c.strokeStyle = depth > 0.7 ? "#b6d2e49a" : "#8aa8be66";
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x - 3, y + 7 + depth * 5);
-    c.stroke();
-    return;
-  }
-  const palette: Record<Exclude<BiomeID, "ruins">, [string, string]> = {
-    alpine: ["#ffffffba", "#f2fcff80"],
-    cavern: ["#7fffe0b0", "#45c9a866"],
-    canyon: ["#ffdfa894", "#d99b5d5e"],
-    volcanic: ["#ff8c38d4", "#ff4f1f88"],
-  };
-  const [bright, soft] = palette[biome];
-  c.fillStyle = depth > 0.72 ? bright : soft;
-  c.beginPath();
-  c.arc(x, y, 0.38 + depth * 0.98, 0, Math.PI * 2);
-  c.fill();
+const weatherPalette: Record<Exclude<BiomeID, "ruins">, [string, string]> = {
+  alpine: ["#ffffffba", "#f2fcff80"],
+  cavern: ["#7fffe0b0", "#45c9a866"],
+  canyon: ["#ffdfa894", "#d99b5d5e"],
+  volcanic: ["#ff8c38d4", "#ff4f1f88"],
+};
+const rainPalette = ["#8aa8be66", "#b6d2e49a"];
+const flakeCount = 220;
+// Reused by every flake each frame instead of allocating a point per particle.
+const drift = { x: 0, y: 0, depth: 0 };
+
+// Deterministic per-index flake position wrapped inside the camera, with depth parallax. False when inside rock.
+function place(f: Frame, eye: Point, i: number, sx: number, sy: number, elapsed: number) {
+  const depth = drift.depth;
+  drift.x =
+    (camWidth * 100 +
+      (((i * 2654435761) >>> 0) % camWidth) +
+      elapsed * sx +
+      7 * Math.sin(i + elapsed) -
+      eye.X * scale * depth) %
+    camWidth;
+  drift.y = (camHeight * 100 + (((i * 1597334677) >>> 0) % camHeight) + elapsed * sy - eye.Y * scale * depth) % camHeight;
+  const col = Math.floor(eye.X + drift.x / scale) - f.Origin.X;
+  const row = Math.floor(eye.Y + drift.y / scale) - f.Origin.Y;
+  return f.Rows[row]?.charCodeAt(col) !== 35;
 }
 
-export function snowfall(c: Paint, f: Frame, now: number) {
+function drawRain(c: Paint, f: Frame, eye: Point, elapsed: number) {
+  c.save();
+  c.lineWidth = 1;
+  for (let bright = 0; bright < 2; bright++) {
+    c.strokeStyle = rainPalette[bright];
+    c.beginPath();
+    for (let i = 1; i <= flakeCount; i++) {
+      const depth = ((i * 73) % 101) / 101;
+      drift.depth = depth;
+      if (depth > 0.7 !== Boolean(bright) || !place(f, eye, i, -28 + depth * 15, 96 + depth * 33, elapsed)) {
+        continue;
+      }
+      c.moveTo(drift.x, drift.y);
+      c.lineTo(drift.x - 3, drift.y + 7 + depth * 5);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+export function snowfall(c: Paint, f: Frame, eye: Point, now: number) {
+  if (f.Condition === "blizzard") {
+    flurries(c, f, eye, now);
+    return;
+  }
   const biome = biomeAt(f);
   const elapsed = now * 0.001;
-  const vx = biome === "canyon" ? 42 : biome === "ruins" ? -28 : 9;
-  const vy =
-    biome === "volcanic"
-      ? -26
-      : biome === "cavern"
-        ? 4
-        : biome === "ruins"
-          ? 96
-          : 18;
-  for (let i = 1; i <= 220; i++) {
-    const depth = ((i * 73) % 101) / 101;
-    const x =
-      (width * 100 +
-        (((i * 2654435761) >>> 0) % width) +
-        elapsed * (vx + depth * 15) +
-        7 * Math.sin(i + elapsed) -
-        f.Origin.X * scale * depth) %
-      width;
-    const y =
-      (height * 100 +
-        (((i * 1597334677) >>> 0) % height) +
-        elapsed * (vy + depth * (vy < 0 ? -18 : 33)) -
-        f.Origin.Y * scale * depth) %
-      height;
-    if (f.Rows[Math.floor(y / scale)]?.[Math.floor(x / scale)] === "#") {
-      continue;
+  if (biome === "ruins") {
+    drawRain(c, f, eye, elapsed);
+    return;
+  }
+  const vx = biome === "canyon" ? 42 : 9;
+  const vy = biome === "volcanic" ? -26 : biome === "cavern" ? 4 : 18;
+  const [bright, soft] = weatherPalette[biome];
+  for (let pass = 0; pass < 2; pass++) {
+    c.fillStyle = pass ? bright : soft;
+    for (let i = 1; i <= flakeCount; i++) {
+      const depth = ((i * 73) % 101) / 101;
+      drift.depth = depth;
+      if (depth > 0.72 !== Boolean(pass) || !place(f, eye, i, vx + depth * 15, vy + depth * (vy < 0 ? -18 : 33), elapsed)) {
+        continue;
+      }
+      const d = 0.8 + depth * 1.9;
+      c.fillRect(drift.x - d * 0.5, drift.y - d * 0.5, d, d);
     }
-    drawWeatherParticle(c, biome, x, y, depth);
   }
 }

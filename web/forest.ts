@@ -146,13 +146,16 @@ function spritesFor(biome: BiomeID) {
   return list;
 }
 
+// variant picks a stable prebaked sprite, e.g. from the tree's world column.
 export function conifer(
   c: CanvasRenderingContext2D,
   x: number,
   y: number,
   h: number,
   biome: BiomeID = "alpine",
+  variant = 0,
 ) {
   const list = spritesFor(biome);
-  c.drawImage(list[Math.floor(h) % list.length], x - h / 4, y - h, h / 2, h);
+  const index = Math.abs(Math.floor(variant)) % list.length;
+  c.drawImage(list[index], x - h / 4, y - h, h / 2, h);
 }

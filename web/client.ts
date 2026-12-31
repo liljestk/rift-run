@@ -4,16 +4,20 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/space-grotesk/latin-700.css";
 import "./style.css";
+import { command, createFeed, type GameCatalog } from "./protocol";
 import { catalog, discovery } from "./discovery";
+import { usingHook } from "./loadout";
 import { armor } from "./armor";
 import { initTabs } from "./store";
 import { selection } from "./briefing";
 import { cues, toggle, enableSound } from "./sound";
-import { sample } from "./motion";
+import { createTimeline, solidRows } from "./motion";
+import { camTilesH, camTilesW } from "./art";
 import { createView, type Frame } from "./scene";
 import { initProfile } from "./profile";
 import { followAim } from "./aim_stick";
-import { initTouch } from "./touch";
+import { initTouch, resetDig } from "./touch";
+import { aimFromEvent, moveState } from "./field_input";
 import { createServerTransport, type GameTransport } from "./transport";
 import { initP2PUI } from "./p2p_ui";
 import { element, label, syncP2PChrome, updateHud, type HudState } from "./hud";
@@ -21,23 +25,27 @@ import * as spectate from "./spectate";
 import "./console.css";
 import "./phone.css";
 import "./field.css";
+import "./exits.css";
+import "./events.css";
+import { armed, elementKey } from "./element_bar";
 
 const canvas = element<HTMLCanvasElement>("canvas");
 const render = createView(canvas);
 const button = element<HTMLButtonElement>("#drop");
 const keys = new Set<string>();
-const aim = { X: 80, Y: 45 };
+const aim = { X: camTilesW / 2, Y: camTilesH / 2 };
+const timeline = createTimeline();
 let origin = { X: 0, Y: 0 };
 let firing = false;
 let hooking = false;
 let transport: GameTransport | undefined;
-let tools: Frame["Tools"] | undefined;
 let latest: Frame | undefined;
 let prior: Frame | undefined;
-let received = 0;
 let pending = false;
 let dirty = false;
 let previous = "";
+let prevButtons = "";
+let lastMoveSent = 0;
 
 initTabs();
 spectate.init((raw) => transport?.send(raw));
@@ -46,10 +54,16 @@ initTouch({
   keys,
   aim,
   setFire: (on) => (firing = on),
-
   send: () => send(),
   enableSound,
 });
+
+function clearInput() {
+  resetDig(keys);
+  keys.clear();
+  hooking = false;
+  firing = false;
+}
 
 const p2pUI = initP2PUI({
   onConnected: (nextTransport, nextTools) =>
@@ -64,27 +78,44 @@ const hudState: HudState = {
   onStatsUpdated: () => p2pUI.updateStats(),
 };
 
-function attachTransport(next: GameTransport, nextTools: Frame["Tools"]) {
+function attachTransport(next: GameTransport, nextTools: GameCatalog) {
   transport?.close();
   transport = next;
-  tools = nextTools;
   latest = undefined;
   prior = undefined;
+  timeline.clear();
   previous = "";
+  prevButtons = "";
+  lastMoveSent = 0;
   hudState.lastStatus = "";
   hudState.stock = "";
   spectate.setSender((raw) => transport?.send(raw));
   syncP2PChrome(next.mode);
+  // An older native host can serve a newly built browser before it restarts.
+  document.body.classList.toggle(
+    "handgun",
+    nextTools.RealStarter !== undefined,
+  );
   button.onclick = () => {
     enableSound();
     button.blur();
     send(true);
   };
-  next.onFrame(onFrameData);
+  const decode = createFeed(nextTools, (message) => label("#info", message));
+  next.onFrame((raw) => {
+    if (transport !== next) {
+      return;
+    }
+    const frame = decode(raw);
+    if (frame) {
+      onFrameData(frame);
+    }
+  });
   next.onClose((reason) => {
     if (transport !== next) {
       return;
     }
+    clearInput();
     latest = undefined;
     document.body.classList.remove("live", "low", "watching");
     label("#route", "");
@@ -98,23 +129,18 @@ function attachTransport(next: GameTransport, nextTools: Frame["Tools"]) {
   });
 }
 
-function onFrameData(raw: string) {
-  if (!tools) {
-    return;
-  }
+function onFrameData(frame: Frame) {
   prior = latest;
-  const frame: Frame = JSON.parse(raw);
-  frame.Tools = tools;
   discovery(frame, prior);
   frame.Materials = frame.Rows;
-  frame.Rows = frame.Rows.map((row) => row.replace(/[asb]/g, "#"));
+  frame.Rows = solidRows(frame.Materials, prior);
   latest = frame;
+  timeline.push(frame, performance.now());
   spectate.observe(frame);
   cues(frame, prior);
-  received = performance.now();
   dirty = true;
   schedule();
-  if (firing) {
+  if (firing || keys.has("KeyQ")) {
     send();
   }
 }
@@ -126,34 +152,49 @@ function send(Join = false) {
   if (latest) {
     followAim(aim, latest.Players[latest.ID], origin);
   }
-  const payload = JSON.stringify({
-    ...selection,
-    Armor: transport.mode === "server" ? armor : [0, 0, 0],
-    Dash: keys.has("KeyQ"),
-    Assist: document.body.classList.contains("touch"),
-    Pick: keys.has("KeyF"),
-    Reload: keys.has("KeyR"),
-    Select:
-      Array.from({ length: 9 }, (_, i) => "Digit" + i).findIndex((key) =>
-        keys.has(key),
-      ) + 1,
-    Left: keys.has("KeyA"),
-    Right: keys.has("KeyD"),
-    Up: keys.has("KeyW"),
-    Down: keys.has("KeyS"),
-    Fire: firing,
-    Hook: hooking,
-    Jump: keys.has("Space") || keys.has("Flick"),
-    Climb: keys.has("Climb"),
-    Use: keys.has("KeyE"),
-    Boost: keys.has("ShiftLeft") || keys.has("ShiftRight"),
-    Aim: { X: aim.X + origin.X, Y: aim.Y + origin.Y },
-    Join,
-  });
-  if (payload !== previous) {
-    transport.send(payload);
-    previous = payload;
+  if (Join) {
+    resetDig(keys);
+    const { Rules, ...loadout } = selection;
+    transport.send(
+      command("join", {
+        ...loadout,
+        Join: true,
+        Posting: Rules === 0 ? latest?.Board?.Current.ID : undefined,
+        Real: Rules === 1,
+        ...(usingHook(Rules === 1) ? { Grapple: true } : {}),
+        Armor: transport.mode === "server" ? armor : [0, 0, 0],
+        Assist: document.body.classList.contains("touch"),
+      }),
+    );
+    previous = "";
+    prevButtons = "";
   }
+  const state = {
+    Element: armed(),
+    ...moveState(
+      keys,
+      !!latest?.Real && latest.RealStarter !== undefined,
+      firing,
+      hooking,
+    ),
+  };
+  const buttons = JSON.stringify(state);
+  const Aim = {
+    X: Math.round((aim.X + origin.X) * 10) / 10,
+    Y: Math.round((aim.Y + origin.Y) * 10) / 10,
+  };
+  const payload = command("move", { ...state, Aim });
+  if (payload === previous) {
+    return;
+  }
+  const now = performance.now();
+  if (buttons === prevButtons && now - lastMoveSent < 28) {
+    return;
+  }
+  transport.send(payload);
+  previous = payload;
+  prevButtons = buttons;
+  lastMoveSent = now;
 }
 
 function schedule() {
@@ -166,13 +207,11 @@ function schedule() {
 
 function paint(now: number) {
   pending = false;
-  if (!latest || document.hidden) {
+  const sampled = timeline.at(now);
+  if (!latest || !sampled || document.hidden) {
     return;
   }
-  const { frame, eye } = spectate.display(
-    now,
-    sample(prior, latest, now - received),
-  );
+  const { frame, eye } = spectate.display(now, sampled);
   origin = eye;
   render(frame, keys.has("KeyM"), eye, now, aim);
   const status = latest.Players[latest.ID].Status;
@@ -197,6 +236,7 @@ window.onkeydown = (e) => {
     if (spectate.onKey(e.code, latest)) {
       return;
     }
+    elementKey(e.code, latest);
     keys.add(e.code);
     send();
   }
@@ -206,25 +246,21 @@ window.onkeyup = (e) => {
   send();
 };
 window.onblur = () => {
-  keys.clear();
-  hooking = false;
-  firing = false;
+  clearInput();
   send();
 };
 document.onvisibilitychange = schedule;
-function target(e: MouseEvent) {
-  const box = canvas.getBoundingClientRect();
-  aim.X = ((e.clientX - box.left) * 160) / box.width;
-  aim.Y = ((e.clientY - box.top) * 90) / box.height;
-}
 canvas.onpointermove = (e) => {
   if (e.pointerType !== "touch") {
-    target(e);
+    aimFromEvent(canvas, e, aim);
+    if (firing || hooking || keys.has("KeyQ")) {
+      send();
+    }
   }
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onmousedown = (e) => {
-  target(e);
+  aimFromEvent(canvas, e, aim);
   firing = Boolean(e.buttons & 1);
   hooking = Boolean(e.buttons & 2);
   send();
@@ -236,7 +272,11 @@ window.onmouseup = (e) => {
 };
 
 if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("./sw.js").catch(() => undefined);
+  void navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch((error: unknown) =>
+      console.warn("Offline cache unavailable", error),
+    );
 }
 
 void catalog()
@@ -248,6 +288,7 @@ void catalog()
     syncP2PChrome("offline");
     element("#info").textContent =
       "Play solo right away or pair up to 10 devices offline on Wi-Fi / hotspot.";
+    element("#startup-retry").hidden = true;
     button.textContent = "Start Offline P2P";
     button.disabled = false;
     button.onclick = () => p2pUI.open("entry");

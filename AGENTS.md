@@ -6,3 +6,12 @@ Run gofmt on Go changes and Prettier on browser changes.
 Update DESIGN.md when rules or architecture change. Keep setup in README.md.
 Keep generated builds, dependencies, credentials and player data out of git.
 Never modify reference projects as part of game work.
+
+## Development only
+
+Restart or update the local game immediately, even during active sessions.
+Development saves are disposable. Skip backups and legacy save migrations when updating.
+Reset local game data as needed.
+
+Before going live, replace this section with rules for protecting active sessions,
+backing up player data and migrating saves.

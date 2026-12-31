@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "salvage",
+      "name": "Salvage",
+      "goal": "Recover a field weapon",
+      "objective": "finds",
+      "target": 1,
+      "bonus": 3
+    },
+    {
+      "id": "blackout",
+      "name": "Blackout",
+      "goal": "Destroy drones or hunters",
+      "objective": "kills",
+      "target": 3,
+      "bonus": 6
+    },
+    {
+      "id": "redline",
+      "name": "Redline",
+      "goal": "Steal a violet core",
+      "objective": "cores",
+      "target": 1,
+      "bonus": 9
+    },
+    {
+      "id": "dead_frequency",
+      "name": "Dead Frequency",
+      "goal": "Restore the relay station",
+      "objective": "site",
+      "site": "relay_station",
+      "fallback": "finds",
+      "target": 1,
+      "bonus": 10
+    },
+    {
+      "id": "demolition",
+      "name": "Demolition",
+      "goal": "Collapse the machine depot",
+      "objective": "collapse",
+      "site": "machine_depot",
+      "fallback": "kills",
+      "target": 1,
+      "bonus": 18
+    },
+    {
+      "id": "buried_treasure",
+      "name": "Buried Treasure",
+      "goal": "Dig out a buried cache",
+      "objective": "exposed",
+      "fallback": "finds",
+      "target": 1,
+      "bonus": 9
+    },
+    {
+      "id": "bounty",
+      "name": "Bounty",
+      "goal": "Eliminate the named elite",
+      "objective": "bounty",
+      "fallback": "kills",
+      "target": 1,
+      "bonus": 22
+    },
+    {
+      "id": "high_voltage",
+      "name": "High Voltage",
+      "goal": "Deliver a power cell to the bunker",
+      "objective": "delivery",
+      "fallback": "finds",
+      "target": 1,
+      "bonus": 20
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 // High-DPI NPC renderer dispatch, world-space soft glow, laser locks and status bars.
 import { drawBoss } from "./boss";
 import { scale } from "./art";
+import { ratio } from "./constants";
 import { light } from "./effects";
 import {
   drawDrifterHD,
@@ -23,6 +24,7 @@ export type Drone = {
   X: number;
   Y: number;
   Kind: string;
+  Elite?: string;
   HP: number;
   MaxHP: number;
   Radius?: number;
@@ -36,11 +38,15 @@ export type Drone = {
   Facing?: number;
   VX?: number;
   VY?: number;
+  Burn?: number;
+  Wet?: number;
+  Chill?: number;
+  Heat?: number;
 };
 
 type Paint = CanvasRenderingContext2D;
 
-function drawCloak(c: Paint, cloak: { x: number; y: number }[]) {
+function drawCloak(c: Paint, cloak: readonly { x: number; y: number }[]) {
   if (cloak.length < 3) {
     return;
   }
@@ -84,12 +90,35 @@ function drawStatusBar(c: Paint, bot: Drone, x: number, y: number, sz: number) {
     c.fillStyle = "rgba(8,15,22,0.85)";
     c.fillRect(x - w / 2 - 0.5, top - 0.5, w + 1, 3.0);
     c.fillStyle = bot.Neutral ? "#45e6cf" : "#ff524f";
-    c.fillRect(x - w / 2, top, (w * bot.HP) / bot.MaxHP, 2.0);
+    c.fillRect(x - w / 2, top, w * ratio(bot.HP, bot.MaxHP), 2.0);
+  }
+  if (bot.Kind === "colossus" || bot.Kind === "turret") {
+    c.fillStyle = "#b8d4e8";
+    c.fillRect(x + 9 * sz + 2, top - 0.5, 2.5, 3.0);
   }
   if (bot.State === "search") {
     c.fillStyle = "#ffd166dd";
     c.fillRect(x - 1, top - 6, 2, 4);
   }
+  drawElementPips(c, bot, x, top - 5);
+}
+
+function drawElementPips(c: Paint, bot: Drone, x: number, y: number) {
+  const colors: string[] = [];
+  if (bot.Heat || bot.Burn) {
+    colors.push("#ff7b29");
+  }
+  if (bot.Chill) {
+    colors.push("#7ce8ff");
+  }
+  if (bot.Wet) {
+    colors.push("#489dff");
+  }
+  const start = x - (colors.length * 4 - 1) / 2;
+  colors.forEach((col, i) => {
+    c.fillStyle = col;
+    c.fillRect(start + i * 4, y, 3, 2.5);
+  });
 }
 
 export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
@@ -103,6 +132,12 @@ export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
     : "#ff2d4f";
   const a = bot.State === "windup" ? 0.55 : 0.34;
   light(c, x, y, 24 * sz, col, a);
+  if (bot.Heat || bot.Burn) {
+    light(c, x, y - 3, 18 * sz, "#ff7b29", 0.5);
+  }
+  if (bot.Chill) {
+    light(c, x, y, 18 * sz, "#7ce8ff", 0.45);
+  }
   if (bot.HP * 2 < bot.MaxHP && Math.sin(now * 0.03 + bot.ID) > 0.35) {
     light(c, x + Math.sin(now * 0.02) * 4, y - 2, 12 * sz, "#ff8b2b", 0.55);
   }

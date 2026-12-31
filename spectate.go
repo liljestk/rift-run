@@ -4,25 +4,42 @@ package main
 import "slices"
 
 type RunReport struct {
-	Outcome    string
-	Cause      string
-	KillerID   string
-	KillerGear int
-	Amber      int
-	Bonus      int
-	Cores      int
-	Weapons    []int
-	Armor      outfit
-	Kills      int
+	Breakdown *xpLines   `json:",omitempty"`
+	Claim     *claim     `json:",omitempty"`
+	Retreat   bool       `json:",omitempty"`
+	Broken    []breakage `json:",omitempty"`
+	fieldRecord
+	Parts         parts
+	PackedArmor   []int
+	Real, Grapple bool
+	StartLevel    int
+	XP            int
+	Outcome       string
+	Cause         string
+	KillerID      string
+	KillerGear    int
+	Amber         int
+	Bonus         int
+	Cores         int
+	Weapons       []int
+	Armor         outfit
+	Kills         int
 }
 
 type deathState struct {
-	Report     *RunReport `json:",omitempty"`
+	release    *bool
+	Report     *RunReport `json:"-"`
 	WatchID    string     `json:",omitempty"`
 	lastCause  string
 	killerID   string
 	killerGear int
 	lostArmor  outfit
+	broken     []breakage
+}
+
+type breakage struct {
+	Item  int
+	Cause string
 }
 
 func (p *Pilot) markHit(cause, killerID string, killerGear int) {
@@ -40,19 +57,33 @@ func (r *Raid) pilotID(target *Pilot) string {
 	return ""
 }
 
-func recordExtract(p *Pilot) {
-	p.Report = &RunReport{
+func (p *Pilot) extraction() RunReport {
+	return RunReport{
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, Parts: p.Parts,
 		Outcome: "extracted",
 		Amber:   p.Cargo,
 		Bonus:   p.Bonus,
 		Cores:   p.Cores,
-		Weapons: slices.Clone(p.Bag),
 		Armor:   p.Armor,
 		Kills:   p.Kills,
 	}
 }
 
+func recordExtract(p *Pilot) {
+	rep := p.extraction()
+	rep.Broken = slices.Clone(p.broken)
+	rep.PackedArmor = slices.Clone(p.PackedArmor)
+	rep.Weapons = slices.Clone(p.Bag)
+	rep.Claim = p.winningCase()
+	p.Report = &rep
+}
+
 func (r *Raid) recordLoss(p *Pilot, cause string) {
+	killerID, killerGear := p.killerID, p.killerGear
+	if cause != "" {
+		// Timeout and disconnect are not kills, even after earlier combat.
+		killerID, killerGear = "", 0
+	}
 	if cause == "" {
 		cause = p.lastCause
 	}
@@ -66,10 +97,12 @@ func (r *Raid) recordLoss(p *Pilot, cause string) {
 		}
 	}
 	p.Report = &RunReport{
+		Broken:      slices.Clone(p.broken),
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, Parts: p.Parts, PackedArmor: slices.Clone(p.PackedArmor),
 		Outcome:    "lost",
 		Cause:      cause,
-		KillerID:   p.killerID,
-		KillerGear: p.killerGear,
+		KillerID:   killerID,
+		KillerGear: killerGear,
 		Amber:      p.Cargo,
 		Cores:      p.Cores,
 		Weapons:    slices.Clone(p.Bag),
@@ -82,7 +115,7 @@ func (r *Raid) eliminate(p *Pilot) {
 	if p.Status != "live" {
 		return
 	}
-	r.bleed(p.Point, p.vx*0.8, p.vy*0.4-1.4, 48, true)
+	r.bleed(p, p.vx*0.8, p.vy*0.4-1.4, 48, true)
 	r.recordLoss(p, "")
 	r.drop(p)
 	if r.Ticks > 0 {
@@ -144,4 +177,22 @@ func (r *Raid) cycleWatch(p *Pilot, step int) {
 		next += len(ids)
 	}
 	p.WatchID = ids[next]
+}
+
+// spectateCommand applies a spectator's Leave or Watch intent. Both hosts share it.
+// It reports whether the published view changed.
+func (r *Raid) spectateCommand(p *Pilot, in Input) bool {
+	if in.Leave {
+		p.Status = "lost"
+		p.WatchID = ""
+		if finished(r) {
+			r.Ticks = 0
+		}
+		return true
+	}
+	if in.Watch != 0 {
+		r.cycleWatch(p, in.Watch)
+		return true
+	}
+	return false
 }

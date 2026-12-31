@@ -1,10 +1,13 @@
 // Two-bone analytical leg IK and terrain foot-height probing.
 import type { Frame } from "./scene";
+import { scale as PX } from "./art";
+import { clamp } from "./constants";
+
+export { clamp };
 
 export type Vec2 = { x: number; y: number };
 export type LegPose = { hip: Vec2; knee: Vec2; foot: Vec2; footAngle: number };
 
-const PX = 6;
 const LIMB = 5.4;
 const FOOT_Y = 9;
 const AIR: Record<string, [number, number, number, number, number, number]> = {
@@ -14,8 +17,6 @@ const AIR: Record<string, [number, number, number, number, number, number]> = {
 };
 
 export const v2 = (x: number, y: number): Vec2 => ({ x, y });
-export const clamp = (v: number, lo: number, hi: number) =>
-  Math.max(lo, Math.min(hi, v));
 
 export function solveLegIK(
   hip: Vec2,

@@ -69,7 +69,7 @@ func (r *Raid) breakTrees(p Point, radius int) {
 		})
 	}
 }
-func (r *Raid) demolish(p Point, radius int) {
+func (r *Raid) demolishBy(p Point, radius int, owner *Pilot) {
 	r.Sites = slices.DeleteFunc(r.Sites, func(s Site) bool {
 		span, h, threshold := 15, 12, 5
 		if s.Base {
@@ -96,11 +96,11 @@ func (r *Raid) demolish(p Point, radius int) {
 				}
 			}
 		}
-		r.collapseSite(s, p, span, h)
+		r.collapseSite(s, p, span, h, owner)
 		return true
 	})
 }
-func (r *Raid) collapseSite(s Site, blast Point, span, h int) {
+func (r *Raid) collapseSite(s Site, blast Point, span, h int, owner *Pilot) {
 	if len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{Point{s.X, s.Y - float64(h)*.5}, float64(span + 8)})
 	}
@@ -128,11 +128,13 @@ func (r *Raid) collapseSite(s Site, blast Point, span, h int) {
 		}
 		py := s.Y - float64(h) + float64((i+span)%5)*1.4
 		vy := -.75 - math.Abs(math.Cos(float64(i)*.45))*.75
-		r.fragment(Point{px, py}, Point{push*1.45 + float64(i%3-1)*.25, vy}, kind, size)
+		r.fragmentBy(Point{px, py}, Point{push*1.45 + float64(i%3-1)*.25, vy}, kind, size, owner)
 	}
 }
 
-func (r *Raid) eject(at Point, radius int) {
+func (r *Raid) eject(at Point, radius int) { r.ejectBy(at, radius, nil) }
+
+func (r *Raid) ejectBy(at Point, radius int, owner *Pilot) {
 	count := min(9, max(4, radius))
 	for i := range count {
 		seed := float64((r.serial+i*17)%11) * .045
@@ -140,26 +142,33 @@ func (r *Raid) eject(at Point, radius int) {
 		spd := 1.05 + float64((r.serial+i*7)%5)*.22 + float64(radius)*.04
 		v := Point{math.Cos(angle) * spd, math.Sin(angle)*spd - .28}
 		size := .85 + float64((i+r.serial)%4)*.32
-		r.fragment(at, v, "rock", size)
+		r.fragmentBy(at, v, "rock", size, owner)
 	}
 }
 
-func (r *Raid) dig(p Point) {
+func (r *Raid) dig(p Point) { r.digBy(p, nil) }
+
+func (r *Raid) digBy(p Point, owner *Pilot) {
 	r.World.dig(p)
-	r.fracture(p, 3)
+	r.fractureBy(p, 3, owner)
 }
-func (r *Raid) fracture(p Point, radius int) {
+
+func (r *Raid) fracture(p Point, radius int) { r.fractureBy(p, radius, nil) }
+
+func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
+	r.cutStations(p, radius)
 	if radius >= 3 && len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{p, float64(radius + 5)})
 	}
-	r.detach(p, radius)
+	r.detachBy(p, radius, owner)
+	r.breach(p, radius)
 	r.breakTrees(p, radius)
-	r.demolish(p, radius)
+	r.demolishBy(p, radius, owner)
 }
 func (r *Raid) rock(c cell) bool {
 	return c.x >= 0 && c.x < r.W && c.y >= 0 && c.y < r.H && r.Rows[c.y][c.x] == '#'
 }
-func (r *Raid) detach(p Point, radius int) {
+func (r *Raid) detachBy(p Point, radius int, owner *Pilot) {
 	seen := make(map[cell]int)
 	for y := int(p.Y) - radius - 1; y <= int(p.Y)+radius+1; y++ {
 		for x := int(p.X) - radius - 1; x <= int(p.X)+radius+1; x++ {
@@ -173,7 +182,7 @@ func (r *Raid) detach(p Point, radius int) {
 			}
 			cells := r.island(c, seen)
 			if len(cells) > 0 {
-				r.release(cells)
+				r.releaseBy(cells, owner)
 			}
 		}
 	}
@@ -209,7 +218,9 @@ func (r *Raid) island(start cell, seen map[cell]int) []cell {
 
 	return queue
 }
-func (r *Raid) release(cells []cell) {
+func (r *Raid) release(cells []cell) { r.releaseBy(cells, nil) }
+
+func (r *Raid) releaseBy(cells []cell, owner *Pilot) {
 	for _, c := range cells {
 		r.Rows[c.y][c.x] = '.'
 		r.wake(c.x, c.y-1)
@@ -220,6 +231,6 @@ func (r *Raid) release(cells []cell) {
 	for i := 0; i < len(cells); i += 55 {
 		c := cells[i]
 		size := max(.7, math.Sqrt(float64(min(55, len(cells)-i)))*.57)
-		r.fragment(Point{float64(c.x) + .5, float64(c.y) + .5}, Point{float64(c.x%7-3) * .07, 0}, "rock", size)
+		r.fragmentBy(Point{float64(c.x) + .5, float64(c.y) + .5}, Point{float64(c.x%7-3) * .07, 0}, "rock", size, owner)
 	}
 }

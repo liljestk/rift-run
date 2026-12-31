@@ -46,7 +46,8 @@ func TestP2PNoProgressionOnExtract(t *testing.T) {
 	}
 	h.submit("p1", Input{Join: true, Gear: 5, Suit: 1, Armor: outfit{1, 0, 0}})
 	h.step()
-	pilot := h.raid.Players["p1"]
+	r := h.pool.locate("p1")
+	pilot := r.Players["p1"]
 	if pilot == nil || pilot.Status != "live" {
 		t.Fatalf("expected live pilot, got %+v", pilot)
 	}
@@ -56,7 +57,7 @@ func TestP2PNoProgressionOnExtract(t *testing.T) {
 	pilot.Cargo = 7
 	pilot.Bag = []int{4}
 	pilot.Ammo = []Magazine{{Loaded: 6, Reserve: 12}}
-	pilot.Point = h.raid.Gates[0].Point
+	pilot.Point = r.Gates[0].Point
 	pilot.Hold = holdTicks - 1
 	h.submit("p1", Input{Use: true})
 	frames := h.step()
@@ -71,7 +72,7 @@ func TestP2PNoProgressionOnExtract(t *testing.T) {
 		t.Fatalf("p2p must not persist progression: %+v", prof)
 	}
 	var snap map[string]any
-	if err := json.Unmarshal(frames["p1"], &snap); err != nil {
+	if err := json.Unmarshal(frames["p1"][len(frames["p1"])-1], &snap); err != nil {
 		t.Fatalf("invalid snapshot json: %v", err)
 	}
 }
@@ -87,16 +88,17 @@ func TestP2PDisconnectDropsPack(t *testing.T) {
 	h.submit("p1", Input{Join: true})
 	h.submit("p2", Input{Join: true})
 	h.step()
-	guest := h.raid.Players["p2"]
+	r := h.pool.locate("p2")
+	guest := r.Players["p2"]
 	guest.Cargo = 3
 	guest.Bag = []int{4}
 	guest.Ammo = []Magazine{{Loaded: 6, Reserve: 12}}
-	cachesBefore := len(h.raid.Caches)
+	cachesBefore := len(r.Caches)
 	h.removePeer("p2")
-	if h.raid.Players["p2"] != nil {
+	if r.Players["p2"] != nil {
 		t.Fatal("expected disconnected peer removed")
 	}
-	if len(h.raid.Caches) <= cachesBefore {
+	if len(r.Caches) <= cachesBefore {
 		t.Fatal("expected disconnected peer pack dropped as cache")
 	}
 }

@@ -1,3 +1,4 @@
+import { disarm } from "./element_bar";
 // Multi-touch controller for iPad, tablets, and phones. Keeps desktop keyboard/mouse clean.
 import { buttons, icon, fullscreen } from "./touch_actions";
 import "./touch.css";
@@ -32,6 +33,17 @@ function wireButton(btn: HTMLButtonElement, code: string, api: TouchAPI) {
     e.preventDefault();
     api.enableSound();
     activateTouch();
+    if (code === "KeyQ" && document.body.classList.contains("real")) {
+      const dig = !api.keys.has("Dig");
+      if (dig) {
+        api.keys.add("Dig");
+      } else {
+        api.keys.delete("Dig");
+      }
+      showTool(btn, dig);
+      api.send();
+      return;
+    }
     if (code === "KeyM") {
       set(!api.keys.has(code));
       return;
@@ -47,6 +59,26 @@ function wireButton(btn: HTMLButtonElement, code: string, api: TouchAPI) {
   btn.onpointerup = off;
   btn.onpointercancel = off;
   btn.onlostpointercapture = off;
+}
+
+function showTool(btn: HTMLButtonElement, digging: boolean) {
+  btn.setAttribute("aria-pressed", String(digging));
+  btn.classList.toggle("digging", digging);
+  document
+    .querySelector("#aim-pad")
+    ?.setAttribute(
+      "aria-label",
+      digging ? "Drag to dig" : "Drag to aim and fire",
+    );
+}
+
+export function resetDig(keys: Set<string>) {
+  keys.delete("Dig");
+  const btn = document.querySelector<HTMLButtonElement>('[data-key="KeyQ"]');
+  if (btn) {
+    showTool(btn, false);
+    btn.removeAttribute("aria-pressed");
+  }
 }
 
 function wirePack(api: TouchAPI) {
@@ -71,6 +103,7 @@ function wirePack(api: TouchAPI) {
     }
     e.preventDefault();
     const code = "Digit" + row.dataset.slot;
+    disarm();
     api.keys.add(code);
     api.send();
     api.keys.delete(code);

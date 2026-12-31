@@ -1,0 +1,201 @@
+section:has(#debrief:not([hidden])) :is(#badge, #mode-bar) {
+  display: none;
+}
+section:has(#debrief:not([hidden])) h1 {
+  font-size: min(8.5vw, 12dvh);
+}
+section:has(#debrief:not([hidden])) #debrief {
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+section:has(#debrief:not([hidden])) #debrief dl {
+  margin-bottom: 0;
+}
+@media (min-width: 660px) and (max-height: 660px) {
+  section:has(#debrief:not([hidden])) #info {
+    display: none;
+  }
+}
+@media (max-width: 659px) {
+  body:not(.live) header {
+    background: #071d30;
+  }
+  #board #tabs {
+    top: 36px;
+  }
+  #board #bench,
+  #board #route-brief {
+    scroll-margin-top: 100px;
+  }
+}
+#board #rank[hidden],
+#board #utility:empty,
+#board #families:empty {
+  display: none;
+}
+#board #rank,
+#board .wallet {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+  align-items: center;
+  text-align: left;
+  background: var(--ink);
+  color: white;
+  padding: 13px;
+  border-radius: 12px;
+  margin-top: 10px;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+#board #rank:hover {
+  background: #075775;
+  color: white;
+}
+#rank span,
+#rank progress,
+#board .wallet :nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+#board #rank span,
+#board .wallet span {
+  font:
+    500 1em/1.35 "Space Grotesk",
+    sans-serif;
+  color: #c8eafa;
+}
+#rank progress {
+  width: 100%;
+  height: 9px;
+  accent-color: #42edeb;
+}
+#board #bench,
+#board .blueprint,
+#board .costs,
+#board #families,
+#board #utility {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+#board #bench {
+  margin-bottom: 1em;
+}
+#board #utility,
+#board #families {
+  margin: 0 0 1em;
+}
+#board #utility label {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+#board #bench h2 {
+  margin: 0;
+}
+#board #bench .wallet {
+  margin: 0 0 3px;
+}
+#board .wallet strong:nth-child(4) {
+  color: var(--gold);
+}
+#board #bench select,
+#board #families select,
+#board #utility select {
+  color: var(--ink);
+  background: white;
+  border: var(--rim);
+  font:
+    700 1em "Space Grotesk",
+    sans-serif;
+  width: 100%;
+  padding: 0 9px;
+}
+#board button,
+#board select,
+#board #supplies summary {
+  min-height: 44px;
+}
+#board #bench :focus-visible,
+#board #rank:focus-visible {
+  outline: 3px solid #006183;
+  outline-offset: 2px;
+}
+#board #bench .blueprint {
+  background: #f1fbff;
+  border: var(--rim);
+  border-radius: 14px;
+  padding: 12px;
+}
+#board #bench .costs {
+  gap: 0;
+}
+#board #bench .costs div {
+  grid-template-columns: 1fr 1fr 1fr;
+  border-top: 1px solid #bfd7df;
+  padding: 7px 0;
+}
+#board .costs span {
+  text-align: right;
+}
+#board .costs .short span:last-child {
+  color: #982331;
+  font-weight: bold;
+}
+#board #bench .plan-heading {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#board #bench button:enabled {
+  background: var(--gold);
+  color: var(--ink);
+  border: var(--rim);
+}
+#board #bench button:hover:enabled {
+  background: #83edff;
+}
+#board #bench button:disabled {
+  opacity: 1;
+  color: #405665;
+  background: #d7e5ef;
+}
+#board #bench .plan-heading button:enabled,
+#board #bench > button:enabled {
+  background: white;
+}
+#board #bench .feedback:empty {
+  display: none;
+}
+#board #bench .feedback {
+  font-weight: bold;
+  text-align: center;
+}
+#board #bench span,
+#board #bench strong {
+  font-family: "Space Grotesk", sans-serif;
+}
+#board #supplies summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: bold;
+}
+#board #plates {
+  grid-template-columns: 1fr;
+}
+#board #tabs button {
+  padding: 8px 4px;
+  letter-spacing: 0;
+}
+#board #Gear label:has(input:disabled) {
+  cursor: default;
+  opacity: 0.82;
+}
+@media (max-width: 420px) {
+  #board .wallet {
+    grid-template-columns: 1fr;
+  }
+  #board #slots {
+    grid-template-columns: 1fr;
+  }
+}

@@ -12,6 +12,7 @@ const (
 )
 
 type Shot struct {
+	Element int `json:",omitempty"`
 	Point
 	VX, VY        float64
 	Gear, Age, ID int
@@ -20,6 +21,7 @@ type Shot struct {
 	Style         string
 	owner         *Pilot
 	banks         int
+	bounced       bool
 	damage        int
 	gravity       float64
 	blast         int
@@ -42,17 +44,20 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 		p.vy -= 1.4 * math.Sin(a)
 	}
 	count := 1
+	spread := .098
 	switch t.Pattern {
 	case 2:
 		count = 2
+		spread = .026
 	case 4:
 		count = 3
+		spread = .115
 	}
 	if t.Kind == "hail" {
 		count += 4
 	}
 	for i := range count {
-		angle := a + .098*(float64(i)-float64(count-1)/2)
+		angle := a + spread*(float64(i)-float64(count-1)/2)
 		r.spawnShot(p, p.Point, p.Gear, angle, false)
 	}
 }
@@ -62,9 +67,12 @@ func (r *Raid) spawnShot(p *Pilot, at Point, id int, angle float64, mini bool) {
 	}
 	t := tools[id]
 	v := families[t.Base-legacy]
-	speed, banks := v.speed, v.banks
+	speed, banks := v.Speed, v.Banks
 	if t.Pattern == 1 {
 		banks += 3
+	}
+	if !mini && t.Effect == "kick" {
+		speed *= 1.2
 	}
 	if mini {
 		speed = 2.3
@@ -84,7 +92,8 @@ func (r *Raid) advanceShots() {
 	n := len(r.shots)
 	for i := n - 1; i >= 0; i-- {
 		s := r.shots[i]
-		alive := s.Hostile || (s.owner != nil && s.owner.Status == "live")
+		// A pilot killed earlier this tick cannot keep firing or heal through kills.
+		alive := s.Hostile || (s.owner != nil && s.owner.Status == "live" && s.owner.HP > 0)
 		if alive && !r.advance(&s) {
 			r.shots[i] = s
 			continue
@@ -96,18 +105,24 @@ func (r *Raid) advanceShots() {
 }
 
 func (r *Raid) advance(s *Shot) bool {
+	if s.Element > 0 {
+		return r.advanceElement(s)
+	}
 	if s.Hostile {
 		return r.advanceHostile(s)
+	}
+	if s.Gear == handgunID {
+		return r.advanceHandgun(s)
 	}
 	t := tools[s.Gear]
 	v := families[t.Base-legacy]
 	s.Age++
 	r.steer(s, v)
-	if s.Age >= v.life || s.Mini && s.Age >= 14 || t.Kind == "prism" && !s.Mini && s.Age == 6 {
+	if s.expired(t, v) {
 		r.detonate(s)
 		return true
 	}
-	steps := math.Max(1, math.Ceil(2*math.Hypot(s.VX, s.VY)))
+	steps := math.Max(1, math.Ceil(2*math.Sqrt(s.VX*s.VX+s.VY*s.VY)))
 	for range int(steps) {
 		next := Point{s.X + s.VX/steps, s.Y + s.VY/steps}
 		if r.solid(next.X, next.Y) {
@@ -119,7 +134,7 @@ func (r *Raid) advance(s *Shot) bool {
 				r.detonate(s)
 				return true
 			}
-			r.dig(next)
+			r.digBy(next, s.owner)
 		}
 		s.Point = next
 		if r.touches(s) {
@@ -137,19 +152,22 @@ func (s *Shot) reflect(w World, next Point) {
 		s.VY *= -.91
 	}
 	s.banks--
+	s.bounced = true
 }
 
 func (r *Raid) steer(s *Shot, v family) {
 	if s.Mini {
-		s.VY += .044
+		if v.Kind != "prism" {
+			s.VY += .044
+		}
 		return
 	}
-	s.VY += v.weight
-	switch v.kind {
+	s.VY += v.Weight
+	switch v.Kind {
 	case "chicken":
-		s.VY += .24 * math.Cos(float64(s.Age)*.54)
+		s.VY += .24 * (math.Sin(float64(s.Age)*.54) - math.Sin(float64(s.Age-1)*.54))
 	case "spiral":
-		s.VY += .63 * math.Cos(float64(s.Age)*.63)
+		s.VY += .55 * (math.Sin(float64(s.Age)*.63) - math.Sin(float64(s.Age-1)*.63))
 	case "rocket":
 		if s.Age < 19 {
 			s.VY *= 1.067
@@ -160,15 +178,16 @@ func (r *Raid) steer(s *Shot, v family) {
 			s.seek(s.owner.Point, .38)
 		}
 	case "swarm":
-		closest := 22.
+		closestSq := 22. * 22.
 		var target Point
-		for _, d := range r.Drones {
-			if dist := d.distance(s.Point); dist < closest {
-				closest = dist
+		r.forEachDroneX(s.X-22, s.X+22, func(_ int, d *Drone) bool {
+			if distSq := d.distSq(s.Point); distSq < closestSq {
+				closestSq = distSq
 				target = d.Point
 			}
-		}
-		if closest < 22 {
+			return true
+		})
+		if closestSq < 22.*22. {
 			s.seek(target, .28)
 		}
 	}
@@ -183,25 +202,35 @@ func (r *Raid) touches(s *Shot) bool {
 	if !s.Mini && tools[s.Gear].Blast >= 5 && r.trunk(s.Point) {
 		return true
 	}
-	for _, d := range r.Drones {
+	hitDrone := false
+	r.forEachDroneX(s.X-8, s.X+8, func(_ int, d *Drone) bool {
 		rad := max(1.2, d.Radius)
-		if d.Kind == leviathan && d.distance(s.Point) > rad {
-			continue
-		}
-		if math.Abs(d.X-s.X) < rad && math.Abs(d.Y-s.Y) < rad {
+		if math.Abs(d.X-s.X) >= rad || math.Abs(d.Y-s.Y) >= rad {
 			return true
 		}
+		if d.Kind == leviathan && d.distSq(s.Point) > rad*rad {
+			return true
+		}
+		hitDrone = true
+		return false
+	})
+	if hitDrone {
+		return true
 	}
 	for _, p := range r.Players {
 		if p.Status != "live" {
 			continue
 		}
-		if p != s.owner && p.distance(s.Point) < 1.9 {
+		if p != s.owner && p.distSq(s.Point) < 1.9*1.9 {
 			return true
 		}
-		if p.Hunter != nil && p.Hunter.distance(s.Point) < 2.6 {
+		if p.Hunter != nil && p.Hunter.distSq(s.Point) < 2.6*2.6 {
 			return true
 		}
 	}
 	return r.shotHitsGate(s)
+}
+
+func (s *Shot) expired(t Tool, v family) bool {
+	return s.Age >= v.Life || s.Mini && s.Age >= 14 || t.Kind == "prism" && !s.Mini && s.Age == 6
 }

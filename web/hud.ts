@@ -1,14 +1,32 @@
+import {
+  tracker,
+  objective,
+  coreWarning,
+  resultTitle,
+  raidClock,
+} from "./raid_status";
+
+import { recoveryAlert } from "./exits";
 // Live HUD, lobby transitions, and P2P chrome updates.
-import { armory, vitals } from "./armor";
-import { prepare, report, tracker, objective } from "./briefing";
+import { forecast } from "./weather";
+import { vitals } from "./armor";
+import { prepare, report, selection, recoveryNotice } from "./briefing";
+import { updateProfileTag } from "./mission_brief";
 import { pack } from "./discovery";
 import { recordRun } from "./p2p_stats";
 import type { Frame } from "./scene";
 import * as spectate from "./spectate";
 import { updateTouch } from "./touch_actions";
-import { market } from "./store";
+import { workshop } from "./workshop";
+import { cargo } from "./rank";
 import type { GameTransport } from "./transport";
+import { p2pCapacity, serverCapacity } from "./constants";
 
+// Pilots deeper than this many tiles below the snapshot origin get the low-altitude tint.
+const lowDepthTiles = 70;
+
+import { warning } from "./events";
+import { updateElements } from "./element_bar";
 export type HudState = {
   hurtUntil: number;
   lastStatus: string;
@@ -42,16 +60,16 @@ export function syncP2PChrome(
   const hint = document.getElementById("mode-hint");
   if (pill && hint) {
     if (mode === "server") {
-      pill.textContent = "SERVER · 20 MAX";
+      pill.textContent = `SERVER · ${serverCapacity} MAX`;
       hint.textContent = "Saved profile, shop & progression active";
     } else if (mode === "p2p-host") {
-      pill.textContent = "P2P HOST · 10 MAX";
+      pill.textContent = `P2P HOST · ${p2pCapacity} MAX`;
       hint.textContent = "Hosting locally · Invite friends via QR or code";
     } else if (mode === "p2p-peer") {
-      pill.textContent = "P2P GUEST · 10 MAX";
+      pill.textContent = `P2P GUEST · ${p2pCapacity} MAX`;
       hint.textContent = "Connected to host · Local stats only";
     } else {
-      pill.textContent = "OFFLINE P2P · 10 MAX";
+      pill.textContent = `OFFLINE P2P · ${p2pCapacity} MAX`;
       hint.textContent = "No server needed · Play solo or pair via QR";
     }
   }
@@ -76,16 +94,22 @@ export function syncP2PChrome(
 function updateHeader(f: Frame, isP2P: boolean) {
   const sector =
     (f.Compact ? " / VAULT " : " / FRONTIER ") + String(f.Seed).slice(-5);
-  label("#sector", sector);
-  const tag = isP2P
-    ? "P2P · LOCAL"
-    : "LV " + (1 + Math.floor(f.Earned / 5)) + "   ◆ " + f.Bank + " AMBER";
-  const prefix = f.Name ? f.Name.toUpperCase() + "  ·  " : "";
-  label("#profile", prefix + tag);
-  const online = isP2P ? f.Online + "/10 ONLINE" : f.Online + " ONLINE";
-  const clock = new Date(Math.ceil(f.Ticks / f.Hz) * 1000)
-    .toISOString()
-    .slice(14, 19);
+  label(
+    "#sector",
+    (document.body.matches(".live,.watching")
+      ? f.Real
+        ? "REAL"
+        : "FAST"
+      : "") + sector,
+  );
+  const real = document.body.matches(".live,.watching")
+    ? f.Real
+    : selection.Rules === 1;
+  updateProfileTag(f, real, isP2P);
+  const online = isP2P
+    ? `${f.Online}/${p2pCapacity} ONLINE`
+    : f.Online + " ONLINE";
+  const clock = raidClock(f.Ticks, f.Hz);
   label(
     "#clock",
     document.body.matches(".touch.live") && innerWidth < 940
@@ -101,23 +125,22 @@ function updateStore(
   live: boolean,
 ) {
   const me = f.Players[f.ID];
-  const isP2P = transport?.mode !== "server";
   const nextStock = live
     ? ""
-    : f.Locker.join(",") + ":" + f.Stash.join(",") + ":" + f.Bank;
+    : f.Locker.join(",") +
+      ":" +
+      f.Stash.join(",") +
+      ":" +
+      f.Bank +
+      JSON.stringify(f.Career) +
+      JSON.stringify([f.CampaignStage, f.Completed, f.Repeats]) +
+      (f.WorkAck ?? "") +
+      (f.Board?.Current.ID ?? "");
   if (live || (st.lastStatus === me.Status && nextStock === st.stock)) {
     return;
   }
-  const noop = () => undefined;
-  const buyArmor = isP2P
-    ? noop
-    : (id: number) => transport?.send(JSON.stringify({ BuyArmor: id }));
-  const buyTool = isP2P
-    ? noop
-    : (id: number) => transport?.send(JSON.stringify({ Buy: id }));
-  armory(f, buyArmor);
   prepare(f);
-  market(f, buyTool);
+  workshop(f, transport);
   st.stock = nextStock;
 }
 
@@ -155,7 +178,8 @@ function refreshLobby(
   element("#kit").setAttribute("aria-expanded", "false");
   recordP2POutcome(me, transport?.mode !== "server", wasActive && !live, st);
   const button = element<HTMLButtonElement>("#drop");
-  button.disabled = false;
+  element("#startup-retry").hidden = true;
+  button.disabled = ["saving", "retrying save"].includes(me.Status);
   button.textContent = me.Status === "ready" ? "Drop in" : "Drop again";
   element("#medals").textContent = [
     f.Runs ? "★ First escape" : "",
@@ -164,8 +188,11 @@ function refreshLobby(
   ]
     .filter(Boolean)
     .join("   ");
+  if (me.Status === "ready" && me.Report) {
+    element("#info").textContent = recoveryNotice(me.Report, f);
+  }
   if (!live && me.Status !== "ready") {
-    element("h1").textContent = me.Status;
+    element("h1").textContent = resultTitle(f);
     element("#info").textContent = report(f);
   }
 }
@@ -176,20 +203,31 @@ function updateLiveBars(f: Frame, live: boolean) {
     vitals(f);
     updateTouch(f);
   }
-  const rope = me.Anchor ? "  /  ROPE " + Math.round(me.Length) : "";
+  const rope =
+    me.Tail && !me.OnRope
+      ? "  /  Move to rope"
+      : me.Anchor
+        ? "  /  ROPE " +
+          Math.round(me.Length) +
+          (me.Grapple ? "" : " · Release to detach")
+        : "";
   label(
     "#route",
-    live ? "◆ " + me.Cargo + "   /   " + objective(f) + rope : "",
+    live
+      ? ["◆ " + me.Cargo, objective(f) + rope, f.Real ? cargo(me.Parts) : ""]
+          .filter(Boolean)
+          .join(" / ")
+      : "",
   );
   pack(f);
   label("#tracker", live ? tracker(f) : "");
-  let warn = "";
-  if (live && me.Hunter) {
-    warn = "HUNTER  /  DODGE OR FIRE";
-  } else if (live && me.Cores) {
-    warn = "CORE TRACKED";
-  }
-  label("#warning", warn);
+  updateElements(f, live);
+  label("#warning", live ? warning(f) || coreWarning(f) : "");
+  label("#recovery", live ? recoveryAlert(f) : "");
+  const weather = element("#condition");
+  label("#condition", live ? forecast(f) : "");
+  weather.classList.toggle("urgent", !!f.Tremor);
+  weather.classList.toggle("storm", f.Condition === "blizzard");
 }
 
 export function updateHud(
@@ -210,8 +248,14 @@ export function updateHud(
     live && performance.now() < st.hurtUntil,
   );
   document.body.classList.toggle("live", live);
+  if (live || watching) {
+    document.body.classList.toggle("real", f.Real);
+  }
   document.body.classList.toggle("watching", watching);
-  document.body.classList.toggle("low", live && me.Y - origin.Y > 70);
+  document.body.classList.toggle(
+    "low",
+    live && me.Y - origin.Y > lowDepthTiles,
+  );
   updateHeader(f, transport?.mode !== "server");
   updateLiveBars(f, live);
   spectate.sync(f);

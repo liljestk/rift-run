@@ -35,6 +35,7 @@ function makeRows(groundByCol) {
 function makeFrame(pilot, overrides = {}) {
   return {
     Seed: 42,
+    Hz: 30,
     Origin: { X: 0, Y: 0 },
     Rows: makeRows(() => 12),
     ID: "me",
@@ -174,6 +175,18 @@ test("createPilotRig selects locomotion states accurately", () => {
   t += 16;
   pose = rig.update(makeFrame(p), "me", p, t, { X: p.X + 8, Y: p.Y });
   assert.equal(pose.state, "extract");
+
+  // Real mode uses scaled walk/run thresholds
+  const realRig = createPilotRig();
+  const rp = makePilot();
+  let rt = 1000;
+  realRig.update(makeFrame(rp, { Real: true }), "me", rp, rt, null);
+  for (let i = 0; i < 8; i++) {
+    rt += 16;
+    rp.X += 0.27; // ~16.8 tiles/s (Real sprint)
+    pose = realRig.update(makeFrame(rp, { Real: true }), "me", rp, rt, null);
+  }
+  assert.equal(pose.state, "run");
 });
 
 test("touchdown triggers landing compression that recovers over time", () => {

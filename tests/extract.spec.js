@@ -1,7 +1,8 @@
 // Real input goes through the Go room, profile store and lobby.
 import { test, expect } from "@playwright/test";
-test("loot, extract, spend, and reconnect", async ({ page }, info) => {
+test("loot, rank up, pin a goal and reconnect", async ({ page }, info) => {
   await page.goto("/");
+  await page.getByText("Real", { exact: true }).click();
   await page.getByRole("button", { name: /Drop in/ }).click();
   await expect(page.locator("aside")).toContainText("HP");
   for (const key of ["f", "e", "Shift", "d"]) {
@@ -9,18 +10,37 @@ test("loot, extract, spend, and reconnect", async ({ page }, info) => {
   }
   await expect(page.locator("#tracker")).toContainText("Extract for");
   await page.screenshot({ path: info.outputPath("route.png") });
-  await expect(page.locator("h1")).toHaveText("banked", { timeout: 9000 });
+  await expect(page.locator("h1")).toHaveText("banked", { timeout: 18000 });
   await expect(page.locator("#debrief")).toBeVisible();
   await expect(page.locator("#debrief")).toContainText("Extraction Status");
   await expect(page.locator("#debrief")).toContainText("Amber Banked");
   for (const key of ["f", "e", "Shift", "d"]) {
     await page.keyboard.up(key);
   }
-  await page.getByRole("button", { name: "Shop" }).click();
-  await page.getByRole("button", { name: /Nova · Common/ }).click();
-  await expect(page.locator("#market button").nth(1)).toContainText("Owned 1");
-  await page.getByRole("button", { name: /Helmet/ }).click();
-  await expect(page.locator("#plates button").first()).toContainText("Owned 1");
+  await expect(page.locator("#debrief")).toContainText("Level up");
+  await expect(page.locator("#debrief")).toContainText("1 scrap");
+  await expect(page.locator("#debrief")).toContainText("XP sources");
+  await page.locator("#debrief button").click();
+  await expect(page.locator("#bench")).toBeVisible();
+  await page.getByLabel("Research project").selectOption("20");
+  await page.getByLabel("Blueprint").selectOption("a6");
+  await page.getByRole("button", { name: "Workshop", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Research · 1 Core/ }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Pin goal" }).click();
+  await expect(page.getByRole("button", { name: "Unpin" })).toBeVisible();
+  await page.reload();
+  await page.getByText("Real", { exact: true }).click();
+  await expect(page.locator("#rank")).toContainText("Pinned · Common Vest");
+  await page.getByRole("button", { name: "Loadout" }).click();
+  await expect(page.locator("#Gear input:enabled")).toHaveCount(1);
+  await expect(page.locator("#Gear")).toContainText("Pocket Riot research");
+});
+
+test("Fast offers free temporary gear and terrain effects", async ({
+  page,
+}, info) => {
   let shards = false;
   page.on("websocket", (socket) =>
     socket.on("framereceived", ({ payload }) => {
@@ -29,11 +49,9 @@ test("loot, extract, spend, and reconnect", async ({ page }, info) => {
       }
     }),
   );
-  await page.reload();
+  await page.goto("/");
   await page.getByRole("button", { name: "Loadout" }).click();
-  await expect(page.locator("#Gear input:enabled")).toHaveCount(4);
-  await expect(page.locator("#Gear input").nth(3)).toBeEnabled();
-  await page.locator("#Gear label").nth(3).click();
+  await page.getByRole("radio", { name: /Nova/ }).check();
   await page.getByLabel("Helmet").selectOption("1");
   await page.getByRole("button", { name: /Drop in/ }).click();
   await expect(page.locator("#shield")).toHaveText("Armor 12");

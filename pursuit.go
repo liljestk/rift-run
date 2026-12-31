@@ -7,13 +7,17 @@ import (
 )
 
 const (
-	coreValue    = 5
-	chargeTicks  = 24
-	diveTicks    = 13
-	pursuitDelay = hz * 2
-	dashDelay    = hz * 3
-	dashTicks    = 5
-	hunterDamage = 25
+	coreValue            = 5
+	chargeTicks          = 24
+	diveTicks            = 13
+	pursuitDelay         = hz * 2
+	dashDelay            = hz * 3
+	dashTicks            = 5
+	hunterDamage         = 25
+	hunterBaseHP         = 16
+	hunterStepHP         = 10
+	hunterMaxHP          = 48
+	maxHunterRewardKills = 3
 )
 
 type Hunter struct {
@@ -21,17 +25,20 @@ type Hunter struct {
 	Target   Point
 	Charge   int
 	Dive     int
+	HP       int `json:",omitempty"`
 	velocity Point
 }
 
 type pursuit struct {
-	Cores   int
-	Hunter  *Hunter
-	Dash    int
-	Evade   int
-	Kills   int
-	delay   int
-	pressed bool
+	Jammed      bool `json:",omitempty"`
+	Cores       int
+	Hunter      *Hunter
+	Dash        int
+	Evade       int
+	Kills       int
+	hunterKills int
+	delay       int
+	pressed     bool
 }
 
 func (r *Raid) takeCores(p *Pilot) {
@@ -39,8 +46,7 @@ func (r *Raid) takeCores(p *Pilot) {
 		if p.distance(core) > 3 || r.solid(core.X, core.Y) {
 			return false
 		}
-		p.Cores++
-		p.Cargo += coreValue
+		p.receiveCores(1, r.Real)
 		return true
 	})
 }
@@ -68,8 +74,8 @@ func (p *Pilot) dash() {
 	p.Grounded = false
 }
 
-func (p *Pilot) pursue() {
-	if p.Cores == 0 {
+func (p *Pilot) pursue(worldWidth int) {
+	if p.Cores == 0 || p.Jammed {
 		return
 	}
 	if p.delay > 0 {
@@ -78,11 +84,12 @@ func (p *Pilot) pursue() {
 	}
 	if p.Hunter == nil {
 		side := 1.
-		if p.X > width-36 {
+		if p.X > float64(worldWidth-36) {
 			side = -1
 		}
 		spawn := Point{p.X + side*30, max(2, p.Y-17)}
-		p.Hunter = &Hunter{Point: spawn, Charge: chargeTicks, Target: p.Point}
+		hp := min(hunterMaxHP, hunterBaseHP+p.hunterKills*hunterStepHP)
+		p.Hunter = &Hunter{Point: spawn, Charge: chargeTicks, Target: p.Point, HP: hp}
 		return
 	}
 	h := p.Hunter
@@ -122,16 +129,48 @@ func (h *Hunter) sweep(p *Pilot) bool {
 }
 
 func (r *Raid) intercept(source *Pilot, hit Point) bool {
+	return r.interceptWith(source, hit, tools[source.Gear].Effect)
+}
+
+func (r *Raid) interceptWith(source *Pilot, hit Point, effect string) bool {
+	dmg := hunterBaseHP
+	if source != nil && source.Gear >= 0 && source.Gear < len(tools) {
+		dmg = max(hunterBaseHP, tools[source.Gear].Damage)
+	}
 	for _, p := range r.Players {
 		if p.Status != "live" || p.Hunter == nil || hit.distance(p.Hunter.Point) > 2.6 {
 			continue
 		}
-		p.Hunter = nil
-		p.delay = pursuitDelay * 2
-		r.onKill(source, hit)
+		r.hitHunter(source, p, dmg, hit, effect)
 		return true
 	}
 	return false
+}
+
+// hitHunter damages an active hunter. Beyond maxHunterRewardKills interceptions
+// per expedition, shooting hunters still defends the pilot and resets Dash,
+// but stops paying Real XP or weapon kill perks so camping exits cannot farm.
+func (r *Raid) hitHunter(source, target *Pilot, dmg int, at Point, effect string) bool {
+	if target.Hunter == nil {
+		return false
+	}
+	target.Hunter.HP -= max(1, dmg)
+	if target.Hunter.HP > 0 {
+		return false
+	}
+	target.Hunter = nil
+	target.delay = pursuitDelay * 2
+	target.hunterKills++
+	if source == nil || source.Status != "live" || source.HP <= 0 {
+		return true
+	}
+	if target.hunterKills <= maxHunterRewardKills {
+		r.killEffect(source, at, effect)
+	} else {
+		source.reward()
+		source.record.HunterExcess++
+	}
+	return true
 }
 
 func (p *Pilot) reward() {

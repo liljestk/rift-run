@@ -2,6 +2,10 @@
 export const scale = 6;
 export const width = 960;
 export const height = 540;
+export const camTilesW = 156;
+export const camTilesH = 87.75;
+export const camWidth = camTilesW * scale;
+export const camHeight = camTilesH * scale;
 export function surface() {
   const canvas = document.createElement("canvas");
   canvas.width = width;

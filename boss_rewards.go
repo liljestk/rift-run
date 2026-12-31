@@ -45,9 +45,10 @@ func (r *Raid) contributors() ([]string, int, string) {
 }
 
 func (r *Raid) bossWreck(at Point) {
-	rng := rand.New(rand.NewPCG(r.Seed, 2))
+	rng := rand.New(rand.NewPCG(r.Seed, bossLootStream))
 	ids, total, top := r.contributors()
 	for _, id := range ids {
+		r.Players[id].credits.guardian = true
 		r.bossShare(r.Players[id], float64(r.bossDamage[id])/float64(total), id == top, rng)
 	}
 	r.bossDamage = nil
@@ -67,17 +68,18 @@ func (r *Raid) bossGear(grade int, rng *rand.Rand) int {
 	if len(r.rotation) > 0 {
 		family = (r.rotation[rng.IntN(len(r.rotation))] - legacy) / (patterns * perks)
 	}
-	return legacy + (family*patterns+grade)*perks + rng.IntN(perks)
+	return legacy + (family*patterns+r.rewardGrade(grade))*perks + rng.IntN(perks)
 }
 
 func (r *Raid) bossCache(c Cache) {
 	if len(r.Caches) < maxDrops {
+		c.ref = r.newCopy()
 		r.Caches = append(r.Caches, c)
 	}
 }
 
 func (r *Raid) bossPlate(at Point, slot, grade int) {
-	id := slot*5 + grade
+	id := armorID(slot, r.rewardGrade(grade-1)+1)
 	r.bossCache(Cache{Point: at, Gear: -1, Armor: id, Strength: armorShop[id-1].Strength})
 }
 
@@ -90,8 +92,8 @@ func (r *Raid) bossShare(p *Pilot, share float64, top bool, rng *rand.Rand) {
 	if top || share >= .4 {
 		cores++
 	}
-	p.Cores += cores
-	p.Cargo += cores*coreValue + max(2, int(math.Round(pool*share)))
+	p.receiveCores(cores, r.Real)
+	p.Cargo += max(2, int(math.Round(pool*share)))
 	p.reward()
 	grade := 2
 	if top || share >= .35 {
@@ -100,8 +102,8 @@ func (r *Raid) bossShare(p *Pilot, share float64, top bool, rng *rand.Rand) {
 		grade = 3
 	}
 	gear := r.bossGear(grade, rng)
-	if len(p.Bag) < bagLimit {
-		p.pack(gear, nil)
+	if p.packSize() < bagLimit {
+		p.takeWeapon(Cache{Gear: gear, ref: r.newCopy()})
 		p.Finds++
 	} else {
 		r.bossCache(Cache{Point: p.Point, Gear: gear})

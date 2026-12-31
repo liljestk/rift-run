@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "cavernOffset": 44,
+  "floorMargin": 8,
+  "worms": {
+    "count": 3,
+    "minSteps": 140,
+    "maxSteps": 220,
+    "stepX": 1.6,
+    "stepY": 0.9,
+    "turnRate": 0.7,
+    "minRadius": 2,
+    "maxRadius": 4,
+    "pockets": 4,
+    "pocketMinX": 6,
+    "pocketMaxX": 14,
+    "pocketMinY": 4,
+    "pocketMaxY": 8,
+    "orePerWorm": 4,
+    "oreStride": 37
+  },
+  "cabin": {
+    "width": 15,
+    "height": 8,
+    "amber": 4,
+    "minSolidShare": 0.7,
+    "doorHeight": 3,
+    "passageLength": 7,
+    "torchInsetX": 2,
+    "torchInsetY": 2
+  },
+  "lighting": {
+    "fadeRows": 20,
+    "tintRows": 70,
+    "darkRows": 50,
+    "maxDarkness": 0.5,
+    "wallShadowAlpha": 0.84,
+    "rockTintAlpha": 0.33,
+    "soilDepth": 4,
+    "soilTopAlpha": 0.55,
+    "soilFadeAlpha": 0.3,
+    "pilotLight": 15,
+    "torchLight": 11,
+    "coreLight": 8,
+    "torchGlowAlpha": 0.4,
+    "torchStem": "#3a2a1e",
+    "flickerSpeed": 0.013,
+    "flickerAmount": 0.15
+  },
+  "biomes": {
+    "alpine": {
+      "soil": "#6b5a4a",
+      "mineral": "#a8ecff",
+      "torch": "#d4ecff",
+      "dark": "#05080f",
+      "pocketTorches": 1,
+      "radiusBonus": 0
+    },
+    "cavern": {
+      "soil": "#2f5a4c",
+      "mineral": "#7dffd4",
+      "torch": "#62ffd2",
+      "dark": "#020a0b",
+      "pocketTorches": 2,
+      "radiusBonus": 1
+    },
+    "canyon": {
+      "soil": "#8a5a35",
+      "mineral": "#ffd27a",
+      "torch": "#ffcf7a",
+      "dark": "#0c0704",
+      "pocketTorches": 1,
+      "radiusBonus": 0
+    },
+    "volcanic": {
+      "soil": "#4a2a22",
+      "mineral": "#ff8a4a",
+      "torch": "#ff9a3c",
+      "dark": "#0d0402",
+      "pocketTorches": 2,
+      "radiusBonus": 0
+    },
+    "ruins": {
+      "soil": "#5b5446",
+      "mineral": "#d8b8ff",
+      "torch": "#ffd9a0",
+      "dark": "#07060a",
+      "pocketTorches": 2,
+      "radiusBonus": 0
+    }
+  }
+}

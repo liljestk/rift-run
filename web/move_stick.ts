@@ -46,22 +46,23 @@ function vertical(api: TouchAPI) {
 
 const stickKeys = ["KeyA", "KeyD", "KeyW", "KeyS", "ShiftLeft"];
 
+type StickBox = { cx: number; cy: number; lim: number };
+
 function applyStick(
-  pad: HTMLElement,
+  box: StickBox,
   nub: HTMLElement,
   e: PointerEvent,
   api: TouchAPI,
   gesture: ReturnType<typeof vertical>,
 ) {
-  const r = pad.getBoundingClientRect();
-  const dx = e.clientX - (r.left + r.width / 2);
-  const dy = e.clientY - (r.top + r.height / 2);
-  const lim = r.width * 0.4;
+  const dx = e.clientX - box.cx;
+  const dy = e.clientY - box.cy;
+  const lim = box.lim;
   const dist = Math.hypot(dx, dy);
   const clamped = Math.min(dist, lim);
   const nx = dist ? (dx / dist) * clamped : 0;
   const ny = dist ? (dy / dist) * clamped : 0;
-  nub.style.transform = `translate(${nx}px, ${ny}px)`;
+  nub.style.transform = `translate3d(${nx}px,${ny}px,0)`;
   for (const k of stickKeys) {
     api.keys.delete(k);
   }
@@ -89,6 +90,7 @@ export function wireStick(pad: HTMLElement, nub: HTMLElement, api: TouchAPI) {
   zone.append(pad);
   const gesture = vertical(api);
   let id = -1;
+  let stickBox: StickBox = { cx: 0, cy: 0, lim: 40 };
   const reset = () => {
     id = -1;
     gesture.stop();
@@ -113,13 +115,18 @@ export function wireStick(pad: HTMLElement, nub: HTMLElement, api: TouchAPI) {
     const box = pad.getBoundingClientRect();
     const x = e.clientX - box.left - box.width / 2;
     const y = e.clientY - box.top - box.height / 2;
-    pad.style.transform = `translate(${x}px,${y}px)`;
+    pad.style.transform = `translate3d(${x}px,${y}px,0)`;
+    stickBox = {
+      cx: e.clientX,
+      cy: e.clientY,
+      lim: Math.max(1, box.width * 0.4),
+    };
     zone.classList.add("moving");
-    applyStick(pad, nub, e, api, gesture);
+    applyStick(stickBox, nub, e, api, gesture);
   };
   zone.onpointermove = (e) => {
     if (e.pointerId === id) {
-      applyStick(pad, nub, e, api, gesture);
+      applyStick(stickBox, nub, e, api, gesture);
     }
   };
   zone.onpointerup = (e) => {

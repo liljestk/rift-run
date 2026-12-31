@@ -12,7 +12,7 @@ func TestCore(t *testing.T) {
 	if p.Cores != 1 || p.Bonus != contracts[2].Bonus || p.Cargo != coreValue {
 		t.Fatal(p)
 	}
-	p.pursue()
+	p.pursue(r.W)
 	r.Players["1"] = &p
 	p.Dash = 30
 	if !r.intercept(&p, p.Hunter.Point) || p.Hunter != nil || p.Dash != 0 || p.Kills != 1 {
@@ -21,12 +21,13 @@ func TestCore(t *testing.T) {
 }
 
 func TestDive(t *testing.T) {
+	r := newRaid(9)
 	for _, dodge := range []bool{false, true} {
 		p := deploy(Input{}, Profile{})
 		p.Cores = 1
-		p.pursue()
+		p.pursue(r.W)
 		for range chargeTicks {
-			p.pursue()
+			p.pursue(r.W)
 		}
 		if p.Hunter.Dive != diveTicks {
 			t.Fatal("missing dive")
@@ -35,7 +36,7 @@ func TestDive(t *testing.T) {
 			p.Evade = 1
 		}
 		for range diveTicks {
-			p.pursue()
+			p.pursue(r.W)
 		}
 		if (p.HP == 100) != dodge {
 			t.Fatal(dodge, p)

@@ -123,6 +123,11 @@ body.touch {
 #pad-actions [data-key="KeyQ"] {
   align-self: end;
 }
+#pad-actions .digging,
+#pad-actions:has(.digging) #aim-pad {
+  background: #915415ed;
+  border-color: #ffda85;
+}
 #aim-pad {
   width: 100%;
   aspect-ratio: 1;
@@ -206,6 +211,19 @@ body.touch {
 }
 .tbtn[data-key="KeyE"] svg {
   width: 22px;
+}
+.tbtn[data-key="KeyE"].station:not(.on) {
+  border-color: #ffd677;
+  background: #593717ed;
+  color: #ffe599;
+}
+.tbtn[data-key="KeyE"].on {
+  color: #102139;
+  background: #ffda7c;
+  border-color: #fff3bd;
+}
+.tbtn[data-key="KeyE"].on svg {
+  filter: none;
 }
 @media (orientation: portrait) {
   #move-zone {

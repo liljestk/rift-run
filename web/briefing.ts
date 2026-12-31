@@ -1,32 +1,17 @@
 // Server-supplied catalog, drop choices and live contract progress.
-import { total } from "./armor";
-import { magazine } from "./discovery";
-import type { Frame } from "./scene";
+import { utility, weaponList, chooseHook } from "./loadout";
+import { needed, onlineCatalog, type Recipe } from "./rank";
+import { prizeDetail } from "./events";
+import { changeWorld, summary } from "./mission_brief";
+import { armor, chooseOutfit } from "./armor";
+
+import type { Frame, RunReport } from "./scene";
+
 import "./briefing.css";
 import "./store.css";
-type Item = {
-  Kind: string;
-  Blast: number;
-  Damage: number;
-  Clip: number;
-  Reload: number;
-  Grade: string;
-  Price: number;
-  Name: string;
-  Detail: string;
-  Color: string;
-  Reach: number;
-};
-export type Catalog = {
-  Contracts: { Name: string; Goal: string; Target: number; Bonus: number }[];
-  Tools: Item[];
-  Suits: { Name: string; Detail: string }[];
-  Earned: number;
-  Stash: number[];
-
-  Completed: number;
-};
-export const selection = { Mode: 0, Mission: 0, Gear: 0, Suit: 0 };
+export type { Catalog } from "./catalog";
+export const selection = { Rules: 0, Mode: 0, Mission: 0, Gear: 0, Suit: 0 };
+const weapons = [0, 0];
 function group(
   key: keyof typeof selection,
   entries: string[][],
@@ -38,7 +23,15 @@ function group(
   }
   box.replaceChildren();
   entries.forEach(([name, detail, badge], i) => {
-    if (stash && i >= 4 && !stash[i]) {
+    if (
+      stash &&
+      selection.Rules === 1 &&
+      i === 1 &&
+      document.body.classList.contains("handgun")
+    ) {
+      return;
+    }
+    if (stash && i >= 2 && !stash[i]) {
       return;
     }
     const label = document.createElement("label");
@@ -50,9 +43,14 @@ function group(
     input.type = "radio";
     input.name = key;
     input.checked = selection[key] === i;
-    input.disabled = Boolean(stash && i >= 2 && !stash[i]);
+    input.disabled = Boolean(
+      stash && i >= 2 && (!stash[i] || entries[i][4] === "locked"),
+    );
     input.onchange = () => {
       selection[key] = i;
+      if (key === "Gear") {
+        weapons[selection.Rules] = i;
+      }
     };
     const title = document.createElement("strong");
     title.textContent = name;
@@ -65,31 +63,104 @@ function group(
   });
 }
 
-function summary(f: Frame) {
-  const node = document.getElementById("outfit");
-  if (node) {
-    node.textContent =
-      f.Tools[selection.Gear].Name +
-      "  /  " +
-      f.Suits[selection.Suit].Name +
-      "  /  " +
-      total(f) +
-      " armor · Change in Loadout";
+export function starterKit(f: Frame) {
+  selection.Rules = 1;
+  weapons[1] = 0;
+  chooseHook(false);
+  chooseOutfit(f, 1);
+  armor.fill(0);
+  prepare(f);
+  document.querySelector<HTMLButtonElement>('#tabs [value="raid"]')?.click();
+}
+export function equipRecipe(f: Frame, r: Recipe) {
+  selection.Rules = 1;
+  chooseOutfit(f, 1);
+  if (r.Kind === "armor") {
+    armor[f.ArmorShop[r.Item - 1].Slot] = r.Item;
   }
+  if (r.Kind === "weapon") {
+    weapons[1] = r.Item;
+  }
+  if (r.Kind === "hook") {
+    chooseHook(true);
+  }
+  prepare(f);
+  document.querySelector<HTMLButtonElement>('#tabs [value="gear"]')?.click();
+}
+function showWeapons(f: Frame) {
+  chooseOutfit(f, selection.Rules);
+  const real = selection.Rules === 1;
+  const free = !real && onlineCatalog(f);
+  utility(f, real);
+  const counts = weaponList(f, real, () => {
+    weapons[0] = 0;
+    showWeapons(f);
+    summary(f, selection);
+  });
+  const saved = weapons[selection.Rules];
+  selection.Gear =
+    saved < 2 || (counts[saved] && (!real || !needed(f, "w" + saved)))
+      ? saved
+      : 0;
+  const items = f.Tools.slice(0, f.Stash.length);
+  if (selection.Rules === 1 && f.RealStarter !== undefined) {
+    items[0] = f.Tools[f.RealStarter];
+    if (selection.Gear === 1) {
+      selection.Gear = 0;
+    }
+  }
+  group(
+    "Gear",
+    items.map((v, i) => {
+      const lock = real && i >= 2 ? needed(f, "w" + i) : "";
+      const state = lock ? "locked" : "";
+      return [
+        v.Name,
+        lock ? "Requires " + lock : v.Detail + " · " + v.Grade,
+        i < 2 || free ? "Free" : "× " + counts[i],
+        v.Color,
+        state,
+      ];
+    }),
+    counts,
+  );
 }
 export function prepare(f: Frame) {
-  if (selection.Gear >= 2 && !f.Stash[selection.Gear]) {
-    selection.Gear = 0;
-  }
-  group("Mode", [
-    ["Frontier", "Spread out · Shelters & bases", "4m"],
-    ["Vault Run", "Race to the center · Return to edge", "90s"],
+  group("Rules", [
+    ["Fast", "Long rope · Dash", ""],
+    [
+      "Real",
+      f.RealStarter === undefined
+        ? "Short rope · Climb"
+        : "Handgun · Climbing rope",
+      "",
+    ],
   ]);
+  group(
+    "Mode",
+    f.Formats.map(({ Name, Seconds }, i) => [
+      Name,
+      i === 0
+        ? "Spread out · Shelters & bases"
+        : "Race to the center · Return to edge",
+      Seconds >= 120 && Seconds % 60 === 0 ? Seconds / 60 + "m" : Seconds + "s",
+    ]),
+  );
   const box = document.getElementById("board");
   if (box) {
-    box.onchange = () => summary(f);
+    box.onchange = (event) => {
+      if (!(event.target instanceof HTMLInputElement)) {
+        return;
+      }
+      if (event.target.name === "Mode") {
+        changeWorld(f, selection);
+      }
+      if (event.target.name === "Rules") {
+        showWeapons(f);
+      }
+      summary(f, selection);
+    };
   }
-  summary(f);
   group(
     "Mission",
     f.Contracts.map((v, i) => [
@@ -98,74 +169,58 @@ export function prepare(f: Frame) {
       "+" + v.Bonus + " ◆",
     ]),
   );
-  group(
-    "Gear",
-    f.Tools.map((v, i) => [
-      v.Name,
-      v.Detail + " · " + v.Grade,
-      i < 2 ? "Loaner" : "× " + f.Stash[i],
-      v.Color,
-    ]),
-    f.Stash,
-  );
+  showWeapons(f);
   group(
     "Suit",
     f.Suits.map((v) => [v.Name, v.Detail, ""]),
   );
+  summary(f, selection);
 }
 
 export function report(f: Frame) {
   const me = f.Players[f.ID];
-  if (me.Status === "closing") {
-    return "Extraction is closing. Try again when the next world opens.";
+  if (me.Status === "saving") {
+    return "Saving your run…";
+  }
+  if (me.Status === "retrying save") {
+    return "Save failed. The server will retry automatically.";
   }
   if (me.Status === "save failed") {
-    return "Profile save failed. Check local storage.";
+    return "Profile save failed on the server. Try again.";
+  }
+  if (document.body.classList.contains("p2p")) {
+    return "Local stats only. Gear lasts one run.";
+  }
+  if (!f.Real) {
+    return "+" + (me.Report?.XP ?? 0) + " XP · Your gear is safe.";
   }
   if (me.Status !== "banked") {
-    return "You lost your pack. Gear left in your stash is safe.";
+    return "You lost what you carried. Your bank and stored gear are safe.";
   }
-  const finds = (me.Bag ?? []).map((id) => f.Tools[id].Name);
+  if (me.Report?.Retreat) {
+    return "Gear returned · 0 XP · Recover loot or complete an objective to earn an escape.";
+  }
   const reward = me.Cargo + " amber + " + me.Bonus + " contract bonus.";
-  return (
-    reward + (finds.length ? " Recovered " + finds.join(" and ") + "." : "")
-  );
+  const research = me.Cores > 0 ? " Spend Cores in the Workshop." : "";
+  return reward + research;
 }
 
-export function tracker(f: Frame) {
-  const me = f.Players[f.ID];
-  const task = f.Contracts[me.Mission];
-  const status = me.Bonus
-    ? "Extract for +" + me.Bonus + " ◆"
-    : task.Goal + " " + me.Progress + "/" + task.Target;
-  const dash = me.Dash ? " " + Math.ceil(me.Dash / f.Hz) + "s" : " ready";
-  if (document.body.classList.contains("touch")) {
-    return status;
+export function recoveryNotice(rep: RunReport, f: Frame) {
+  if (rep.Retreat) {
+    return "Withdrawal saved · Gear returned · 0 XP";
+  }
+  if (rep.Claim) {
+    return "Prize recovered · " + prizeDetail(f, rep.Claim.Reward);
+  }
+  if (rep.Outcome === "interrupted") {
+    return "Raid interrupted by a restart. Your original loadout is safe.";
+  }
+  if (rep.Outcome === "extracted") {
+    const gain = rep.XP ? rep.XP + " XP" : rep.Amber + rep.Bonus + " amber";
+    return "Extraction recovered after restart. You earned " + gain + ".";
   }
   return (
-    status +
-    "   /   " +
-    f.Tools[me.Gear].Name +
-    " · " +
-    magazine(f) +
-    "  [" +
-    (me.Bag?.length ?? 0) +
-    "/8] " +
-    "   /   Q dash" +
-    dash
+    "Last run recovered after restart. " +
+    (rep.XP ? "You earned " + rep.XP + " XP." : "No loot extracted.")
   );
-}
-
-export function objective(f: Frame) {
-  const me = f.Players[f.ID];
-  if (!me.Cargo && !me.Bag?.length && !me.Armor.some(Boolean)) {
-    return "Find amber";
-  }
-  if (Math.hypot(me.X - f.Exit.X, me.Y - f.Exit.Y) >= 8) {
-    return "Reach extraction";
-  }
-  const action = document.body.classList.contains("touch")
-    ? "Hold exit "
-    : "Hold E  ";
-  return action + Math.floor((100 * me.Hold) / f.HoldTicks) + "%";
 }

@@ -6,14 +6,20 @@ import (
 	"testing"
 )
 
-func BenchmarkFrontier(b *testing.B) {
-	h := hub{raid: newRaid(42), clients: make(map[string]*session)}
+func BenchmarkFrontier(b *testing.B) { benchPilots(b, false) }
+func BenchmarkElements(b *testing.B) { benchPilots(b, true) }
+func benchPilots(b *testing.B, elements bool) {
+	h := hub{store: testLedger(b), pool: newRooms(42), clients: make(map[string]*session)}
 	for i := range capacity {
 		id := strconv.Itoa(i)
-		s := &session{id: id}
+		s := &session{id: id, key: id}
 		h.clients[id] = s
-		h.raid.Players[id] = &Pilot{Status: "ready"}
-		h.command(s, Input{Join: true, Fire: true, Aim: Point{float64(spawnX + i*district + 50), spawnY}})
+		h.pool.lobby.Players[id] = &Pilot{Status: "ready"}
+		h.command(s, Input{Join: true, Fire: true, Posting: news(h.currentTime()).Current.ID,
+			Aim: Point{float64(spawnX + i%defaultDistricts*district + 50), spawnY}})
+		if elements {
+			h.roomFor(s).Players[id].input.Element = 1 + i%4
+		}
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

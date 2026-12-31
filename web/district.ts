@@ -3,13 +3,61 @@ import { scale } from "./art";
 import { biomes, biomeAt } from "./biomes";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
+export type Landmark = Point & {
+  ID: string;
+  Name: string;
+  Hint: string;
+  Action: string;
+  Bit: number;
+  Panel: Point;
+  Backup?: Point;
+  Cuts?: Point[];
+};
 export type District = {
+  CompletedSites?: number;
+  FallenSites?: number;
+  Action?: Point & {
+    Label: string;
+    Ticks: number;
+    Total: number;
+    Amber: number;
+  };
+  Chart?: { Name: string; Sites: Landmark[] }[];
   Sites: (Point & { Base: boolean })[] | null;
   Compact: boolean;
   Biomes?: string[];
   Online: number;
   Materials: string[];
 };
+
+function landmarkSigns(c: Paint, f: Frame) {
+  for (const area of f.Chart ?? []) {
+    for (const site of area.Sites) {
+      const down = (f.FallenSites ?? 0) & site.Bit;
+      const panel = down && site.Backup ? site.Backup : (site.Panel ?? site);
+      const x = (panel.X - f.Origin.X) * scale;
+      const y = (panel.Y - f.Origin.Y) * scale;
+      if (x < -100 || x > 1060 || y < 0 || y > 600) {
+        continue;
+      }
+      c.save();
+      c.translate(x, y - 38);
+      c.font = '600 11px "IBM Plex Mono",monospace';
+      c.textAlign = "center";
+      const name = site.Name.toUpperCase();
+      const span = c.measureText(name).width / 2 + 12;
+      c.fillStyle = "#142a37";
+      c.fillRect(-span, -13, span * 2, 20);
+      c.fillStyle = "#f4be5c";
+      c.fillRect(-span, -13, 4, 20);
+      c.fillText(name, 1, 1);
+      c.fillStyle = "#1d313e";
+      c.fillRect(-span + 4, 7, 3, 39);
+      c.fillRect(span - 7, 7, 3, 39);
+      c.restore();
+    }
+  }
+}
 
 export function interiors(c: Paint, f: Frame) {
   for (const site of f.Sites ?? []) {
@@ -48,22 +96,33 @@ export function interiors(c: Paint, f: Frame) {
     );
     c.restore();
   }
+  landmarkSigns(c, f);
 }
 
 export function materials(c: Paint, f: Frame) {
   const style = biomes[biomeAt(f)];
-  f.Materials.forEach((row, y) => {
-    for (const run of row.matchAll(/a+|s+|b+/g)) {
-      const x = run.index * scale;
-      const w = run[0].length * scale;
-      const kind = run[0][0];
+  for (let y = 0; y < f.Materials.length; y++) {
+    const row = f.Materials[y];
+    const py = y * scale;
+    let x = 0;
+    while (x < row.length) {
+      const ch = row.charCodeAt(x);
+      if (ch !== 97 && ch !== 115 && ch !== 98) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < row.length && row.charCodeAt(x) === ch) {
+        x++;
+      }
+      const w = (x - start) * scale;
       c.fillStyle =
-        kind === "a" ? style.sand : kind === "b" ? style.brick : style.cap;
-      c.fillRect(x, y * scale, w, scale);
-      c.fillStyle = kind === "a" ? style.sandEdge : style.capEdge;
-      c.fillRect(x, y * scale, w, 1.3);
+        ch === 97 ? style.sand : ch === 98 ? style.brick : style.cap;
+      c.fillRect(start * scale, py, w, scale);
+      c.fillStyle = ch === 97 ? style.sandEdge : style.capEdge;
+      c.fillRect(start * scale, py, w, 1.3);
     }
-  });
+  }
 }
 
 function detail(c: Paint, w: number, h: number, base: boolean) {

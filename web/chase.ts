@@ -4,6 +4,7 @@ import { light } from "./effects";
 import type { Frame, Point } from "./scene";
 
 export type Challenge = {
+  Jammed?: boolean;
   Hunter: (Point & { Charge: number; Dive: number; Target: Point }) | null;
   Dash: number;
   Evade: number;
@@ -11,6 +12,11 @@ export type Challenge = {
   Kills: number;
   Mission: number;
   Progress: number;
+  Standby?: boolean;
+  Cell?: boolean;
+  Stage?: number;
+  StageDone?: boolean;
+  StageBlocked?: boolean;
   Bonus: number;
   Gear: number;
   Suit: number;
@@ -153,47 +159,47 @@ function drawBuried(
   c.globalAlpha = 1;
 }
 
-function contents(cache: CacheItem, f: Frame) {
-  const plate = f.ArmorShop[cache.Armor - 1];
-  return plate
-    ? { ...plate, Kind: "armor", Detail: "+" + cache.Strength + " armor" }
-    : f.Tools[cache.Gear];
-}
+// Loot identity shared by the world prop and its overlay pip: armor plate or tool, accent color and rarity.
+const plainGrades = ["Common", "Uncommon"];
+const amberColor = "#ffd174";
 
-type ToolInfo = ReturnType<typeof contents>;
+export function cacheLoot(cache: CacheItem, f: Frame) {
+  const tool = f.ArmorShop[cache.Armor - 1] ?? f.Tools[cache.Gear];
+  const color = tool?.Color ?? amberColor;
+  const rare = Boolean(tool?.Grade && !plainGrades.includes(tool.Grade));
+  return { tool, color, rare };
+}
 
 function drawProp(
   c: Paint,
   cache: CacheItem,
-  tool: ToolInfo,
   x: number,
   y: number,
-  color: string,
+  loot: ReturnType<typeof cacheLoot>,
 ) {
+  const { tool, color, rare } = loot;
   if (cache.Drop) {
     drawPack(c, x, y, color);
   } else if (cache.Armor > 0) {
     drawRack(c, x, y, color);
-  } else if (tool?.Grade === "Common" || tool?.Grade === "Uncommon") {
+  } else if (tool?.Grade && plainGrades.includes(tool.Grade)) {
     drawBin(c, x, y, color);
   } else {
     drawCrate(c, x, y, color);
   }
-  const rare = tool?.Grade && !["Common", "Uncommon"].includes(tool.Grade);
   light(c, x, y - 2, rare ? 24 : 14, color, rare ? 0.34 : 0.18);
 }
 
 function drawCache(c: Paint, cache: CacheItem, f: Frame, now: number) {
-  const tool = contents(cache, f);
-  const color = tool?.Color ?? "#ffd174";
+  const loot = cacheLoot(cache, f);
   const x = cache.X * scale;
   const y = cache.Y * scale;
   const row = f.Rows[Math.floor(cache.Y) - f.Origin.Y];
   if (row?.[Math.floor(cache.X) - f.Origin.X] === "#") {
-    drawBuried(c, x, y, color, now);
+    drawBuried(c, x, y, loot.color, now);
     return;
   }
-  drawProp(c, cache, tool, x, y, color);
+  drawProp(c, cache, x, y, loot);
 }
 
 export function encounters(c: Paint, f: Frame, now: number) {

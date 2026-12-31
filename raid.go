@@ -8,12 +8,16 @@ import (
 
 const (
 	hz        = 30
-	duration  = hz * 240
 	holdTicks = hz * 2
 	capacity  = 20
 )
 
 type Input struct {
+	Posting                                                         string
+	Element                                                         int
+	Work, Target, Request                                           string
+	Grapple                                                         bool
+	Real                                                            bool
 	Armor                                                           outfit
 	BuyArmor                                                        int
 	Watch                                                           int
@@ -22,12 +26,20 @@ type Input struct {
 	Select                                                          int
 	Mode, Buy                                                       int
 	Mission, Gear, Suit                                             int
-	Pick, Assist, Climb                                             bool
+	Pick, Assist, Climb, Dig                                        bool
 	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join bool
 	Aim                                                             Point
 }
 type Pilot struct {
+	Mastery   int  `json:",omitempty"`
+	Case      bool `json:",omitempty"`
+	contest   *competition
+	holdingID int
+	work      stationHold
+	copies    *copyBook
 	protection
+	fieldProgress
+	exposureState
 	deathState
 	Name string
 	home Point
@@ -42,10 +54,17 @@ type Pilot struct {
 	cooling int
 }
 type Raid struct {
-	bossDamage map[string]int
+	contest     *competition
+	weather     environment
+	stations    stationState
+	copyPrefix  string
+	copyCounter int
+	peak        int
+	bossDamage  map[string]int
 	dynamics
 	ballistics
 	goreState
+	droneGrid droneIndex
 	World
 	Players   map[string]*Pilot
 	Ticks     int
@@ -57,25 +76,45 @@ func newRaid(seed uint64) *Raid {
 	return room(seed, false)
 }
 func room(seed uint64, compact bool) *Raid {
-	limit := duration
-	if compact {
-		limit = 90 * hz
-	}
-	return &Raid{World: landscape(seed, compact), Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz}
+	return gameRoom(seed, compact, false)
+}
+func gameRoom(seed uint64, compact, real bool) *Raid {
+	return sizedRaid(seed, compact, real, defaultDistricts)
+}
+
+func sizedRaid(seed uint64, compact, real bool, districts int) *Raid {
+	return regionalRaid(seed, roomKey{real, compact, initialTier(real)}, districts)
+}
+func regionalRaid(seed uint64, key roomKey, districts int) *Raid {
+	compact := key.compact
+	limit := formatFor(compact).Seconds * hz
+	world := buildRegion(seed, key, districts)
+	return &Raid{World: world, weather: newEnvironment(world.Seed, compact, limit),
+		Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz}
 }
 
 func (r *Raid) step() {
 	r.Ticks--
+	r.stepWeather()
 	r.stepGore()
 	r.settle()
-	for _, p := range r.Players {
-		r.stepPilot(p)
+	r.markDronesDirty()
+	r.stepExits()
+	r.stepMissions()
+	for _, id := range r.liveIDs() {
+		r.stepPilot(r.Players[id])
 	}
 	r.advanceShots()
 	r.debris()
 	r.updateGates()
 	r.loose()
+	r.markDronesDirty()
 	r.hunt()
+	r.react()
+	r.advanceCase()
+	if len(r.Chart) > 0 && r.Ticks%hz == 0 {
+		r.checkRecovery()
+	}
 	for _, p := range r.Players {
 		if p.Status == "spectating" && r.Ticks <= 0 {
 			p.Status = "lost"
@@ -91,8 +130,9 @@ func (r *Raid) step() {
 		case r.Ticks <= 0:
 			r.recordLoss(p, "timeout")
 			r.drop(p)
-		case p.Hold >= holdTicks:
+		case p.Hold >= holdTicks && r.stillExtracting(p):
 			p.Status = "secured"
+			r.reserveCase(p)
 		}
 	}
 }
@@ -102,25 +142,27 @@ func (r *Raid) stepPilot(p *Pilot) {
 	if p.Status != "live" {
 		return
 	}
+	from, fired := p.Point, p.Fired
 	hpBefore := p.HP
 	if r.extracting(p) {
 		p.vx, p.vy = 0, 0
-		p.Anchor = nil
+		p.releaseRope()
 	} else {
 		p.move(r.World)
 	}
 	if p.HP < hpBefore && p.HP > 0 {
-		r.bleed(p.Point, p.vx*0.6, -1.2, hpBefore-p.HP, false)
+		r.bleed(p, p.vx*0.6, -1.2, hpBefore-p.HP, false)
 	}
 	if p.HP <= 0 {
 		return
 	}
 	r.fire(p)
 	r.collect(p)
+	r.observeReal(p, from, fired)
 	hpBefore = p.HP
-	p.pursue()
+	p.pursue(r.W)
 	if p.HP < hpBefore && p.HP > 0 {
-		r.bleed(p.Point, p.vx*0.8, -0.9, hpBefore-p.HP, false)
+		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
 	}
 }
 
@@ -135,20 +177,17 @@ func axis(plus, minus bool) float64 {
 }
 
 func (r *Raid) collect(p *Pilot) {
+	r.operate(p)
 	r.takeCores(p)
 	r.equipment(p)
 	r.Ore = slices.DeleteFunc(r.Ore, func(o Point) bool {
-		if p.distance(o) > 3 || r.solid(o.X, o.Y) {
+		if math.Abs(o.X-p.X) > 3 || math.Abs(o.Y-p.Y) > 3 || p.distSq(o) > 9 || r.solid(o.X, o.Y) {
 			return false
 		}
 		p.Cargo++
 		return true
 	})
-	if r.extracting(p) {
-		p.Hold++
-	} else {
-		p.Hold = 0
-	}
+	r.holdExit(p)
 }
 
 func (r *Raid) pulse(p *Pilot) {
@@ -156,57 +195,76 @@ func (r *Raid) pulse(p *Pilot) {
 	p.cooling = tool.Interval
 	a := p.input.Aim
 	angle := math.Atan2(a.Y-p.Y, a.X-p.X)
+	cosA, sinA := math.Cos(angle), math.Sin(angle)
 	if tool.Effect == "kick" {
-		p.vx -= .82 * math.Cos(angle)
-		p.vy -= .82 * math.Sin(angle)
+		p.vx -= .82 * cosA
+		p.vy -= .82 * sinA
 	}
+	var last Point
 	for d := 0.; d <= tool.Reach; d += .5 {
-		hit := Point{p.X + d*math.Cos(angle), p.Y + d*math.Sin(angle)}
-		p.Beam = &hit
-		if tool.Base == 3 && (r.trunk(hit) || r.solid(hit.X, hit.Y)) {
-			r.crater(hit, 5)
-			r.blastGates(hit, 6, tool.Damage, true)
+		last = Point{p.X + d*cosA, p.Y + d*sinA}
+		if tool.Base == 3 && (r.trunk(last) || r.solid(last.X, last.Y)) {
+			p.Beam = &last
+			r.craterBy(last, 5, p)
+			nova := tool
+			nova.Blast = gateMinCraterR
+			r.splash(&Shot{Point: last, Gear: p.Gear, owner: p}, 6, nova)
 			return
 		}
-		if r.solid(hit.X, hit.Y) {
-			r.dig(hit)
-
+		if r.solid(last.X, last.Y) {
+			p.Beam = &last
+			r.digBy(last, p)
 			return
 		}
-		if r.strike(p, hit) {
+		if r.strike(p, last, p.Gear) {
+			p.Beam = &last
 			return
 		}
 	}
+	p.Beam = &last
 }
 
-func (r *Raid) strike(source *Pilot, hit Point) bool {
-	if r.intercept(source, hit) {
+func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
+	if r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, tools[gear].Effect) {
 		return true
 	}
-	for i, bot := range r.Drones {
-		if bot.distance(hit) < max(1.3, bot.Radius) {
-			dx, dy := bot.X-source.X, bot.Y-source.Y
-			d := max(0.5, math.Hypot(dx, dy))
-			r.damageDroneImpulse(i, tools[source.Gear].Damage, dx/d*0.9, dy/d*0.9-0.25, source, true)
-			return true
+	hitIdx := -1
+	r.forEachDroneX(hit.X-6, hit.X+6, func(i int, bot *Drone) bool {
+		rad := max(1.3, bot.Radius)
+		if math.Abs(bot.X-hit.X) < rad && math.Abs(bot.Y-hit.Y) < rad && bot.distSq(hit) < rad*rad {
+			hitIdx = i
+			return false
 		}
+		return true
+	})
+	if hitIdx >= 0 {
+		bot := &r.Drones[hitIdx]
+		dx, dy := bot.X-source.X, bot.Y-source.Y
+		d := max(0.5, math.Sqrt(dx*dx+dy*dy))
+		at, kind := bot.Point, bot.Kind
+		killed := r.damageDroneImpulse(hitIdx, tools[gear].Damage, dx/d*0.9, dy/d*0.9-0.25, source, false)
+		if killed && kind != leviathan && !specFor(kind).Neutral {
+			r.killEffect(source, at, tools[gear].Effect)
+		}
+		return true
 	}
 	for _, p := range r.Players {
-		if p != source && p.Status == "live" && p.distance(hit) < 1.8 {
+		if p != source && p.Status == "live" && p.distSq(hit) < 1.8*1.8 {
 			dx, dy := p.X-source.X, p.Y-source.Y
-			d := max(0.5, math.Hypot(dx, dy))
-			r.inflict(p, tools[source.Gear].Damage, dx/d*2.4, dy/d*2.4, "pilot", r.pilotID(source), source.Gear)
+			d := max(0.5, math.Sqrt(dx*dx+dy*dy))
+			r.inflict(p, tools[gear].Damage, dx/d*2.4, dy/d*2.4, "pilot", r.pilotID(source), gear)
 			return true
 		}
 	}
-	if r.hitGate(hit, tools[source.Gear].Damage, tools[source.Gear].Base == 3) {
-		return true
-	}
-	return false
+	return r.hitGate(hit, tools[gear].Damage, tools[gear].Base == 3)
 }
 
 func (r *Raid) extracting(p *Pilot) bool {
-	return len(r.Gates) > 0 && p.input.Use && (p.Cargo > 0 || len(p.Bag) > 0 || p.Armor != (outfit{})) && p.distance(r.nearest(p.Point).Point) < 8
+	return p.input.Use && r.atGate(p)
+}
+
+func (r *Raid) atGate(p *Pilot) bool {
+	return r.exitID(p) != 0
 }
 
 func finished(r *Raid) bool {
@@ -216,20 +274,4 @@ func finished(r *Raid) bool {
 		}
 	}
 	return true
-}
-
-func (r *Raid) start() Point {
-	for _, spot := range r.Starts {
-		occupied := false
-		for _, p := range r.Players {
-			if p.Status == "live" && spot.distance(p.home) < 1 {
-				occupied = true
-				break
-			}
-		}
-		if !occupied {
-			return spot
-		}
-	}
-	return r.Starts[0]
 }

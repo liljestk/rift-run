@@ -15,7 +15,13 @@ const (
 )
 
 type movement struct {
+	Tail           *Point `json:",omitempty"`
 	Anchor         *Point
+	Throw          *Point `json:",omitempty"`
+	OnRope         bool   `json:",omitempty"`
+	target, origin Point
+	flight         int
+	droppedLine    bool
 	Length         float64
 	Grounded       bool
 	Facing         int
@@ -30,14 +36,22 @@ func (p *Pilot) cast(w World) {
 	p.castRay(w, p.input.Aim.X-p.X, p.input.Aim.Y-p.Y)
 }
 
+func (p *Pilot) lineReach(w World) float64 {
+	if p.Grapple {
+		return hookReach
+	}
+	return w.reach()
+}
+
 func (p *Pilot) castRay(w World, dx, dy float64) {
 	d := math.Hypot(dx, dy)
 	if d < .01 {
 		return
 	}
-	for t := .25; t <= hookReach; t += .25 {
+	reach := p.lineReach(w)
+	for t := .25; t <= reach; t += .25 {
 		hit := Point{p.X + t*dx/d, p.Y + t*dy/d}
-		if hit.X < 0 || hit.X >= float64(w.W) || hit.Y < 0 || hit.Y >= float64(w.H) {
+		if !(hit.X >= 0 && hit.X < float64(w.W) && hit.Y >= 0 && hit.Y < float64(w.H)) {
 			return
 		}
 		if !w.solid(hit.X, hit.Y) {
@@ -86,7 +100,11 @@ func (p *Pilot) grapple(w World) {
 
 func (p *Pilot) controls(w World) {
 	in := p.input
-	p.grapple(w)
+	if w.Real && !p.Grapple {
+		p.realRope(w)
+	} else {
+		p.grapple(w)
+	}
 	if p.Grounded {
 		p.grace = 4
 	} else {
@@ -98,9 +116,14 @@ func (p *Pilot) controls(w World) {
 		p.buffer--
 	}
 	p.jumped = in.Jump
-	if p.buffer > 0 && (p.grace > 0 || p.Anchor != nil) {
-		p.vy = min(p.vy, -jumpSpeed)
-		p.Anchor = nil
+	gripping := p.OnRope || ((!w.Real || p.Grapple) && p.Anchor != nil)
+	if p.buffer > 0 && (p.grace > 0 || gripping) {
+		speed := jumpSpeed
+		if w.Real {
+			speed = humanJump
+		}
+		p.vy = min(p.vy, -speed)
+		p.releaseRope()
 		p.grace = 0
 		p.buffer = 0
 		p.Grounded = false
@@ -112,7 +135,11 @@ func (p *Pilot) tension() {
 	if p.Anchor == nil {
 		return
 	}
-	adjust := axis(p.input.Down, p.input.Up) * reelSpeed
+	reel := reelSpeed
+	if p.Suit == 0 {
+		reel *= scoutReelFactor
+	}
+	adjust := axis(p.input.Down, p.input.Up) * reel
 	p.Length = max(minRope, min(hookReach, p.Length+adjust))
 	dx, dy := p.X-p.Anchor.X, p.Y-p.Anchor.Y
 	d := math.Hypot(dx, dy)
@@ -125,7 +152,7 @@ func (p *Pilot) tension() {
 	if excess <= 0 {
 		return
 	}
-	impulse := min(excess, max(0, outward)+reelSpeed)
+	impulse := min(excess, max(0, outward)+reel)
 	p.vx -= nx * impulse
 	p.vy -= ny * impulse
 }
@@ -137,10 +164,17 @@ func (p *Pilot) move(w World) {
 	if dir != 0 {
 		p.Facing = int(dir)
 	}
+	if w.Real {
+		p.walk(w, dir)
+		return
+	}
 	if p.Grounded {
 		speed := 1.02
 		if p.input.Boost {
 			speed = 1.65
+			if p.Suit == vanguardSuit {
+				speed *= 0.92
+			}
 		}
 		p.vx = .71*p.vx + .29*speed*dir
 	} else {
@@ -177,6 +211,7 @@ func (p *Pilot) stride(w World, x float64, supported bool) {
 
 // Small steps avoid tunneling through one-tile ledges on a fast release.
 func (p *Pilot) travel(w World) {
+	p.drag(w)
 	supported := p.Grounded
 	p.Grounded = false
 	steps := max(1, math.Ceil(math.Hypot(p.vx, p.vy)*3))
@@ -193,8 +228,13 @@ func (p *Pilot) travel(w World) {
 		}
 		if p.vy > 0 {
 			p.Grounded = true
-			if p.vy > safeImpact {
-				p.Fall = int(math.Ceil((p.vy - safeImpact) * 41))
+			limit := p.fallLimit(w)
+			if p.vy > limit {
+				base := safeImpact
+				if w.Real {
+					base = humanImpact
+				}
+				p.Fall = int(math.Ceil((p.vy - limit) * 41 * safeImpact / base))
 				p.markHit("fall", "", 0)
 				p.hurt(p.Fall)
 			}

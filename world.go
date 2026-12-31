@@ -8,24 +8,40 @@ import (
 )
 
 const (
-	district = 640
-	width    = district * 20
-	height   = 450
-	spawnX   = 60
-	spawnY   = 214
-	exitX    = spawnX + 100
-	exitY    = spawnY
+	district         = 640
+	defaultDistricts = 4
+	height           = 450
+	spawnX           = 60
+	spawnY           = 214
+	exitX            = spawnX + 100
+	exitY            = spawnY
+	baseX            = spawnX + 285
 )
 
 type Point struct{ X, Y float64 }
 
-func (p Point) distance(q Point) float64 { return math.Hypot(p.X-q.X, p.Y-q.Y) }
+func (p Point) distance(q Point) float64 {
+	dx, dy := p.X-q.X, p.Y-q.Y
+	return math.Sqrt(dx*dx + dy*dy)
+}
+func (p Point) distSq(q Point) float64 {
+	dx, dy := p.X-q.X, p.Y-q.Y
+	return dx*dx + dy*dy
+}
 
 type Site struct {
 	Point
 	Base bool
 }
 type World struct {
+	Tier int
+	*matterField
+	exits      []Gate
+	power      *powerCell
+	Torches    []Point
+	keep       map[cell]bool
+	Chart      []districtSurvey
+	Real       bool
 	rotation   []int
 	anchors    map[cell]bool
 	pines      map[int][]Pine
@@ -45,15 +61,27 @@ type World struct {
 
 func generate(seed uint64) World { return landscape(seed, false) }
 func landscape(seed uint64, compact bool) World {
-	rng := rand.New(rand.NewPCG(seed, 1))
-	w := World{anchors: make(map[cell]bool), Seed: seed, W: width, H: height, Compact: compact}
+	return terrain(seed, compact, false)
+}
+func terrain(seed uint64, compact, real bool) World {
+	return buildWorld(seed, compact, real, defaultDistricts)
+}
+
+func generateLayout(seed uint64, compact, real bool, districts int) World {
+	return regionLayout(seed, compact, real, districts, initialTier(real))
+}
+func regionLayout(seed uint64, compact, real bool, districts, tier int) World {
+	rng := rand.New(rand.NewPCG(seed, worldStream))
+	w := World{Tier: tier, Real: real, anchors: make(map[cell]bool), Seed: seed, W: district * districts, H: height, Compact: compact}
 	if compact {
 		w.W = 360
 		w.H = 170
 	}
-	w.Biomes = assignBiomes(rng, compact)
-	for range w.H {
-		w.Rows = append(w.Rows, bytes.Repeat([]byte("."), w.W))
+	w.Biomes = assignBiomes(rng, compact, districts)
+	slab := bytes.Repeat([]byte("."), w.W*w.H)
+	w.Rows = make([][]byte, w.H)
+	for y := range w.H {
+		w.Rows[y] = slab[y*w.W : (y+1)*w.W]
 	}
 	w.wild(rng)
 	if compact {
@@ -63,8 +91,35 @@ func landscape(seed uint64, compact bool) World {
 			w.frontier(rng, x)
 		}
 	}
+	if real {
+		w.crossings()
+	}
 	w.finish(rng)
+	if !compact {
+		w.landmarks()
+		w.extraStarts()
+		w.linkApproaches()
+		w.placeExits()
+		w.addHandholds()
+		w.caves()
+		if w.Real {
+			w.starterRoutes()
+			w.pairBunkers()
+		}
+	}
+	w.geology()
 	w.populateEnemies(rng)
+	w.markBuried()
+	if real {
+		w.tuneDrops()
+	}
+	if !compact {
+		w.crownElite()
+		w.placePower()
+	}
+	if real {
+		w.tuneGuards()
+	}
 	w.plant()
 	return w
 }
@@ -101,7 +156,7 @@ func (w *World) frontier(rng *rand.Rand, offset int) {
 	w.clearBox(x+155, x+200, spawnY-26, spawnY+6)
 	w.Cores = append(w.Cores, Point{float64(x + 178), spawnY - 11})
 	w.clearBox(x+236, x+334, spawnY-30, spawnY+3)
-	w.base(x+285, spawnY, rng)
+	w.base(offset+baseX, spawnY, rng)
 	w.placeDistrictExtras(rng, x)
 }
 
@@ -129,7 +184,7 @@ func (w *World) buryCache(x, y int, rng *rand.Rand) {
 		return
 	}
 	if rng.IntN(3) == 0 {
-		id := 1 + rng.IntN(6)
+		id := rollArmor(rng, buriedArmorGrades)
 		w.Caches = append(w.Caches, Cache{Point: Point{float64(x) + .5, float64(y) + .5}, Armor: id, Strength: armorShop[id-1].Strength, Gear: -1, Amber: 2})
 		return
 	}
@@ -161,7 +216,7 @@ func (w *World) base(x, y int, rng *rand.Rand) {
 		if i == 0 || i == 2 {
 			w.Caches = append(w.Caches, Cache{Point: p, Amber: 3})
 		} else if i == 3 {
-			id := 1 + rng.IntN(9)
+			id := rollArmor(rng, baseArmorGrades)
 			w.Caches = append(w.Caches, Cache{Point: p, Armor: id, Strength: armorShop[id-1].Strength, Gear: -1})
 		}
 		if i == 1 || i == 2 {
@@ -229,6 +284,9 @@ func (w *World) shelf(rng *rand.Rand, cx, top, radius, depth int) {
 		}
 	}
 }
+
+// Out-of-range and NaN coordinates count as solid, so a bad position can never index Rows.
 func (w World) solid(x, y float64) bool {
-	return x < 0 || x >= float64(w.W) || y < 0 || y >= float64(w.H) || w.Rows[int(y)][int(x)] != '.'
+	inside := x >= 0 && x < float64(w.W) && y >= 0 && y < float64(w.H)
+	return !inside || w.Rows[int(y)][int(x)] != '.'
 }
