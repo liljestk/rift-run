@@ -54,7 +54,7 @@ func (p *Pilot) primary() int {
 
 // Excavation is a short, terrain-only action, independent of the selected gun.
 func (r *Raid) excavate(p *Pilot) {
-	p.cooling = digInterval
+	p.cooling = hookSkillDigInterval(p)
 	angle := math.Atan2(p.input.Aim.Y-p.Y, p.input.Aim.X-p.X)
 	dx, dy := math.Cos(angle), math.Sin(angle)
 	for d := 0.5; d <= digReach; d += .5 {

@@ -99,7 +99,8 @@ func (p *Pilot) beginThrow(w World) {
 // Choose the initial velocity to reach the aimed point under gravity.
 // Check the arc in substeps so an overhang can interrupt the throw.
 func (p *Pilot) advanceThrow(w World) {
-	duration := max(1, math.Ceil(p.origin.distance(p.target)/throwSpeed))
+	speed := throwSpeed * p.ropeSpeedScale()
+	duration := max(1, math.Ceil(p.origin.distance(p.target)/speed))
 	for i := 1; i <= throwSamples; i++ {
 		t := float64(p.flight) + float64(i)/throwSamples
 		hit := Point{
@@ -129,8 +130,9 @@ func (p *Pilot) landLine(w World, hit Point) {
 }
 
 func (p *Pilot) payOut(w World) {
+	step := throwSpeed * p.ropeSpeedScale() / throwSamples
 	for range throwSamples {
-		y := min(p.Anchor.Y+shortReach, p.Tail.Y+throwSpeed/throwSamples)
+		y := min(p.Anchor.Y+shortReach, p.Tail.Y+step)
 		if w.solid(p.Tail.X, y) {
 			break
 		}
@@ -209,7 +211,7 @@ func (p *Pilot) descend() {
 		}
 		return
 	}
-	climb := climbSpeed
+	climb := climbSpeed * p.climbSpeedScale()
 	if p.Suit == 0 && p.input.Up && !p.input.Down {
 		climb *= scoutClimbFactor
 	}

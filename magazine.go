@@ -51,7 +51,7 @@ func (p *Pilot) charge(t Tool) bool {
 		return false
 	}
 	if (mag.Loaded == 0 || p.input.Reload) && mag.Reserve > 0 && mag.Loaded < t.Clip {
-		mag.Wait = t.Reload
+		mag.Wait = p.reloadTicks(t.Reload)
 		return false
 	}
 	return mag.Loaded > 0

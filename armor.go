@@ -71,7 +71,7 @@ func (p *Pilot) fit(ids outfit, stock Profile) {
 	for slot, id := range ids {
 		if id > 0 && id <= len(armorShop) && armorShop[id-1].Slot == slot && stock.Locker[id-1] > 0 && p.canUse(plateKey(id)) {
 			p.Armor[slot] = id
-			p.Plates[slot] = armorShop[id-1].Strength
+			p.Plates[slot] = p.plateStrength(armorShop[id-1].Strength)
 			p.Capacity += p.Plates[slot]
 		}
 	}
@@ -100,7 +100,7 @@ func (p Pilot) breathLimit() int {
 func (p Pilot) fallLimit(w World) float64 {
 	limit := safeImpact
 	if w.Real {
-		limit = humanImpact
+		limit = humanImpact * p.fallBonusScale()
 	}
 	if p.Suit == 0 {
 		limit *= scoutFallFactor
