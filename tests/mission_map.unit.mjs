@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   formatPopBand,
+  resolvePreviewSector,
   resolveSectorSelection,
   sectorLockedReason,
 } from "../web/mission_map.ts";
@@ -171,4 +172,55 @@ test("resolveSectorSelection preserves unlocked choice and falls back cleanly", 
     "blackout_citadel",
   );
   assert.equal(resolveSectorSelection([], "outer_ridge", 1, false), "");
+});
+
+test("resolvePreviewSector keeps locked preview and resets on unlock or context shift", () => {
+  assert.equal(
+    resolvePreviewSector(
+      sectors,
+      "blackout_citadel",
+      "outer_ridge",
+      1,
+      false,
+      false,
+    ),
+    "blackout_citadel",
+  );
+  // Leveling up unlocks the previewed sector while activeId is still outer_ridge.
+  assert.equal(
+    resolvePreviewSector(
+      sectors,
+      "blackout_citadel",
+      "outer_ridge",
+      8,
+      false,
+      false,
+    ),
+    "outer_ridge",
+  );
+  // Switching to P2P sets contextChanged=true and snaps back to activeId.
+  assert.equal(
+    resolvePreviewSector(
+      sectors,
+      "blackout_citadel",
+      "outer_ridge",
+      1,
+      true,
+      true,
+    ),
+    "outer_ridge",
+  );
+  // Unknown preview or active change resets to activeId.
+  assert.equal(
+    resolvePreviewSector(sectors, "removed", "outer_ridge", 1, false, false),
+    "outer_ridge",
+  );
+  assert.equal(
+    resolvePreviewSector(sectors, "outer_ridge", "red_mesa", 3, false, true),
+    "red_mesa",
+  );
+  assert.equal(
+    resolvePreviewSector([], "outer_ridge", "outer_ridge", 1, false, false),
+    "",
+  );
 });

@@ -6,58 +6,68 @@ import type { Frame } from "./scene";
 const SVG_NS = "http://www.w3.org/2000/svg";
 let previewId = "";
 let lastActiveId = "";
+let lastP2P: boolean | undefined;
 
-export function sectorLockedReason(
-  s: SectorDef,
-  level: number,
-  isP2P: boolean,
-): string {
-  if (isP2P || level >= s.MinLevel) {
-    return "";
-  }
-  return "Requires Real Level " + s.MinLevel;
+type MapCtx = { box: HTMLElement; f: Frame; isP2P: boolean; level: number };
+
+export function sectorLockedReason(s: SectorDef, level: number, p2p: boolean) {
+  return p2p || level >= s.MinLevel ? "" : "Requires Real Level " + s.MinLevel;
 }
 
-export function formatPopBand(band?: string): string {
-  if (band === "Active" || band === "Contested") {
-    return band;
-  }
-  return "Quiet";
+export function formatPopBand(band?: string) {
+  return band === "Active" || band === "Contested" ? band : "Quiet";
 }
 
 export function resolveSectorSelection(
   sectors: SectorDef[],
-  current: string,
-  level: number,
-  isP2P: boolean,
-): string {
+  curId: string,
+  lv: number,
+  p2p: boolean,
+) {
   if (!sectors.length) {
     return "";
   }
-  const cur = sectors.find((s) => s.ID === current);
-  if (cur && !sectorLockedReason(cur, level, isP2P)) {
+  const cur = sectors.find((s) => s.ID === curId);
+  if (cur && !sectorLockedReason(cur, lv, p2p)) {
     return cur.ID;
   }
-  const firstOpen = sectors.find((s) => !sectorLockedReason(s, level, isP2P));
-  return firstOpen?.ID ?? sectors[0].ID;
+  const open = sectors.find((s) => !sectorLockedReason(s, lv, p2p));
+  return open?.ID ?? sectors[0].ID;
+}
+
+export function resolvePreviewSector(
+  sectors: SectorDef[],
+  prev: string,
+  activeId: string,
+  lv: number,
+  p2p: boolean,
+  reset: boolean,
+) {
+  const cur = reset ? undefined : sectors.find((s) => s.ID === prev);
+  if (!sectors.length) {
+    return "";
+  }
+  if (!cur || (cur.ID !== activeId && !sectorLockedReason(cur, lv, p2p))) {
+    return activeId;
+  }
+  return cur.ID;
 }
 
 function careerLevel(f: Frame): number {
-  const thresholds = f.Workshop?.Thresholds;
-  if (!thresholds?.length || !f.Career) {
-    return 1;
-  }
-  return thresholds.filter((xp) => xp <= f.Career.RealXP).length || 1;
+  const th = f.Workshop?.Thresholds;
+  return th?.length && f.Career
+    ? th.filter((xp) => xp <= f.Career.RealXP).length || 1
+    : 1;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
-  className?: string,
+  cls?: string,
   text?: string,
-): HTMLElementTagNameMap[K] {
+) {
   const node = document.createElement(tag);
-  if (className) {
-    node.className = className;
+  if (cls) {
+    node.className = cls;
   }
   if (text !== undefined) {
     node.textContent = text;
@@ -65,121 +75,119 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function buildTrails(
-  sectors: SectorDef[],
-  level: number,
-  isP2P: boolean,
-): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "sector-trails");
-  svg.setAttribute("viewBox", "0 0 100 100");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  for (let i = 1; i < sectors.length; i++) {
-    const prev = sectors[i - 1];
-    const next = sectors[i];
-    const open = !sectorLockedReason(next, level, isP2P);
-    const line = document.createElementNS(SVG_NS, "line");
-    line.setAttribute("x1", String(prev.MapX));
-    line.setAttribute("y1", String(prev.MapY));
-    line.setAttribute("x2", String(next.MapX));
-    line.setAttribute("y2", String(next.MapY));
-    line.setAttribute("class", open ? "trail-open" : "trail-locked");
-    svg.append(line);
+function svgEl(tag: string, attrs: Record<string, string>) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    node.setAttribute(k, v);
   }
+  return node;
+}
+
+function addPip(btn: HTMLElement, cls: string) {
+  const dot = el("span", cls);
+  dot.setAttribute("aria-hidden", "true");
+  btn.append(dot);
+}
+
+function buildTrails(sectors: SectorDef[], lv: number, p2p: boolean) {
+  const svg = svgEl("svg", {
+    class: "sector-trails",
+    viewBox: "0 0 100 100",
+    preserveAspectRatio: "none",
+    "aria-hidden": "true",
+  });
+  sectors.slice(1).forEach((b, i) => {
+    const a = sectors[i];
+    const cls = !sectorLockedReason(b, lv, p2p) ? "trail-open" : "trail-locked";
+    const [x1, y1, x2, y2] = [a.MapX, a.MapY, b.MapX, b.MapY].map(String);
+    svg.append(svgEl("line", { x1, y1, x2, y2, class: cls }));
+  });
   return svg;
 }
 
-function buildNodeButton(
+function buildNode(
   sec: SectorDef,
-  index: number,
+  idx: number,
   activeId: string,
   shownId: string,
   locked: string,
-  onPick: (sec: SectorDef) => void,
-): HTMLButtonElement {
-  const code = String(index + 1).padStart(2, "0");
+  onPick: () => void,
+) {
+  const code = String(idx + 1).padStart(2, "0");
   const btn = el("button", "sector-node", code);
+  const shown = sec.ID === shownId;
   btn.type = "button";
-  btn.dataset.sector = sec.ID;
-  btn.dataset.locked = locked ? "true" : "false";
-  btn.dataset.selected = sec.ID === activeId ? "true" : "false";
-  btn.dataset.preview = sec.ID === shownId ? "true" : "false";
-  btn.style.left = sec.MapX + "%";
-  btn.style.top = sec.MapY + "%";
-  btn.setAttribute("aria-pressed", String(sec.ID === shownId));
-  const state = locked ? "Locked, " + locked : "Unlocked";
+  Object.assign(btn.dataset, {
+    sector: sec.ID,
+    locked: String(!!locked),
+    selected: String(sec.ID === activeId),
+    preview: String(shown),
+  });
+  Object.assign(btn.style, { left: sec.MapX + "%", top: sec.MapY + "%" });
+  btn.setAttribute("aria-pressed", String(shown));
+  const st = locked ? "Locked, " + locked : "Unlocked";
   btn.setAttribute(
     "aria-label",
-    `${code} ${sec.Name} — Chapter ${sec.Chapter}, ${sec.Threat}, ${state}`,
+    `${code} ${sec.Name} — CH ${sec.Chapter}, ${sec.Threat}, ${st}`,
   );
   if (sec.HasMagma) {
-    const dot = el("span", "pip-magma");
-    dot.setAttribute("aria-hidden", "true");
-    btn.append(dot);
+    addPip(btn, "pip-magma");
   }
   if (sec.HasGuardian) {
-    const dot = el("span", "pip-guardian");
-    dot.setAttribute("aria-hidden", "true");
-    btn.append(dot);
+    addPip(btn, "pip-guardian");
   }
-  btn.onclick = () => onPick(sec);
+  btn.onclick = onPick;
   return btn;
 }
 
-function buildIntelCard(
+function buildIntel(
   sec: SectorDef,
   active: SectorDef,
   locked: string,
-  popBand: string,
+  band: string,
   onReturn: () => void,
-): HTMLElement {
+) {
   const card = el("article", "sector-intel");
-  card.dataset.previewLocked = locked ? "true" : "false";
+  card.dataset.previewLocked = String(Boolean(locked));
   card.dataset.sector = sec.ID;
-
   const head = el("header", "intel-head");
   head.append(
     el("h3", "", sec.Name),
     el("span", "sector-threat", `CH ${sec.Chapter} · ${sec.Threat}`),
   );
-
   const meta = el("div", "intel-meta");
-  const status = el(
-    "span",
-    locked ? "intel-lock" : "intel-ready",
-    locked ? "LOCKED · " + locked : "DEPLOY READY",
+  const pop = el("span", "intel-pop", band);
+  pop.dataset.band = band;
+  meta.append(
+    el(
+      "span",
+      locked ? "intel-lock" : "intel-ready",
+      locked ? "LOCKED · " + locked : "DEPLOY READY",
+    ),
+    pop,
+    el("span", "intel-biome", sec.Biome.toUpperCase()),
   );
-  const pop = el("span", "intel-pop", popBand);
-  pop.dataset.band = popBand;
-  const biome = el("span", "intel-biome", sec.Biome.toUpperCase());
-  meta.append(status, pop, biome);
   if (sec.HasMagma) {
     meta.append(el("span", "intel-tag magma", "Magma"));
   }
   if (sec.HasGuardian) {
     meta.append(el("span", "intel-tag guardian", "Guardian"));
   }
-
   const chips = el("div", "sector-chips");
-  for (const mat of sec.Materials) {
-    chips.append(el("span", "sector-chip", mat));
-  }
-
+  sec.Materials.forEach((m) => chips.append(el("span", "sector-chip", m)));
   card.append(head, meta, el("p", "intel-detail", sec.Detail), chips);
-  if (locked) {
+  if (sec.ID !== active.ID) {
     const foot = el("footer", "intel-foot");
-    foot.append(el("span", "", `Deploying to: ${active.Name}`));
     const back = el("button", "sector-return", `Select ${active.Name}`);
     back.type = "button";
     back.onclick = onReturn;
-    foot.append(back);
+    foot.append(el("span", "", `Deploying to: ${active.Name}`), back);
     card.append(foot);
   }
   return card;
 }
 
-function buildLegend(): HTMLElement {
+function buildLegend() {
   const legend = el("div", "sector-legend");
   legend.setAttribute("aria-hidden", "true");
   const items: [string, string][] = [
@@ -196,44 +204,57 @@ function buildLegend(): HTMLElement {
   return legend;
 }
 
+function restoreFocus(box: HTMLElement, wasRet: boolean, shownId: string) {
+  const ret = wasRet
+    ? box.querySelector<HTMLButtonElement>(".sector-return")
+    : null;
+  const node = Array.from(
+    box.querySelectorAll<HTMLButtonElement>(".sector-node"),
+  ).find((btn) => btn.dataset.sector === shownId);
+  (ret ?? node)?.focus({ preventScroll: true });
+}
+
 function paintMap(
-  box: HTMLElement,
-  f: Frame,
-  isP2P: boolean,
+  ctx: MapCtx,
   activeId: string,
-  level: number,
   onSelect: (id: string) => void,
 ) {
+  const { box, f, isP2P, level } = ctx;
   const sectors = f.Sectors ?? [];
   const active = sectors.find((s) => s.ID === activeId) ?? sectors[0];
   const shown = sectors.find((s) => s.ID === previewId) ?? active;
-  const shownLocked = sectorLockedReason(shown, level, isP2P);
-
-  const viewport = el("div", "sector-viewport");
-  viewport.setAttribute("role", "group");
-  viewport.setAttribute("aria-label", "Sector mission map");
-  viewport.append(buildTrails(sectors, level, isP2P));
+  const prev = document.activeElement;
+  const hadFocus = box.contains(prev);
+  const wasRet = prev instanceof HTMLElement && prev.matches(".sector-return");
+  const vp = el("div", "sector-viewport");
+  vp.setAttribute("role", "group");
+  vp.setAttribute("aria-label", "Sector mission map");
+  vp.append(buildTrails(sectors, level, isP2P));
   sectors.forEach((sec, i) => {
     const locked = sectorLockedReason(sec, level, isP2P);
-    viewport.append(
-      buildNodeButton(sec, i, active.ID, shown.ID, locked, (picked) => {
-        previewId = picked.ID;
-        if (!sectorLockedReason(picked, level, isP2P)) {
-          lastActiveId = picked.ID;
-          onSelect(picked.ID);
+    vp.append(
+      buildNode(sec, i, active.ID, shown.ID, locked, () => {
+        previewId = sec.ID;
+        if (!locked) {
+          lastActiveId = sec.ID;
+          lastP2P = isP2P;
+          onSelect(sec.ID);
           return;
         }
-        paintMap(box, f, isP2P, active.ID, level, onSelect);
+        paintMap(ctx, active.ID, onSelect);
       }),
     );
   });
-
   const band = formatPopBand(f.SectorPop?.[shown.ID]);
-  const intel = buildIntelCard(shown, active, shownLocked, band, () => {
+  const lock = sectorLockedReason(shown, level, isP2P);
+  const intel = buildIntel(shown, active, lock, band, () => {
     previewId = active.ID;
-    paintMap(box, f, isP2P, active.ID, level, onSelect);
+    paintMap(ctx, active.ID, onSelect);
   });
-  box.replaceChildren(viewport, buildLegend(), intel);
+  box.replaceChildren(vp, buildLegend(), intel);
+  if (hadFocus) {
+    restoreFocus(box, wasRet, shown.ID);
+  }
 }
 
 export function renderMissionMap(
@@ -250,14 +271,20 @@ export function renderMissionMap(
     }
     return "";
   }
-  const level = careerLevel(f);
-  const activeId = resolveSectorSelection(sectors, selected, level, isP2P);
-  const hasPreview = sectors.some((s) => s.ID === previewId);
-  if (!hasPreview || activeId !== lastActiveId) {
-    previewId = activeId;
-    lastActiveId = activeId;
-  }
+  const lv = careerLevel(f);
+  const activeId = resolveSectorSelection(sectors, selected, lv, isP2P);
+  const reset = activeId !== lastActiveId || isP2P !== lastP2P;
+  previewId = resolvePreviewSector(
+    sectors,
+    previewId,
+    activeId,
+    lv,
+    isP2P,
+    reset,
+  );
+  lastActiveId = activeId;
+  lastP2P = isP2P;
   box.hidden = false;
-  paintMap(box, f, isP2P, activeId, level, onSelect);
+  paintMap({ box, f, isP2P, level: lv }, activeId, onSelect);
   return activeId;
 }
