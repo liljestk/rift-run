@@ -1,8 +1,24 @@
-// Cached per-biome parallax backdrops. Alpine uses frostline.png; others paint procedurally.
+// Cached per-biome parallax backdrops. Loads painted vistas with instant procedural fallback.
 import { width, height, random } from "./art";
 import type { BiomeID } from "./biomes";
 
 type Paint = CanvasRenderingContext2D;
+
+const vistaUrls: Record<BiomeID, string> = {
+  alpine: new URL("./frostline.png", import.meta.url).href,
+  cavern: new URL("./vista_cavern.jpg", import.meta.url).href,
+  canyon: new URL("./vista_canyon.jpg", import.meta.url).href,
+  volcanic: new URL("./vista_volcanic.jpg", import.meta.url).href,
+  ruins: new URL("./vista_ruins.jpg", import.meta.url).href,
+};
+
+const allBiomes: BiomeID[] = [
+  "alpine",
+  "cavern",
+  "canyon",
+  "volcanic",
+  "ruins",
+];
 
 function sky(c: Paint, stops: [number, string][]) {
   const g = c.createLinearGradient(0, 0, 0, height);
@@ -32,6 +48,24 @@ function ridge(
   c.lineTo(width, height);
   c.closePath();
   c.fill();
+}
+
+function paintAlpine(c: Paint) {
+  sky(c, [
+    [0, "#3a4959"],
+    [0.42, "#6c8092"],
+    [0.72, "#9bb0bf"],
+    [1, "#2a3c4a"],
+  ]);
+  const sun = c.createRadialGradient(840, 95, 14, 840, 95, 220);
+  sun.addColorStop(0, "#ffe4b5a0");
+  sun.addColorStop(0.45, "#d8b48e44");
+  sun.addColorStop(1, "#d8b48e00");
+  c.fillStyle = sun;
+  c.fillRect(600, 0, 360, 320);
+  ridge(c, 101, 290, 95, 36, "#6a8194");
+  ridge(c, 102, 375, 80, 28, "#455a6b");
+  ridge(c, 103, 455, 58, 22, "#243542");
 }
 
 function paintCavern(c: Paint) {
@@ -148,22 +182,36 @@ function paintRuins(c: Paint) {
   c.fillRect(0, 448, width, 92);
 }
 
-export function createVista(onAlpineReady: () => void) {
-  const cache = new Map<BiomeID, HTMLCanvasElement>();
-  const alpine = new Image();
-  let alpineLoaded = false;
-  alpine.src = new URL("./frostline.png", import.meta.url).href;
-  alpine.onload = () => {
-    alpineLoaded = true;
-    onAlpineReady();
-  };
-  alpine.onerror = () => {
-    console.warn("frostline.png failed to load; using the ruins vista");
-    cache.set("alpine", makeCanvas("ruins"));
-    alpineLoaded = true;
-    onAlpineReady();
-  };
-  function makeCanvas(biome: BiomeID) {
+const fallbackPainters: Record<BiomeID, (c: Paint) => void> = {
+  alpine: paintAlpine,
+  cavern: paintCavern,
+  canyon: paintCanyon,
+  volcanic: paintVolcanic,
+  ruins: paintRuins,
+};
+
+export function createVista(onReady: (biome: BiomeID) => void) {
+  const fallbacks = new Map<BiomeID, HTMLCanvasElement>();
+  const images = new Map<BiomeID, HTMLImageElement>();
+  const loaded = new Set<BiomeID>();
+  const failed = new Set<BiomeID>();
+  for (const biome of allBiomes) {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      loaded.add(biome);
+      onReady(biome);
+    };
+    img.onerror = () => {
+      failed.add(biome);
+      console.warn(
+        `Vista image failed for ${biome}; using procedural fallback`,
+      );
+    };
+    img.src = vistaUrls[biome];
+    images.set(biome, img);
+  }
+  function makeFallback(biome: BiomeID) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -171,33 +219,22 @@ export function createVista(onAlpineReady: () => void) {
     if (!ctx) {
       throw Error("Missing vista context");
     }
-    if (biome === "cavern") {
-      paintCavern(ctx);
-    } else if (biome === "canyon") {
-      paintCanyon(ctx);
-    } else if (biome === "volcanic") {
-      paintVolcanic(ctx);
-    } else {
-      paintRuins(ctx);
-    }
-    cache.set(biome, canvas);
+    fallbackPainters[biome](ctx);
+    fallbacks.set(biome, canvas);
     return canvas;
   }
   return (ctx: Paint, biome: BiomeID) => {
-    if (biome === "alpine") {
-      const fallback = cache.get("alpine");
-      if (fallback) {
-        ctx.drawImage(fallback, 0, 0, width, height);
-        return true;
-      }
-      if (alpineLoaded) {
-        ctx.drawImage(alpine, 0, 0, width, height);
-        return true;
-      }
-      return false;
+    const img = images.get(biome);
+    if (
+      img &&
+      !failed.has(biome) &&
+      (loaded.has(biome) || (img.complete && img.naturalWidth > 0))
+    ) {
+      ctx.drawImage(img, 0, 0, width, height);
+      return true;
     }
-    const img = cache.get(biome) ?? makeCanvas(biome);
-    ctx.drawImage(img, 0, 0, width, height);
+    const canvas = fallbacks.get(biome) ?? makeFallback(biome);
+    ctx.drawImage(canvas, 0, 0, width, height);
     return true;
   };
 }
@@ -207,10 +244,10 @@ export function createVistaSync(
   onPaint: (redraw: boolean) => void,
 ) {
   let active: BiomeID | "" = "";
-  const draw = createVista(() => {
-    if (active === "" || active === "alpine") {
-      draw(ctx, "alpine");
-      active = "alpine";
+  const draw = createVista((biome) => {
+    if (active === biome || (active === "" && biome === "alpine")) {
+      draw(ctx, biome);
+      active = biome;
       onPaint(true);
     }
   });
@@ -218,11 +255,7 @@ export function createVistaSync(
     if (biome === active) {
       return false;
     }
-    // Report a change only once the vista is painted, so a pending image
-    // does not force a full terrain repaint every frame.
-    if (!draw(ctx, biome)) {
-      return false;
-    }
+    draw(ctx, biome);
     active = biome;
     onPaint(false);
     return true;
