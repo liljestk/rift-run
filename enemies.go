@@ -115,7 +115,7 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 }
 
 func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
-	if source == nil {
+	if source == nil || d.Kind == outpostTurretKind {
 		return
 	}
 	d.lastSeen, d.memory = source.Point, spec.MemoryTicks

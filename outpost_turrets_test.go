@@ -142,15 +142,21 @@ func checkOutpostWallAndDefense(t *testing.T, r *Raid, d Drone, trust, neut *Pil
 
 func testOutpostTurretPeacefulAndModes(t *testing.T) {
 	r, _ := outpostArena()
+	r.Drones = append(r.Drones, spawnDrone(Point{42, 36}, "scout"))
 	pNeut := standingTestProfile(0, 0)
 	neut := standingTestPilot(&pNeut, Point{56, 39})
 	r.Players["n"] = neut
 	r.damageDrone(0, 5, neut)
+	if r.Drones[0].memory != 0 || r.Drones[0].retaliation != 0 || r.Drones[1].memory != 0 {
+		t.Fatalf("hitting outpost turret tracked peaceful pilot or alerted ally: turret=%+v ally=%+v",
+			r.Drones[0], r.Drones[1])
+	}
+	r.Drones = r.Drones[:1]
 	for range 40 {
 		r.hunt()
 	}
-	if r.Drones[0].attacker != nil || len(r.shots) != 0 {
-		t.Fatalf("turret retaliated against peaceful pilot: attacker=%v shots=%d", r.Drones[0].attacker, len(r.shots))
+	if r.Drones[0].attacker != nil || r.Drones[0].memory != 0 || r.Drones[0].State != "patrol" || len(r.shots) != 0 {
+		t.Fatalf("turret retaliated or searched peaceful pilot: turret=%+v shots=%d", r.Drones[0], len(r.shots))
 	}
 	pMark := standingTestProfile(-95, 0)
 	r.Players["m"] = standingTestPilot(&pMark, Point{56, 39})
