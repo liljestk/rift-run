@@ -6,6 +6,7 @@ import * as haptics from "./gamepad_haptics";
 import { setPadLiveVisual, syncPadChrome } from "./gamepad_hud";
 import * as map from "./gamepad_map";
 import { createPadNav, type PadNav } from "./gamepad_nav";
+import { resolvePadMode } from "./gamepad_rc";
 import { needed } from "./rank";
 import type { Frame, Point } from "./scene";
 
@@ -163,13 +164,7 @@ function routePad(
   now: number,
 ) {
   const f = api.getFrame();
-  const status = f?.Players[f.ID]?.Status;
-  const next: PadMode =
-    status === "live" && f
-      ? "live"
-      : status === "spectating"
-        ? "spectate"
-        : "lobby";
+  const next: PadMode = resolvePadMode(f);
   if (next !== st.mode) {
     st.mode = next;
     if (next === "live") {

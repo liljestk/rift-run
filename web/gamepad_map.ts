@@ -1,4 +1,11 @@
 // Pure W3C standard gamepad detection and live Fast/Real input mapping.
+import {
+  createRCState,
+  cycleSlot,
+  resetRCState,
+  resolveLiveRC,
+  type PadRCState,
+} from "./gamepad_rc";
 import type { Point } from "./scene";
 
 export {
@@ -36,6 +43,8 @@ export type PadIntent = {
   Reload: boolean;
   Use: boolean;
   Select: number;
+  UseGadget: boolean;
+  Signal: number;
 };
 export type PadFrameInfo = {
   real: boolean;
@@ -57,6 +66,7 @@ export type PadTracker = {
   aimDir: Point | undefined;
   squareDownAt: number;
   squareUsed: boolean;
+  rc: PadRCState;
 };
 
 export const stickDeadzone = 0.22;
@@ -76,12 +86,6 @@ const psHints = [
   "ps5",
   "ps4",
   "wireless controller",
-];
-const fastElements: readonly [number, string][] = [
-  [14, "KeyZ"],
-  [13, "KeyX"],
-  [15, "KeyC"],
-  [12, "KeyB"],
 ];
 
 export function isStandardPad(pad: PadLike | null | undefined): pad is PadLike {
@@ -136,6 +140,8 @@ export function emptyPadIntent(): PadIntent {
     Reload: false,
     Use: false,
     Select: 0,
+    UseGadget: false,
+    Signal: 0,
   };
 }
 
@@ -145,6 +151,7 @@ export function createPadTracker(): PadTracker {
     aimDir: undefined,
     squareDownAt: -1,
     squareUsed: false,
+    rc: createRCState(),
   };
 }
 
@@ -153,20 +160,14 @@ export function resetPadTracker(tracker: PadTracker) {
   tracker.aimDir = undefined;
   tracker.squareDownAt = -1;
   tracker.squareUsed = false;
+  resetRCState(tracker.rc);
 }
 
 export function seedPadButtons(tracker: PadTracker, pad: PadLike) {
   tracker.prevButtons = pad.buttons.map((_, i) => btnDown(pad, i));
   tracker.squareDownAt = -1;
   tracker.squareUsed = false;
-}
-
-function cycleSlot(slots: readonly number[], cur: number, delta: -1 | 1) {
-  if (!slots.length) {
-    return 1;
-  }
-  const base = Math.max(0, slots.indexOf(cur));
-  return slots[(base + delta + slots.length) % slots.length] + 1;
+  resetRCState(tracker.rc);
 }
 
 function updateAim(pad: PadLike, tracker: PadTracker, facing: number) {
@@ -208,28 +209,43 @@ function resolveSquare(
   return { use: false, reload: false };
 }
 
-function applyDpad(
-  rising: (idx: number) => boolean,
+function buildIntent(
+  pad: PadLike,
+  tracker: PadTracker,
   info: PadFrameInfo,
-  intent: PadIntent,
-  actions: LiveActions,
-) {
-  if (!info.real) {
-    const hit = fastElements.find(([btn]) => rising(btn));
-    if (hit) {
-      actions.elementCode = hit[1];
-    }
-    return;
-  }
-  if (rising(14)) {
-    intent.Select = cycleSlot(info.eligibleSlots, info.slot, -1);
-  } else if (rising(15)) {
-    intent.Select = cycleSlot(info.eligibleSlots, info.slot, 1);
-  } else if (rising(13)) {
-    intent.Select = 1;
-  } else if (rising(12)) {
-    actions.toggleMap = true;
-  }
+  now: number,
+  down: (i: number) => boolean,
+  rising: (i: number) => boolean,
+): PadIntent {
+  const lx = pad.axes[0] ?? 0;
+  const ly = pad.axes[1] ?? 0;
+  const r1 = down(5);
+  const dig = info.real && r1;
+  const sq = resolveSquare(
+    down(2),
+    Boolean(tracker.prevButtons[2]),
+    tracker,
+    info.canExtract || info.hasAction,
+    now,
+  );
+  return {
+    Left: lx < -stickDeadzone,
+    Right: lx > stickDeadzone,
+    Up: ly < -verticalDeadzone,
+    Down: ly > verticalDeadzone,
+    Boost: Math.abs(lx) > sprintThreshold,
+    Jump: down(0) || down(4),
+    Fire: down(7) && !dig,
+    Hook: down(6),
+    Dash: !info.real && r1,
+    Dig: dig,
+    Pick: down(1),
+    Reload: sq.reload,
+    Use: sq.use,
+    Select: 0,
+    UseGadget: rising(10),
+    Signal: 0,
+  };
 }
 
 export function pollLivePad(
@@ -241,37 +257,11 @@ export function pollLivePad(
   const prev = tracker.prevButtons;
   const down = (i: number) => btnDown(pad, i);
   const rising = (i: number) => down(i) && !prev[i];
-  const lx = pad.axes[0] ?? 0;
-  const ly = pad.axes[1] ?? 0;
   updateAim(pad, tracker, info.facing);
-  const r1 = down(5);
-  const dig = info.real && r1;
-  const sq = resolveSquare(
-    down(2),
-    Boolean(prev[2]),
-    tracker,
-    info.canExtract || info.hasAction,
-    now,
-  );
-  const intent: PadIntent = {
-    Left: lx < -stickDeadzone,
-    Right: lx > stickDeadzone,
-    Up: ly < -verticalDeadzone,
-    Down: ly > verticalDeadzone,
-    Boost: Math.abs(lx) > sprintThreshold || down(10),
-    Jump: down(0) || down(4),
-    Fire: down(7) && !dig,
-    Hook: down(6),
-    Dash: !info.real && r1,
-    Dig: dig,
-    Pick: down(1),
-    Reload: sq.reload,
-    Use: sq.use,
-    Select: 0,
-  };
+  const intent = buildIntent(pad, tracker, info, now, down, rising);
   const actions: LiveActions = {
     toggleMap: rising(9) || rising(17),
-    toggleMute: rising(8),
+    toggleMute: false,
     disarmElement: false,
     elementCode: "",
   };
@@ -284,7 +274,16 @@ export function pollLivePad(
       intent.Select = cycleSlot(info.eligibleSlots, info.slot, 1);
     }
   }
-  applyDpad(rising, info, intent, actions);
+  resolveLiveRC(
+    down,
+    rising,
+    Boolean(prev[8]),
+    tracker.rc,
+    info,
+    now,
+    intent,
+    actions,
+  );
   tracker.prevButtons = pad.buttons.map((_, i) => down(i));
   return { intent, actions };
 }
