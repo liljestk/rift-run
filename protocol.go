@@ -19,6 +19,8 @@ type catalogMessage struct {
 	Formats     []raidFormat
 	Sectors     []sectorDef
 	Loot        lootCatalog
+	Hideout     hideoutCatalog
+	Chapters    []chapterMission
 	Suits       []Suit
 	Contracts   []Contract
 	Campaign    []campaignStage
@@ -36,9 +38,12 @@ func gameCatalog() catalogMessage {
 	if len(formats) > modeFrontier {
 		formats[modeFrontier].RealSeconds = formatForRule(false, true).Seconds
 	}
-	return catalogMessage{protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		formats, content.Sectors.Entries, content.Loot, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
-		catalogSkills(), catalogGadgets(), catalogNamed()}
+	return catalogMessage{
+		protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
+		formats, content.Sectors.Entries, content.Loot, content.Hideout, content.Chapters.Entries,
+		suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
+		catalogSkills(), catalogGadgets(), catalogNamed(),
+	}
 }
 
 // Explicit projection keeps IP, legacy migration flags and custody data private.
@@ -58,11 +63,12 @@ func publicProfile(p *Profile) profileView {
 }
 
 type wireMessage struct {
-	Board         *bulletin         `json:",omitempty"`
-	Layers        []stratum         `json:",omitempty"`
-	Chart         []districtSurvey  `json:",omitempty"`
-	Death         *RunReport        `json:",omitempty"`
-	SectorPop     map[string]string `json:",omitempty"`
+	Board         *bulletin              `json:",omitempty"`
+	Layers        []stratum              `json:",omitempty"`
+	Chart         []districtSurvey       `json:",omitempty"`
+	Death         *RunReport             `json:",omitempty"`
+	SectorPop     map[string]string      `json:",omitempty"`
+	Anomalies     map[string]anomalyView `json:",omitempty"`
 	V             int
 	Type          string
 	Revision, Seq uint64
@@ -140,6 +146,7 @@ func (f *feed) publish(r *Raid, id string, profile *Profile, real, compact bool)
 		msg.Death = p.Report
 	}
 	msg.survey(r)
+	msg.Anomalies = hookActiveAnomalies()
 	msg.frame = &snapshot
 	return append(out, msg)
 }

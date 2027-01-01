@@ -208,7 +208,7 @@ func verifyLockedPrize(t *testing.T, p Profile) {
 	if _, err := p.checkout(gear); err == nil {
 		t.Fatal("premature use")
 	}
-	p.Career.RealXP = workshop.Thresholds[5]
+	p.Career.RealXP = workshop.Thresholds[remapRank(6)-1]
 	if _, err := p.checkout(gear); err == nil {
 		t.Fatal("unresearched laser")
 	}

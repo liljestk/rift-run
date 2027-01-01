@@ -56,13 +56,17 @@ func buildRegion(seed uint64, k roomKey, n int) World {
 	return w
 }
 func (c career) tier() int {
-	n := foothills
-	for i, v := range regions {
-		if c.level() >= v.Level && c.ActiveTicks >= v.Minutes*minutesInTicks {
-			n = i + 1
-		}
+	lv := c.level()
+	switch {
+	case lv >= 40 && c.ActiveTicks >= 45*minutesInTicks:
+		return 4
+	case lv >= 25 && c.ActiveTicks >= 45*minutesInTicks:
+		return depths
+	case lv >= 11 && c.ActiveTicks >= 15*minutesInTicks:
+		return mines
+	default:
+		return foothills
 	}
-	return n
 }
 
 func (p *Pilot) districtTier(real bool) int {
@@ -72,7 +76,7 @@ func (p *Pilot) districtTier(real bool) int {
 	if p.permit == nil {
 		return foothills
 	}
-	return p.permit.tier()
+	return min(depths, p.permit.tier())
 }
 
 // Roll only generated items. Dropped copies always keep the original ID.

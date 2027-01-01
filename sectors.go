@@ -9,18 +9,18 @@ import (
 )
 
 type sectorDef struct {
-	ID, Name       string
-	Chapter        int
-	MinLevel, Tier int
-	Biome          string
-	SecondaryBiome string
-	Threat         string
-	Materials      []string
-	POIs           []string
-	MapX, MapY     int
-	HasMagma       bool
-	HasGuardian    bool
-	Detail         string
+	ID, Name                    string
+	Chapter                     int
+	MinLevel, MinSurveyLv, Tier int
+	Biome                       string
+	SecondaryBiome              string
+	Threat                      string
+	Materials                   []string
+	POIs                        []string
+	MapX, MapY                  int
+	HasMagma                    bool
+	HasGuardian                 bool
+	Detail                      string
 }
 
 type entryway struct {
@@ -69,10 +69,7 @@ func validateSectors(s entries[sectorDef], validBiomes []string) error {
 }
 
 func validSector(sec sectorDef, validBiomes []string) bool {
-	if strings.TrimSpace(sec.ID) == "" || strings.TrimSpace(sec.Name) == "" || strings.TrimSpace(sec.Threat) == "" {
-		return false
-	}
-	if sec.Chapter < 1 || sec.MinLevel < 1 || sec.Tier < foothills || sec.Tier > depths {
+	if !validSectorRanks(sec) {
 		return false
 	}
 	if !slices.Contains(validBiomes, sec.Biome) || !slices.Contains(validBiomes, sec.SecondaryBiome) {
@@ -82,6 +79,14 @@ func validSector(sec sectorDef, validBiomes []string) bool {
 		return false
 	}
 	return sec.MapX >= 0 && sec.MapX <= 100 && sec.MapY >= 0 && sec.MapY <= 100
+}
+
+func validSectorRanks(sec sectorDef) bool {
+	if strings.TrimSpace(sec.ID) == "" || strings.TrimSpace(sec.Name) == "" || strings.TrimSpace(sec.Threat) == "" {
+		return false
+	}
+	return sec.Chapter >= 1 && sec.MinLevel >= 1 && sec.MinSurveyLv >= 1 &&
+		sec.MinSurveyLv <= maxStationLv && sec.Tier >= foothills && sec.Tier <= depths
 }
 
 func sectorByID(id string) (sectorDef, bool) {
@@ -109,11 +114,11 @@ func defaultSectorForTier(tier int) string {
 func defaultSectorForCareer(c career) string {
 	lv := c.level()
 	switch {
-	case lv >= 8:
+	case lv >= 40:
 		return "blackout_citadel"
-	case lv >= 6:
+	case lv >= 22:
 		return "fungal_abyss"
-	case lv >= 3:
+	case lv >= 10:
 		return "red_mesa"
 	default:
 		return "outer_ridge"
@@ -125,10 +130,16 @@ func sectorUnlocked(c career, sectorID string, p2p bool) (bool, string) {
 	if !ok {
 		return false, "Unknown sector"
 	}
-	if p2p || c.level() >= sec.MinLevel {
+	if p2p {
 		return true, ""
 	}
-	return false, fmt.Sprintf("Requires Real Level %d", sec.MinLevel)
+	if c.level() < sec.MinLevel {
+		return false, fmt.Sprintf("Requires Real Level %d", sec.MinLevel)
+	}
+	if reason := hookSectorSurveyLock(c, sec); reason != "" {
+		return false, reason
+	}
+	return true, ""
 }
 
 func fuzzyPopBand(pilots int) string {

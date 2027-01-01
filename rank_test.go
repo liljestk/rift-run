@@ -6,13 +6,13 @@ func TestLevelAndFamily(t *testing.T) {
 	const id = legacy + 2*patterns*perks + 2*perks
 	key := weaponKey(id)
 	recipe := workshop.Recipes[key]
-	if recipe.Level != 6 || recipe.parts != (parts{0, 2, 1}) || recipe.Amber != 12 {
+	if recipe.Level != remapRank(6) || recipe.parts != (parts{0, 2, 1}) || recipe.Amber != 12 {
 		t.Fatal("laser cost", recipe)
 	}
 	p := Profile{}
 	p.Stash[id] = 1
 	p.Career.Cores = 3
-	p.Career.RealXP = workshop.Thresholds[5] - 1
+	p.Career.RealXP = workshop.Thresholds[remapRank(6)-1] - 1
 	if p.craft(order("research", key, "early")) {
 		t.Fatal("early research")
 	}
@@ -93,8 +93,8 @@ func TestRankCaps(t *testing.T) {
 	if rep := p.apply(reservation{Real: true}, result); rep.XP != 430 || p.Campaign != 1 {
 		t.Fatal("caps", rep)
 	}
-	p.Career.RealXP = workshop.Thresholds[9] - 1
-	if rep := p.apply(reservation{Real: true}, result); rep.XP != 1 || p.Career.level() != 10 {
+	p.Career.RealXP = workshop.Thresholds[maxLevel-1] - 1
+	if rep := p.apply(reservation{Real: true}, result); rep.XP != 1 || p.Career.level() != maxLevel {
 		t.Fatal("rank ceiling", rep)
 	}
 	if rep := p.apply(reservation{Real: true}, result); rep.XP != 0 {

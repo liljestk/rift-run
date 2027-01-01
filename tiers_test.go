@@ -8,8 +8,9 @@ import (
 
 func TestTierAdmission(t *testing.T) {
 	pool := newRooms(51)
+	r11, r25 := workshop.Thresholds[10], workshop.Thresholds[24]
 	periods := []struct{ xp, minutes, tier int }{
-		{0, 0, 1}, {252, 14, 1}, {251, 15, 1}, {252, 15, 2}, {720, 44, 2}, {719, 45, 2}, {720, 45, 3},
+		{0, 0, 1}, {r11, 14, 1}, {r11 - 1, 15, 1}, {r11, 15, 2}, {r25, 44, 2}, {r25 - 1, 45, 2}, {r25, 45, 3},
 	}
 	groups := map[int]*Raid{}
 	for i, tc := range periods {
@@ -25,6 +26,15 @@ func TestTierAdmission(t *testing.T) {
 	if len(pool.active) != 3 {
 		t.Fatal("mixed tiers")
 	}
+	ch4 := deploy(Input{Real: true}, Profile{Career: career{RealXP: workshop.Thresholds[39], ActiveTicks: 45 * minutesInTicks}})
+	if ch4.permit.tier() != 4 || ch4.districtTier(true) != depths {
+		t.Fatalf("chapter 4 tier=%d districtTier=%d", ch4.permit.tier(), ch4.districtTier(true))
+	}
+	assertTierRooms(t, &pool)
+}
+
+func assertTierRooms(t *testing.T, pool *roomPool) {
+	t.Helper()
 	for _, r := range pool.active {
 		if r.SectorID != "" {
 			if len(r.Chart) != sectorZones || len(r.Gates) != 2 || len(r.Gates)+len(r.exits) < 7 {

@@ -40,7 +40,7 @@ func init() {
 }
 
 func skillPoints(level int) int {
-	return max(0, level-skillUnlockOffset)
+	return min(8, max(0, level-skillUnlockOffset))
 }
 
 func spentSkillPoints(skills [skillCount]uint8) int {

@@ -131,10 +131,10 @@ func recordWeaponCache(t *testing.T, w World, c Cache, highVal bool, maxWepGrade
 		fam := (c.Gear - legacy) / (patterns * perks)
 		st.famTotal++
 		lv := workshop.Projects[4+fam].Level
-		if w.Tier == foothills && lv >= 5 {
+		if w.Tier == foothills && lv >= remapRank(5) {
 			t.Fatalf("foothills spawned late-tier weapon family lv=%d (id=%d, name=%s)", lv, c.Gear, tools[c.Gear].Name)
 		}
-		if lv <= 4 {
+		if lv <= remapRank(4) {
 			st.earlyFam++
 		}
 	}

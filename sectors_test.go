@@ -62,16 +62,16 @@ func TestSectorUnlockAndSpoofGuard(t *testing.T) {
 	if ok, reason := sectorUnlocked(lvl1, "outer_ridge", false); !ok || reason != "" {
 		t.Fatalf("level 1 outer_ridge = (%v, %q)", ok, reason)
 	}
-	if ok, reason := sectorUnlocked(lvl1, "blackout_citadel", false); ok || !strings.Contains(reason, "Level 8") {
+	if ok, reason := sectorUnlocked(lvl1, "blackout_citadel", false); ok || !strings.Contains(reason, "Level 40") {
 		t.Fatalf("level 1 blackout_citadel = (%v, %q)", ok, reason)
 	}
 	if ok, _ := sectorUnlocked(lvl1, "no_such_sector", true); ok {
 		t.Fatal("unknown sector unlocked even in p2p")
 	}
-	lvl10 := career{RealXP: workshop.Thresholds[9]}
+	lvl50 := career{RealXP: workshop.Thresholds[maxLevel-1]}
 	for _, sec := range content.Sectors.Entries {
-		if ok, reason := sectorUnlocked(lvl10, sec.ID, false); !ok {
-			t.Fatalf("level 10 locked out of %s: %s", sec.ID, reason)
+		if ok, reason := sectorUnlocked(lvl50, sec.ID, false); !ok {
+			t.Fatalf("level 50 locked out of %s: %s", sec.ID, reason)
 		}
 		if ok, reason := sectorUnlocked(lvl1, sec.ID, true); !ok {
 			t.Fatalf("p2p locked out of %s: %s", sec.ID, reason)
@@ -138,7 +138,7 @@ func checkSectorCommandAndHubGuard(t *testing.T) {
 	h := hub{store: testLedger(t), pool: newRooms(9), clients: map[string]*session{"1": s}}
 	h.pool.lobby.Players["1"] = &Pilot{Status: "ready"}
 	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: "blackout_citadel"})
-	if !strings.Contains(s.feed.failure, "Level 8") || len(h.pool.active) != 0 {
+	if !strings.Contains(s.feed.failure, "Level 40") || len(h.pool.active) != 0 {
 		t.Fatalf("hub failed to guard locked sector: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
 	}
 	r := regionalRaid(5, roomKey{true, false, 1, "outer_ridge"}, 4)
@@ -156,13 +156,13 @@ func TestDefaultSectorForCareer(t *testing.T) {
 		want  string
 	}{
 		{1, "outer_ridge"},
-		{2, "outer_ridge"},
-		{3, "red_mesa"},
-		{5, "red_mesa"},
-		{6, "fungal_abyss"},
-		{7, "fungal_abyss"},
-		{8, "blackout_citadel"},
-		{10, "blackout_citadel"},
+		{9, "outer_ridge"},
+		{10, "red_mesa"},
+		{21, "red_mesa"},
+		{22, "fungal_abyss"},
+		{39, "fungal_abyss"},
+		{40, "blackout_citadel"},
+		{50, "blackout_citadel"},
 	}
 	for _, tc := range cases {
 		c := career{RealXP: workshop.Thresholds[tc.level-1]}
@@ -176,9 +176,9 @@ func TestDefaultSectorForCareer(t *testing.T) {
 }
 
 func TestHubRejectsLockedAndDefaultsCareerSector(t *testing.T) {
-	lvl6 := Profile{Name: "Test", Career: career{RealXP: workshop.Thresholds[5]}}
-	s := &session{id: "1", key: "test", profile: lvl6}
-	h := hub{store: fundedLedger(t, lvl6), pool: newRooms(9), clients: map[string]*session{"1": s}}
+	lvl22 := Profile{Name: "Test", Career: career{RealXP: workshop.Thresholds[21]}}
+	s := &session{id: "1", key: "test", profile: lvl22}
+	h := hub{store: fundedLedger(t, lvl22), pool: newRooms(9), clients: map[string]*session{"1": s}}
 	h.pool.lobby.Players["1"] = &Pilot{Status: "ready"}
 	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: "not_a_sector"})
 	if !strings.Contains(s.feed.failure, "Unknown") || len(h.pool.active) != 0 {
@@ -186,16 +186,16 @@ func TestHubRejectsLockedAndDefaultsCareerSector(t *testing.T) {
 	}
 	s.feed.failure = ""
 	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: "blackout_citadel"})
-	if !strings.Contains(s.feed.failure, "Level 8") || len(h.pool.active) != 0 {
-		t.Fatalf("level 6 entered blackout_citadel: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
+	if !strings.Contains(s.feed.failure, "Level 40") || len(h.pool.active) != 0 {
+		t.Fatalf("level 22 entered blackout_citadel: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
 	}
-	// Empty SectorID for Level 6 resolves to fungal_abyss and passes sectorUnlocked.
+	// Empty SectorID for Level 22 resolves to fungal_abyss and passes sectorUnlocked.
 	s.feed.failure = ""
 	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: ""})
 	if s.feed.failure != "" || h.roomFor(s).SectorID != "fungal_abyss" {
-		t.Fatalf("level 6 empty SectorID err=%q sector=%q", s.feed.failure, h.roomFor(s).SectorID)
+		t.Fatalf("level 22 empty SectorID err=%q sector=%q", s.feed.failure, h.roomFor(s).SectorID)
 	}
-	checkP2PSectorSanitizeAndValidDeploy(t, lvl6)
+	checkP2PSectorSanitizeAndValidDeploy(t, lvl22)
 }
 
 func checkP2PSectorSanitizeAndValidDeploy(t *testing.T, lvl6 Profile) {

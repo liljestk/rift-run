@@ -124,7 +124,7 @@ func TestWorkshopForgery(t *testing.T) {
 
 func TestHookLifecycle(t *testing.T) {
 	p := Profile{Bank: 12}
-	p.Career = career{RealXP: workshop.Thresholds[3], Cores: 2, parts: parts{Scrap: 4, Circuits: 2}}
+	p.Career = career{RealXP: workshop.Thresholds[remapRank(4)-1], Cores: 2, parts: parts{Scrap: 4, Circuits: 2}}
 	l := fundedLedger(t, p)
 	if _, err := l.shop("test", order("research", "hook", "study")); err != nil {
 		t.Fatal(err)

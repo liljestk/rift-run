@@ -1,0 +1,562 @@
+{
+  "version": 1,
+  "stations": [
+    {
+      "id": "research_lab",
+      "name": "Research Lab",
+      "detail": "Decodes recovered schematics and unlocks weapon families, Secure Case Mk II, and synthesis.",
+      "levels": [
+        {
+          "level": 1,
+          "minRank": 1,
+          "amber": 0,
+          "cores": 0,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 0, 0, 0, 0, 0, 0],
+          "unlock": "Ch 1 weapon families & schematic decoding"
+        },
+        {
+          "level": 2,
+          "minRank": 8,
+          "amber": 18,
+          "cores": 2,
+          "schematicsReq": 1,
+          "matCost": [6, 4, 2, 0, 0, 0, 0, 0],
+          "unlock": "Ch 2 weapon families + Caliber Ammo formulas"
+        },
+        {
+          "level": 3,
+          "minRank": 18,
+          "amber": 40,
+          "cores": 4,
+          "schematicsReq": 2,
+          "matCost": [8, 6, 4, 6, 0, 2, 0, 0],
+          "unlock": "Ch 3 weapon families + Secure Case Mk II (2 slots)"
+        },
+        {
+          "level": 4,
+          "minRank": 28,
+          "amber": 70,
+          "cores": 7,
+          "schematicsReq": 3,
+          "matCost": [0, 8, 6, 6, 6, 6, 2, 0],
+          "unlock": "Ch 4 weapon families + Heavy Ordnance"
+        },
+        {
+          "level": 5,
+          "minRank": 40,
+          "amber": 120,
+          "cores": 10,
+          "schematicsReq": 5,
+          "matCost": [0, 0, 8, 8, 8, 8, 6, 4],
+          "unlock": "Masterwork & Named Legendary synthesis"
+        }
+      ]
+    },
+    {
+      "id": "armory",
+      "name": "Armory",
+      "detail": "Expands persistent Stash racks and fits modular weapon attachments.",
+      "levels": [
+        {
+          "level": 1,
+          "minRank": 1,
+          "amber": 0,
+          "cores": 0,
+          "schematicsReq": 0,
+          "stashCap": 40,
+          "matCost": [0, 0, 0, 0, 0, 0, 0, 0],
+          "unlock": "Stash 40 slots · Base weapon maintenance"
+        },
+        {
+          "level": 2,
+          "minRank": 6,
+          "amber": 14,
+          "cores": 1,
+          "schematicsReq": 0,
+          "stashCap": 65,
+          "matCost": [5, 4, 1, 0, 0, 0, 0, 0],
+          "unlock": "Stash 65 slots · Barrel mod slot"
+        },
+        {
+          "level": 3,
+          "minRank": 15,
+          "amber": 32,
+          "cores": 2,
+          "schematicsReq": 0,
+          "stashCap": 95,
+          "matCost": [6, 5, 3, 5, 0, 2, 0, 0],
+          "unlock": "Stash 95 slots · Magazine mod slot"
+        },
+        {
+          "level": 4,
+          "minRank": 26,
+          "amber": 60,
+          "cores": 4,
+          "schematicsReq": 0,
+          "stashCap": 130,
+          "matCost": [0, 6, 5, 5, 5, 5, 2, 0],
+          "unlock": "Stash 130 slots · Optic/Emitter mod slot"
+        },
+        {
+          "level": 5,
+          "minRank": 38,
+          "amber": 100,
+          "cores": 6,
+          "schematicsReq": 0,
+          "stashCap": 180,
+          "matCost": [0, 0, 6, 6, 6, 6, 5, 3],
+          "unlock": "Stash 180 slots · Masterwork Frame slot"
+        }
+      ]
+    },
+    {
+      "id": "fabrication_bench",
+      "name": "Fabrication Bench",
+      "detail": "Builds permanent Packs and Cutters, consumables, ammo boxes, headlamps, and elemental linings.",
+      "levels": [
+        {
+          "level": 1,
+          "minRank": 1,
+          "amber": 0,
+          "cores": 0,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 0, 0, 0, 0, 0, 0],
+          "unlock": "Headlamp, Medkit, Chem Flare, Sidearm & Kinetic Ammo"
+        },
+        {
+          "level": 2,
+          "minRank": 5,
+          "amber": 12,
+          "cores": 1,
+          "schematicsReq": 0,
+          "matCost": [4, 3, 2, 0, 0, 0, 0, 0],
+          "unlock": "Pack Mk II, Cutter Mk II, Breaching Charge, O2, Energy Ammo & Cold Lining"
+        },
+        {
+          "level": 3,
+          "minRank": 14,
+          "amber": 30,
+          "cores": 2,
+          "schematicsReq": 0,
+          "matCost": [6, 4, 4, 4, 0, 2, 0, 0],
+          "unlock": "Pack Mk III, Smoke Dampener, Ordnance Ammo & Toxic Lining"
+        },
+        {
+          "level": 4,
+          "minRank": 25,
+          "amber": 56,
+          "cores": 4,
+          "schematicsReq": 0,
+          "matCost": [0, 4, 5, 5, 5, 5, 2, 0],
+          "unlock": "Pack Mk IV, Cutter Mk III & Thermal Lining"
+        },
+        {
+          "level": 5,
+          "minRank": 36,
+          "amber": 90,
+          "cores": 6,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 6, 6, 6, 6, 4, 2],
+          "unlock": "High-efficiency batch fabrication & apex rig upkeep"
+        }
+      ]
+    },
+    {
+      "id": "survey_command",
+      "name": "Survey Command",
+      "detail": "Opens deeper Sectors on the Mission Map and authorizes dual simultaneous Contracts.",
+      "levels": [
+        {
+          "level": 1,
+          "minRank": 1,
+          "amber": 0,
+          "cores": 0,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 0, 0, 0, 0, 0, 0],
+          "unlock": "Sectors 1-2: Outer Ridge & Frostbite Railworks"
+        },
+        {
+          "level": 2,
+          "minRank": 10,
+          "amber": 20,
+          "cores": 2,
+          "schematicsReq": 0,
+          "matCost": [6, 5, 3, 0, 0, 0, 0, 0],
+          "unlock": "Sectors 3-4: Red Mesa Badlands & Sunken Quarry"
+        },
+        {
+          "level": 3,
+          "minRank": 22,
+          "amber": 48,
+          "cores": 4,
+          "schematicsReq": 0,
+          "matCost": [0, 6, 4, 6, 3, 4, 0, 0],
+          "unlock": "Sectors 5-6: Fungal Abyss & Cinder Caldera"
+        },
+        {
+          "level": 4,
+          "minRank": 36,
+          "amber": 84,
+          "cores": 6,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 5, 5, 6, 6, 4, 0],
+          "unlock": "Sector 7: Blackout Citadel"
+        },
+        {
+          "level": 5,
+          "minRank": 44,
+          "amber": 130,
+          "cores": 8,
+          "schematicsReq": 0,
+          "matCost": [0, 0, 6, 6, 6, 6, 6, 4],
+          "unlock": "Mutated Anomaly Sectors + 2 simultaneous Contracts"
+        }
+      ]
+    }
+  ],
+  "crafts": [
+    {
+      "id": "pack_mk2",
+      "name": "Expedition Pack Mk II",
+      "kind": "pack",
+      "defID": "pack_mk2",
+      "tier": 2,
+      "station": 2,
+      "stationLv": 2,
+      "minRank": 6,
+      "amber": 14,
+      "cores": 0,
+      "mats": [5, 3, 1, 0, 0, 0, 0, 0],
+      "detail": "Permanent upgrade expanding expedition pack to 14 slots."
+    },
+    {
+      "id": "pack_mk3",
+      "name": "Expedition Pack Mk III",
+      "kind": "pack",
+      "defID": "pack_mk3",
+      "tier": 3,
+      "station": 2,
+      "stationLv": 3,
+      "minRank": 16,
+      "amber": 28,
+      "cores": 1,
+      "mats": [4, 4, 3, 5, 0, 2, 0, 0],
+      "detail": "Permanent upgrade expanding expedition pack to 17 slots."
+    },
+    {
+      "id": "pack_mk4",
+      "name": "Expedition Pack Mk IV",
+      "kind": "pack",
+      "defID": "pack_mk4",
+      "tier": 4,
+      "station": 2,
+      "stationLv": 4,
+      "minRank": 30,
+      "amber": 52,
+      "cores": 2,
+      "mats": [0, 4, 4, 4, 5, 5, 3, 0],
+      "detail": "Permanent upgrade expanding expedition pack to 20 slots."
+    },
+    {
+      "id": "cutter_mk2",
+      "name": "Rock Cutter Mk II",
+      "kind": "cutter",
+      "defID": "cutter_mk2",
+      "tier": 2,
+      "station": 2,
+      "stationLv": 2,
+      "minRank": 8,
+      "amber": 18,
+      "cores": 1,
+      "mats": [6, 3, 2, 0, 0, 0, 0, 0],
+      "detail": "Permanent cutter clearing Stratum 2 rock without bouncing."
+    },
+    {
+      "id": "cutter_mk3",
+      "name": "Deep Cutter Mk III",
+      "kind": "cutter",
+      "defID": "cutter_mk3",
+      "tier": 3,
+      "station": 2,
+      "stationLv": 4,
+      "minRank": 26,
+      "amber": 48,
+      "cores": 2,
+      "mats": [0, 4, 4, 4, 3, 6, 3, 0],
+      "detail": "Permanent cutter breaking Stratum 3-4 basalt and vault seals."
+    },
+    {
+      "id": "secure_mk2",
+      "name": "Secure Case Mk II",
+      "kind": "secure",
+      "defID": "secure_mk2",
+      "tier": 2,
+      "station": 0,
+      "stationLv": 3,
+      "minRank": 20,
+      "amber": 36,
+      "cores": 2,
+      "mats": [4, 4, 2, 4, 0, 3, 0, 0],
+      "detail": "Permanent armored pouch upgrade expanding Secure Case to 2 slots."
+    },
+    {
+      "id": "headlamp",
+      "name": "Tactical Headlamp",
+      "kind": "headlamp",
+      "defID": "headlamp",
+      "tier": 1,
+      "station": 2,
+      "stationLv": 1,
+      "minRank": 2,
+      "amber": 6,
+      "cores": 0,
+      "mats": [2, 2, 0, 0, 0, 0, 0, 0],
+      "detail": "Wide cave beam and buried-cache pulse scanner. Lost on death."
+    },
+    {
+      "id": "medkit",
+      "name": "Field Medkit",
+      "kind": "consumable",
+      "defID": "medkit",
+      "tier": 1,
+      "station": 2,
+      "stationLv": 1,
+      "minRank": 1,
+      "amber": 4,
+      "cores": 0,
+      "mats": [1, 0, 1, 0, 0, 0, 0, 0],
+      "detail": "2.5s channel restoring 45 HP while slow or stationary."
+    },
+    {
+      "id": "breaching_charge",
+      "name": "Breaching Charge",
+      "kind": "consumable",
+      "defID": "breaching_charge",
+      "tier": 2,
+      "station": 2,
+      "stationLv": 2,
+      "minRank": 6,
+      "amber": 8,
+      "cores": 0,
+      "mats": [2, 2, 1, 0, 0, 0, 0, 0],
+      "detail": "3s timed blast breaching H3-H4 rock and armored vault seals."
+    },
+    {
+      "id": "chem_flare",
+      "name": "Chem Flare",
+      "kind": "consumable",
+      "defID": "chem_flare",
+      "tier": 1,
+      "station": 2,
+      "stationLv": 1,
+      "minRank": 1,
+      "amber": 3,
+      "cores": 0,
+      "mats": [1, 1, 0, 0, 0, 0, 0, 0],
+      "detail": "Thrown 30s cave flare marking vertical shafts."
+    },
+    {
+      "id": "o2_canister",
+      "name": "O2 Canister",
+      "kind": "consumable",
+      "defID": "o2_canister",
+      "tier": 2,
+      "station": 2,
+      "stationLv": 2,
+      "minRank": 5,
+      "amber": 5,
+      "cores": 0,
+      "mats": [1, 0, 2, 0, 0, 0, 0, 0],
+      "detail": "Compressed breath canister restoring 100% underwater oxygen."
+    },
+    {
+      "id": "smoke_dampener",
+      "name": "Smoke Dampener",
+      "kind": "consumable",
+      "defID": "smoke_dampener",
+      "tier": 3,
+      "station": 2,
+      "stationLv": 3,
+      "minRank": 14,
+      "amber": 6,
+      "cores": 0,
+      "mats": [1, 0, 1, 2, 0, 0, 0, 0],
+      "detail": "Deploys a 6s dense visual screen breaking hostile sightlines."
+    },
+    {
+      "id": "ammo_sidearm",
+      "name": "Sidearm Ammo Box",
+      "kind": "ammo",
+      "defID": "ammo_sidearm",
+      "tier": 1,
+      "station": 2,
+      "stationLv": 1,
+      "minRank": 1,
+      "amber": 2,
+      "cores": 0,
+      "mats": [1, 0, 0, 0, 0, 0, 0, 0],
+      "detail": "8 light rounds for sidearm reloads."
+    },
+    {
+      "id": "ammo_kinetic",
+      "name": "Kinetic Ammo Box",
+      "kind": "ammo",
+      "defID": "ammo_kinetic",
+      "tier": 1,
+      "station": 2,
+      "stationLv": 1,
+      "minRank": 1,
+      "amber": 3,
+      "cores": 0,
+      "mats": [2, 1, 0, 0, 0, 0, 0, 0],
+      "detail": "24 cartridges for kinetic rifle, disc, arrow, and spiral weapons."
+    },
+    {
+      "id": "ammo_energy",
+      "name": "Energy Cell Pack",
+      "kind": "ammo",
+      "defID": "ammo_energy",
+      "tier": 2,
+      "station": 2,
+      "stationLv": 2,
+      "minRank": 8,
+      "amber": 5,
+      "cores": 0,
+      "mats": [0, 2, 2, 0, 0, 0, 0, 0],
+      "detail": "12 capacitor charges for laser, pulse, and prism arms."
+    },
+    {
+      "id": "ammo_ordnance",
+      "name": "Ordnance Shell Crate",
+      "kind": "ammo",
+      "defID": "ammo_ordnance",
+      "tier": 3,
+      "station": 2,
+      "stationLv": 3,
+      "minRank": 14,
+      "amber": 7,
+      "cores": 0,
+      "mats": [2, 0, 0, 2, 0, 1, 0, 0],
+      "detail": "4 heavy shells for rockets, grenades, and siege weapons."
+    }
+  ],
+  "mods": [
+    {
+      "id": "silencer",
+      "name": "Silencer",
+      "slot": 0,
+      "armoryLv": 2,
+      "amber": 10,
+      "mats": [3, 2, 0, 0, 0, 0, 0, 0],
+      "detail": "Reduces shot acoustic alert radius by 40%."
+    },
+    {
+      "id": "compensator",
+      "name": "Compensator",
+      "slot": 0,
+      "armoryLv": 2,
+      "amber": 12,
+      "mats": [4, 2, 1, 0, 0, 0, 0, 0],
+      "detail": "Tightens recoil follow-through and boosts weapon damage by 5%."
+    },
+    {
+      "id": "long_barrel",
+      "name": "Long Barrel",
+      "slot": 0,
+      "armoryLv": 2,
+      "amber": 12,
+      "mats": [4, 1, 1, 0, 0, 0, 0, 0],
+      "detail": "Extends muzzle velocity and damage consistency by 6%."
+    },
+    {
+      "id": "extended_mag",
+      "name": "Extended Mag",
+      "slot": 1,
+      "armoryLv": 3,
+      "amber": 16,
+      "mats": [3, 2, 1, 3, 0, 0, 0, 0],
+      "detail": "Increases magazine capacity by 25%."
+    },
+    {
+      "id": "fast_draw",
+      "name": "Fast-Draw Spring",
+      "slot": 1,
+      "armoryLv": 3,
+      "amber": 16,
+      "mats": [2, 3, 1, 2, 0, 1, 0, 0],
+      "detail": "Cuts weapon reload time by 15%."
+    },
+    {
+      "id": "overcharge_cell",
+      "name": "Overcharge Cell",
+      "slot": 1,
+      "armoryLv": 3,
+      "amber": 18,
+      "mats": [0, 3, 3, 2, 0, 1, 0, 0],
+      "detail": "Supercharges output for +10% weapon damage."
+    },
+    {
+      "id": "thermal_optic",
+      "name": "Thermal Optic",
+      "slot": 2,
+      "armoryLv": 4,
+      "amber": 26,
+      "mats": [0, 2, 3, 4, 2, 2, 1, 0],
+      "detail": "Highlights targets through smoke and darkness with +6% precision damage."
+    },
+    {
+      "id": "low_light_optic",
+      "name": "Low-Light Optic",
+      "slot": 2,
+      "armoryLv": 4,
+      "amber": 24,
+      "mats": [0, 3, 3, 3, 3, 1, 0, 0],
+      "detail": "Wide cavern visibility boost and -10% noise discipline."
+    },
+    {
+      "id": "focus_emitter",
+      "name": "Focus Emitter",
+      "slot": 2,
+      "armoryLv": 4,
+      "amber": 28,
+      "mats": [0, 2, 4, 3, 2, 3, 1, 0],
+      "detail": "Stabilizes energy dispersion for +12% weapon damage."
+    },
+    {
+      "id": "masterwork_frame",
+      "name": "Masterwork Frame",
+      "slot": 3,
+      "armoryLv": 5,
+      "amber": 60,
+      "mats": [0, 0, 4, 4, 4, 4, 4, 3],
+      "detail": "Citadel-grade chassis granting +10% damage, -10% reload, and -15% noise."
+    }
+  ],
+  "linings": [
+    {
+      "id": "cold",
+      "name": "Cryo-Insulated Lining",
+      "fabLv": 2,
+      "amber": 12,
+      "mats": [3, 2, 3, 0, 0, 0, 0, 0],
+      "detail": "Reduces frost, chill, and blizzard exposure damage by 35%."
+    },
+    {
+      "id": "toxic",
+      "name": "Spore-Filter Lining",
+      "fabLv": 3,
+      "amber": 20,
+      "mats": [2, 2, 2, 4, 0, 2, 0, 0],
+      "detail": "Reduces toxic spore and drowning pressure damage by 35%."
+    },
+    {
+      "id": "thermal",
+      "name": "Basalt-Weave Lining",
+      "fabLv": 4,
+      "amber": 32,
+      "mats": [0, 2, 3, 3, 3, 4, 2, 0],
+      "detail": "Reduces magma, fire, and thermal hazard damage by 35%."
+    }
+  ]
+}

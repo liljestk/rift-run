@@ -14,7 +14,7 @@ const (
 	projects      = gadgetProject + gadgetSlots
 	pulseCopy     = handgunID + 1
 	storageSize   = namedStart + 3
-	maxLevel      = 10
+	maxLevel      = 50
 )
 
 type parts struct {
@@ -27,26 +27,32 @@ type career struct {
 	RealXP, ActiveTicks int
 	Cores, Hooks        int
 	parts
-	Research      [projects]bool
-	Pinned        string
-	Skills        [skillCount]uint8
-	Gadgets       [gadgetSlots]int
-	Favorites     [storageSize]bool
-	ArmorFav      [armorSlots * armorGrades]bool
-	Loadouts      [loadoutSlots]savedKit
-	Journal       journalRecord
-	MatBank       [matCount]int
-	BeltStock     [consumableCount]int
-	AmmoStock     [caliberCount]int
-	Headlamps     int
-	PackTier      uint8
-	CutterTier    uint8
-	SecureTier    uint8
-	RelicMask     uint32
-	SchematicMask uint32
-	Keycards      int
-	ModCopies     [maxModCopies]moddedCopy
-	Overflow      [maxOverflow]packItem
+	Research       [projects]bool
+	Pinned         string
+	Skills         [skillCount]uint8
+	Gadgets        [gadgetSlots]int
+	Favorites      [storageSize]bool
+	ArmorFav       [armorSlots * armorGrades]bool
+	Loadouts       [loadoutSlots]savedKit
+	Journal        journalRecord
+	MatBank        [matCount]int
+	BeltStock      [consumableCount]int
+	AmmoStock      [caliberCount]int
+	Headlamps      int
+	PackTier       uint8
+	CutterTier     uint8
+	SecureTier     uint8
+	RelicMask      uint32
+	SchematicMask  uint32
+	Keycards       int
+	ModCopies      [maxModCopies]moddedCopy
+	Overflow       [maxOverflow]packItem
+	Stations       [stationCount]uint8
+	DecodedMask    uint32
+	ChapterStage   uint8
+	SectorsVisited uint16
+	CodexClaims    uint32
+	SecondMission  int
 }
 
 type project struct {
@@ -59,6 +65,7 @@ type recipe struct {
 	Kind           string
 	Item, Amber    int
 	parts
+	Mats [matCount]int
 }
 
 type workshopCatalog struct {
@@ -73,22 +80,21 @@ var workshop = workshopDefinitions()
 func workshopDefinitions() workshopCatalog {
 	var w workshopCatalog
 	w.Recipes = make(map[string]recipe)
-	for i := 1; i < maxLevel; i++ {
-		w.Thresholds[i] = w.Thresholds[i-1] + 120 + 12*(i-1)
-	}
+	w.Thresholds = buildThresholds()
 	levels := [armorProject]int{2, 3, 4, 5, 2, 5, 6, 2, 7, 4, 5, 3, 3, 9, 7, 6, 8, 8, 4, 9}
 	for index, lv := range levels {
 		name := tools[index%4].Name
 		if index >= 4 {
 			name = families[index-4].Name
 		}
-		w.Projects[index] = project{"family" + strconv.Itoa(index), name, lv, 1 + (lv-1)/2}
+		w.Projects[index] = project{"family" + strconv.Itoa(index), name, remapRank(lv), 1 + (lv-1)/2}
 	}
 	for i, lv := range []int{1, 3, 5, 8, 10} {
-		w.Projects[armorProject+i] = project{"plate" + strconv.Itoa(i+1), "Grade " + strconv.Itoa(i+1) + " armor", lv, i + 1}
+		w.Projects[armorProject+i] = project{"plate" + strconv.Itoa(i+1), "Grade " + strconv.Itoa(i+1) + " armor", remapRank(lv), i + 1}
 	}
-	w.Projects[hookProject] = project{"hook", "Grappling hook", 4, 2}
-	w.Recipes["hook"] = recipe{hookProject, 4, "hook", 0, 6, parts{2, 1, 0}}
+	w.Projects[hookProject] = project{"hook", "Grappling hook", remapRank(4), 2}
+	hookParts := parts{2, 1, 0}
+	w.Recipes["hook"] = recipe{hookProject, remapRank(4), "hook", 0, 6, hookParts, recipeMatCost(4, hookParts)}
 	w.addGadgets()
 	w.addWeapons()
 	for i, plate := range armorShop {
@@ -96,7 +102,8 @@ func workshopDefinitions() workshopCatalog {
 		index := armorProject + grade
 		cost := materials(grade)
 		cost.Scrap = 1 + grade
-		w.Recipes[plateKey(i+1)] = recipe{index, w.Projects[index].Level, "armor", i + 1, 3 + plate.Slot + grade*4, cost}
+		oldLv := []int{1, 3, 5, 8, 10}[grade]
+		w.Recipes[plateKey(i+1)] = recipe{index, w.Projects[index].Level, "armor", i + 1, 3 + plate.Slot + grade*4, cost, recipeMatCost(oldLv, cost)}
 	}
 	w.Supply = map[string]int{}
 	for _, key := range []string{"w2", "w3", "a1", "a6", "a11"} {
@@ -118,8 +125,9 @@ func (w *workshopCatalog) addGadgets() {
 	}
 	for i, d := range defs {
 		idx := gadgetProject + i
-		w.Projects[idx] = project{d.id, d.name, d.lv, 1}
-		w.Recipes[gadgetKey(i+1)] = recipe{idx, d.lv, "gadget", i + 1, d.amb, d.cost}
+		rk := remapRank(d.lv)
+		w.Projects[idx] = project{d.id, d.name, rk, 1}
+		w.Recipes[gadgetKey(i+1)] = recipe{idx, rk, "gadget", i + 1, d.amb, d.cost, recipeMatCost(d.lv, d.cost)}
 	}
 }
 
@@ -134,8 +142,10 @@ func (w workshopCatalog) addWeapons() {
 		}
 		grade := slices.Index(grades, t.Grade)
 		lv := max(w.Projects[index].Level, w.Projects[armorProject+grade].Level)
+		oldLv := max((w.Projects[index].Level-1)/4+1, (w.Projects[armorProject+grade].Level-1)/4+1)
 		amber := [...]int{5, 8, 12, 18, 26}
-		w.Recipes[weaponKey(id)] = recipe{index, lv, "weapon", id, amber[grade], materials(grade)}
+		cost := materials(grade)
+		w.Recipes[weaponKey(id)] = recipe{index, lv, "weapon", id, amber[grade], cost, recipeMatCost(oldLv, cost)}
 	}
 }
 
@@ -177,7 +187,7 @@ func (c career) level() int {
 func (c career) eligible(key string) bool {
 	if len(key) > 1 && key[0] == 'w' {
 		if id, err := strconv.Atoi(key[1:]); err == nil && id >= namedStart && id < storageSize {
-			return c.level() >= maxLevel
+			return c.level() >= namedMinRank
 		}
 	}
 	r, ok := workshop.Recipes[key]

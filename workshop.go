@@ -135,13 +135,10 @@ func (p *Profile) researchProject(target string) bool {
 
 func (p *Profile) build(r recipe) bool {
 	c := &p.Career
-	if p.Bank < r.Amber || c.Scrap < r.Scrap || c.Circuits < r.Circuits || c.Alloy < r.Alloy {
+	if p.Bank < r.Amber || !c.spendParts(r) {
 		return false
 	}
 	p.Bank -= r.Amber
-	c.Scrap -= r.Scrap
-	c.Circuits -= r.Circuits
-	c.Alloy -= r.Alloy
 	switch r.Kind {
 	case "weapon":
 		p.Stash[r.Item]++

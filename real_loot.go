@@ -269,11 +269,11 @@ func rollRealFamily(tier int, deep bool, rng *rand.Rand) int {
 	if tier >= depths {
 		return rng.IntN(len(families))
 	}
-	maxLv := 3
+	maxLv := remapRank(3)
 	if tier <= foothills && deep && rng.IntN(100) < 8 {
-		maxLv = 4
+		maxLv = remapRank(4)
 	} else if tier == mines {
-		maxLv = 6
+		maxLv = remapRank(6)
 	}
 	var allowed []int
 	for fam := range len(families) {
