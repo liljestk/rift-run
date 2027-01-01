@@ -17,7 +17,8 @@ import { createView, type Frame } from "./scene";
 import { initProfile } from "./profile";
 import { followAim } from "./aim_stick";
 import { initTouch, resetDig } from "./touch";
-import { aimFromEvent, moveState } from "./field_input";
+import { initGamepad } from "./gamepad";
+import { isTouchAssist, moveState, wireDesktopInput } from "./field_input";
 import { createServerTransport, type GameTransport } from "./transport";
 import { initP2PUI } from "./p2p_ui";
 import { element, label, syncP2PChrome, updateHud, type HudState } from "./hud";
@@ -58,11 +59,22 @@ initTouch({
   enableSound,
 });
 
+const toggleMute = () => label("#sound", toggle() ? " MUTED" : "");
+const pad = initGamepad({
+  keys,
+  getFrame: () => latest,
+  send,
+  enableSound,
+  onMute: toggleMute,
+  onDrop: () => !button.disabled && button.click(),
+});
+
 function clearInput() {
   resetDig(keys);
   keys.clear();
   hooking = false;
   firing = false;
+  pad.clear();
 }
 
 const p2pUI = initP2PUI({
@@ -138,9 +150,11 @@ function onFrameData(frame: Frame) {
   timeline.push(frame, performance.now());
   spectate.observe(frame);
   cues(frame, prior);
+  pad.observeFrame(frame, prior);
   dirty = true;
   schedule();
-  if (firing || keys.has("KeyQ")) {
+  const pi = pad.intent();
+  if (firing || keys.has("KeyQ") || pi.Fire || pi.Dig || pi.Hook) {
     send();
   }
 }
@@ -151,6 +165,7 @@ function send(Join = false) {
   }
   if (latest) {
     followAim(aim, latest.Players[latest.ID], origin);
+    pad.applyAim(aim, latest, origin);
   }
   if (Join) {
     resetDig(keys);
@@ -163,7 +178,7 @@ function send(Join = false) {
         Real: Rules === 1,
         ...(usingHook(Rules === 1) ? { Grapple: true } : {}),
         Armor: transport.mode === "server" ? armor : [0, 0, 0],
-        Assist: document.body.classList.contains("touch"),
+        Assist: isTouchAssist(),
       }),
     );
     previous = "";
@@ -176,6 +191,7 @@ function send(Join = false) {
       !!latest?.Real && latest.RealStarter !== undefined,
       firing,
       hooking,
+      pad.intent(),
     ),
   };
   const buttons = JSON.stringify(state);
@@ -213,6 +229,7 @@ function paint(now: number) {
   }
   const { frame, eye } = spectate.display(now, sampled);
   origin = eye;
+  pad.applyAim(aim, frame, eye);
   render(frame, keys.has("KeyM"), eye, now, aim);
   const status = latest.Players[latest.ID].Status;
   if (dirty || status === "spectating") {
@@ -224,52 +241,33 @@ function paint(now: number) {
   }
 }
 
-window.onkeydown = (e) => {
-  const tag = document.activeElement?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") {
-    return;
-  }
-  if (!e.repeat) {
-    if (e.code === "KeyV") {
-      label("#sound", toggle() ? " MUTED" : "");
-    }
-    if (spectate.onKey(e.code, latest)) {
-      return;
-    }
-    elementKey(e.code, latest);
-    keys.add(e.code);
-    send();
-  }
-};
-window.onkeyup = (e) => {
-  keys.delete(e.code);
-  send();
-};
-window.onblur = () => {
-  clearInput();
-  send();
-};
 document.onvisibilitychange = schedule;
-canvas.onpointermove = (e) => {
-  if (e.pointerType !== "touch") {
-    aimFromEvent(canvas, e, aim);
+wireDesktopInput({
+  canvas,
+  keys,
+  aim,
+  onKeyDown: (code) => {
+    if (code === "KeyV") {
+      toggleMute();
+    }
+    if (spectate.onKey(code, latest)) {
+      return true;
+    }
+    elementKey(code, latest);
+    return false;
+  },
+  setButtons: (fire, hook) => {
+    firing = fire;
+    hooking = hook;
+  },
+  onMove: () => {
     if (firing || hooking || keys.has("KeyQ")) {
       send();
     }
-  }
-};
-canvas.oncontextmenu = (e) => e.preventDefault();
-canvas.onmousedown = (e) => {
-  aimFromEvent(canvas, e, aim);
-  firing = Boolean(e.buttons & 1);
-  hooking = Boolean(e.buttons & 2);
-  send();
-};
-window.onmouseup = (e) => {
-  firing = Boolean(e.buttons & 1);
-  hooking = Boolean(e.buttons & 2);
-  send();
-};
+  },
+  onSend: () => send(),
+  onBlur: clearInput,
+});
 
 if ("serviceWorker" in navigator) {
   void navigator.serviceWorker

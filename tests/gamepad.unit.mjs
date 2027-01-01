@@ -32,6 +32,7 @@ const {
 
 const { padGlyphs, padLiveVisual, setPadLiveVisual } =
   await import("../web/gamepad_hud.ts");
+const { isTouchAssist, moveState } = await import("../web/field_input.ts");
 
 function makePad(overrides = {}) {
   const buttons = Array.from({ length: 18 }, () => ({
@@ -457,4 +458,50 @@ test("padGlyphs returns exact DualSense and Xbox glyph tables and live visual st
   setPadLiveVisual(true, false);
   assert.deepEqual(padLiveVisual(), { digging: true, firing: false });
   setPadLiveVisual(false, false);
+});
+
+test("moveState merges keyboard and gamepad non-destructively with Dig suppression and Select priority", () => {
+  assert.equal(isTouchAssist(), false);
+  const idle = moveState(
+    new Set(["KeyD"]),
+    false,
+    false,
+    false,
+    emptyPadIntent(),
+  );
+  assert.equal(idle.Right, true);
+  assert.equal(idle.Left, false);
+  assert.equal(idle.Fire, false);
+
+  const merged = moveState(new Set(["KeyA"]), false, false, false, {
+    ...emptyPadIntent(),
+    Jump: true,
+    Fire: true,
+    Select: 2,
+  });
+  assert.equal(merged.Left, true);
+  assert.equal(merged.Jump, true);
+  assert.equal(merged.Fire, true);
+  assert.equal(merged.Select, 2);
+
+  const dig = moveState(new Set(), true, true, false, {
+    ...emptyPadIntent(),
+    Dig: true,
+    Fire: true,
+  });
+  assert.equal(dig.Dig, true);
+  assert.equal(dig.Fire, false);
+
+  const keyDigitWins = moveState(new Set(["Digit2"]), false, false, false, {
+    ...emptyPadIntent(),
+    Select: 5,
+  });
+  assert.equal(keyDigitWins.Select, 3);
+
+  const neutral = moveState(new Set(), true, false, false, emptyPadIntent());
+  assert.equal(neutral.Left, false);
+  assert.equal(neutral.Right, false);
+  assert.equal(neutral.Fire, false);
+  assert.equal(neutral.Hook, false);
+  assert.equal(neutral.Select, 0);
 });

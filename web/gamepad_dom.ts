@@ -192,3 +192,32 @@ export function closeBackView(dialogOpen: boolean) {
     }
   }
 }
+
+export function wirePadHandoff(isActive: () => boolean, onExit: () => void) {
+  let anchor: { x: number; y: number } | null = null;
+  window.addEventListener("keydown", (e) => {
+    const tag = document.activeElement?.tagName;
+    if (!e.repeat && tag !== "INPUT" && tag !== "TEXTAREA") {
+      anchor = null;
+      onExit();
+    }
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!isActive() || e.pointerType !== "mouse") {
+      anchor = null;
+      return;
+    }
+    if (!anchor) {
+      anchor = { x: e.clientX, y: e.clientY };
+    } else if (Math.hypot(e.clientX - anchor.x, e.clientY - anchor.y) > 12) {
+      anchor = null;
+      onExit();
+    }
+  });
+  window.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") {
+      anchor = null;
+      onExit();
+    }
+  });
+}
