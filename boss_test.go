@@ -5,33 +5,45 @@ import "testing"
 func TestBossPresence(t *testing.T) {
 	for _, compact := range []bool{false, true} {
 		r := room(32, compact)
-		count := 0
-		hp := 1400
+		hp, kind, name := 900, warden, "The Warden"
 		if compact {
-			hp = 750
+			hp, kind, name = 750, leviathan, "Leviathan"
 		}
-		for i := range r.Drones {
-			b := &r.Drones[i]
-			if b.Kind != leviathan {
-				continue
-			}
-			count++
-			if !r.bossClear(b, b.Point) || b.HP != hp {
-				t.Fatal("invalid spawn", b)
-			}
-		}
+		checkBossSpawn(t, r, compact, kind, hp)
 		p := &Pilot{Point: r.Starts[0], Status: "live", HP: 100}
 		r.Players["p"] = p
 		f := r.snapshot("p")
-		if count != 1 || f.Boss == nil || f.Boss.MaxHP != hp {
-			t.Fatal(count, f.Boss)
+		if f.Boss == nil || f.Boss.Kind != kind || f.Boss.Name != name || f.Boss.MaxHP != hp {
+			t.Fatal(f.Boss)
 		}
 		for _, d := range f.Drones {
-			if d.Kind == leviathan {
+			if isGuardian(d.Kind) {
 				t.Fatal("distant boss escaped crop")
 			}
 		}
 		checkSoloBoss(t, r, hp, p)
+	}
+}
+
+func checkBossSpawn(t *testing.T, r *Raid, compact bool, kind string, hp int) {
+	t.Helper()
+	count := 0
+	for i := range r.Drones {
+		b := &r.Drones[i]
+		if !isGuardian(b.Kind) {
+			continue
+		}
+		count++
+		clear := r.fitsEnemy(hullFor(b), b.X, b.Y)
+		if compact {
+			clear = r.bossClear(b, b.Point)
+		}
+		if b.Kind != kind || !clear || b.HP != hp {
+			t.Fatal("invalid spawn", b)
+		}
+	}
+	if count != 1 {
+		t.Fatal("guardian count", count)
 	}
 }
 func checkSoloBoss(t *testing.T, r *Raid, hp int, p *Pilot) {

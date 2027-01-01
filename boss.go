@@ -26,7 +26,7 @@ func (w *World) spawnBoss() {
 		x, y = 180, 54
 	}
 	w.clearBox(x-9, x+9, y-9, y+9)
-	w.addEnemy(Point{float64(x), float64(y)}, content.Guardian, "boss")
+	w.addEnemy(Point{float64(x), float64(y)}, leviathan, "boss")
 	b := &w.Drones[len(w.Drones)-1]
 	if w.Compact {
 		b.HP, b.MaxHP = 750, 750
@@ -57,7 +57,7 @@ func (r *Raid) bossTarget(b *Drone) (*Pilot, float64) {
 		return b.attacker, b.distance(b.attacker.Point)
 	}
 	var target *Pilot
-	best := specFor(leviathan).SightRange
+	best := specFor(b.Kind).SightRange
 	for _, p := range r.Players {
 		if p.Status != "live" || p.HP <= 0 || (!r.Compact && p.distance(b.home) > bossLeash) {
 			continue

@@ -53,7 +53,11 @@ func (r *Raid) bossWreck(at Point) {
 	}
 	r.bossDamage = nil
 	r.flash(at, 15)
-	r.bossCache(Cache{Point: Point{at.X - 3, at.Y}, Gear: r.bossGear(4, rng)})
+	wreckGear := hookGuardianWreckWeapon(r, rng)
+	if wreckGear <= 0 {
+		wreckGear = r.bossGear(4, rng)
+	}
+	r.bossCache(Cache{Point: Point{at.X - 3, at.Y}, Gear: wreckGear})
 	r.bossPlate(Point{at.X + 3, at.Y}, rng.IntN(3), 5)
 	r.Cores = append(r.Cores, at)
 	for i := range 6 {
