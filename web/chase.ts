@@ -1,6 +1,15 @@
 // World markers, grounded loot props, locked dive paths and dash trails. Go resolves all contact.
 import { scale } from "./art";
 import { light } from "./effects";
+import {
+  drawArmorKit,
+  drawBuriedVein,
+  drawCoreCanister,
+  drawFieldPack,
+  drawGadgetCase,
+  drawSupplyFootlocker,
+  drawWeaponCase,
+} from "./props_draw";
 import type { Frame, Point } from "./scene";
 
 export type Challenge = {
@@ -69,96 +78,6 @@ function hunter(c: Paint, h: NonNullable<Challenge["Hunter"]>, now: number) {
   c.restore();
 }
 
-function drawCrate(c: Paint, x: number, y: number, color: string) {
-  c.fillStyle = "#1c2624";
-  c.fillRect(x - 11, y - 7, 22, 13);
-  c.fillStyle = "#36453e";
-  c.fillRect(x - 10, y - 6, 20, 11);
-  c.fillStyle = "#4d5e54";
-  c.fillRect(x - 10, y - 6, 20, 3);
-  c.fillStyle = "#131b1a";
-  c.fillRect(x - 10, y - 2, 20, 1.5);
-  c.fillRect(x - 7, y - 4, 3, 5);
-  c.fillRect(x + 4, y - 4, 3, 5);
-  c.fillStyle = color;
-  c.fillRect(x - 3, y - 5, 6, 2);
-}
-
-function drawBin(c: Paint, x: number, y: number, color: string) {
-  c.fillStyle = "#27333b";
-  c.beginPath();
-  c.moveTo(x - 6, y - 7);
-  c.lineTo(x + 6, y - 7);
-  c.lineTo(x + 5, y + 6);
-  c.lineTo(x - 5, y + 6);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#465864";
-  c.fillRect(x - 5, y - 4, 10, 1.5);
-  c.fillRect(x - 5, y, 10, 1.5);
-  c.fillStyle = "#5c6f7c";
-  c.save();
-  c.translate(x, y - 8);
-  c.rotate(-0.14);
-  c.fillRect(-7, -2, 14, 2.5);
-  c.restore();
-  c.fillStyle = color;
-  c.fillRect(x - 2, y - 7, 4, 1.5);
-}
-
-function drawRack(c: Paint, x: number, y: number, color: string) {
-  c.strokeStyle = "#536570";
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(x - 6, y + 6);
-  c.lineTo(x - 3, y - 12);
-  c.lineTo(x + 3, y - 12);
-  c.lineTo(x + 6, y + 6);
-  c.moveTo(x - 7, y + 6);
-  c.lineTo(x + 7, y + 6);
-  c.stroke();
-  c.fillStyle = "#233440";
-  c.fillRect(x - 5, y - 9, 10, 10);
-  c.fillStyle = color;
-  c.fillRect(x - 4, y - 8, 8, 3);
-  c.fillRect(x - 2, y - 13, 4, 3);
-}
-
-function drawPack(c: Paint, x: number, y: number, color: string) {
-  c.fillStyle = "#2c342e";
-  c.beginPath();
-  c.ellipse(x, y, 9, 5.5, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#4c564c";
-  c.fillRect(x - 6, y - 4, 12, 3);
-  c.fillStyle = color;
-  c.fillRect(x - 2, y - 2, 4, 4);
-}
-
-function drawBuried(
-  c: Paint,
-  x: number,
-  y: number,
-  color: string,
-  now: number,
-) {
-  const pulse = 0.25 + 0.22 * Math.sin(now * 0.005 + x);
-  light(c, x, y, 16, color, pulse);
-  c.strokeStyle = "#0e1820";
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.moveTo(x - 6, y - 3);
-  c.lineTo(x, y);
-  c.lineTo(x + 6, y - 2);
-  c.moveTo(x, y);
-  c.lineTo(x - 2, y + 5);
-  c.stroke();
-  c.fillStyle = color;
-  c.globalAlpha = 0.55 + pulse;
-  c.fillRect(x - 2, y - 1, 4, 2);
-  c.globalAlpha = 1;
-}
-
 // Loot identity shared by the world prop and its overlay pip: armor plate or tool, accent color and rarity.
 const plainGrades = ["Common", "Uncommon"];
 const amberColor = "#ffd174";
@@ -170,24 +89,39 @@ export function cacheLoot(cache: CacheItem, f: Frame) {
   return { tool, color, rare };
 }
 
+function hasParts(parts?: CacheItem["Parts"]) {
+  return Boolean(parts?.Scrap || parts?.Circuits || parts?.Alloy);
+}
+
 function drawProp(
   c: Paint,
   cache: CacheItem,
+  f: Frame,
   x: number,
   y: number,
   loot: ReturnType<typeof cacheLoot>,
+  now: number,
 ) {
-  const { tool, color, rare } = loot;
-  if (cache.Drop) {
-    drawPack(c, x, y, color);
-  } else if (cache.Armor > 0) {
-    drawRack(c, x, y, color);
-  } else if (tool?.Grade && plainGrades.includes(tool.Grade)) {
-    drawBin(c, x, y, color);
-  } else {
-    drawCrate(c, x, y, color);
+  const { color, rare } = loot;
+  if (cache.Gadget && cache.Gadget > 0) {
+    drawGadgetCase(c, x, y, cache.Gadget, now);
+    return;
   }
-  light(c, x, y - 2, rare ? 24 : 14, color, rare ? 0.34 : 0.18);
+  if (cache.Drop) {
+    drawFieldPack(c, x, y, color, rare);
+    return;
+  }
+  if (cache.Armor > 0) {
+    const slot = f.ArmorShop[cache.Armor - 1]?.Slot ?? 1;
+    drawArmorKit(c, x, y, slot, color, rare);
+    return;
+  }
+  if (cache.Gear >= 0) {
+    const kind = f.Tools[cache.Gear]?.Kind ?? "pulse";
+    drawWeaponCase(c, x, y, kind, color, rare);
+    return;
+  }
+  drawSupplyFootlocker(c, x, y, cache.Amber > 0, hasParts(cache.Parts));
 }
 
 function drawCache(c: Paint, cache: CacheItem, f: Frame, now: number) {
@@ -196,10 +130,10 @@ function drawCache(c: Paint, cache: CacheItem, f: Frame, now: number) {
   const y = cache.Y * scale;
   const row = f.Rows[Math.floor(cache.Y) - f.Origin.Y];
   if (row?.[Math.floor(cache.X) - f.Origin.X] === "#") {
-    drawBuried(c, x, y, loot.color, now);
+    drawBuriedVein(c, x, y, loot.color, now);
     return;
   }
-  drawProp(c, cache, x, y, loot);
+  drawProp(c, cache, f, x, y, loot, now);
 }
 
 export function encounters(c: Paint, f: Frame, now: number) {
@@ -208,15 +142,7 @@ export function encounters(c: Paint, f: Frame, now: number) {
     drawCache(c, cache, f, now);
   }
   for (const core of f.Cores) {
-    const x = core.X * scale;
-    const y = core.Y * scale + Math.sin(now * 0.004) * 2;
-    c.strokeStyle = "#f1bcff";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(x, y, 10, now * 0.003, now * 0.003 + 5);
-    c.stroke();
-    light(c, x, y, 36, "#9f20ff", 0.95);
-    light(c, x, y, 10, "#ffc5ff", 1);
+    drawCoreCanister(c, core.X * scale, core.Y * scale, now);
   }
   for (const p of Object.values(f.Players)) {
     if (p.Status !== "live") {
