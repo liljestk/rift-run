@@ -66,9 +66,11 @@ func (r *Raid) colossusCrushEnv(b *Drone, dir float64) {
 		base = math.Round(b.Y + hullFor(b).sole)
 	}
 	if r.solid(ahead.X, base-0.3) && !r.solid(ahead.X+dir*1.4, base-0.3) && r.Ticks%10 == 0 {
-		r.dig(Point{ahead.X, base - 0.3})
-		r.dig(Point{ahead.X, base - 1.3})
-		r.disturbGround(ahead, 2)
+		b1 := r.digForEnemy(Point{ahead.X, base - 0.3})
+		b2 := r.digForEnemy(Point{ahead.X, base - 1.3})
+		if b1 || b2 {
+			r.disturbGround(ahead, 2)
+		}
 	}
 }
 

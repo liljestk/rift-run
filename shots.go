@@ -146,11 +146,10 @@ func (r *Raid) advance(s *Shot) bool {
 				s.reflect(r.World, next)
 				return false
 			}
-			if t.Kind != "borer" || s.Age > 10 {
+			if t.Kind != "borer" || s.Age > 10 || !r.digForShot(next, s) {
 				r.detonateShot(s)
 				return true
 			}
-			r.digBy(next, s.owner)
 		}
 		s.Point = next
 		if r.touches(s) {

@@ -186,6 +186,37 @@ func (r *Raid) craterForBeam(at Point, radius int, p *Pilot) {
 	setDigHint(p, hint)
 }
 
+func (r *Raid) digForShot(at Point, s *Shot) bool {
+	if !r.Real || r.Compact {
+		r.digBy(at, s.owner)
+		return true
+	}
+	power, canBreach := blastBreakPower(s.Gear, false)
+	cx, cy := int(at.X), int(at.Y)
+	if !canBreach && r.inBounds(cx, cy) && r.cellHardness(cx, cy) >= 4 {
+		msg := deepBasaltHint
+		if r.Rows[cy][cx] == vaultAlloy {
+			msg = vaultSealHint
+		}
+		setDigHint(s.owner, msg)
+		return false
+	}
+	r.digArea(s.owner, at, power, canBreach, !canBreach)
+	return !r.solid(at.X, at.Y)
+}
+
+func (r *Raid) digForEnemy(at Point) bool {
+	if !r.Real || r.Compact {
+		r.dig(at)
+		return true
+	}
+	if r.isHardAnchored(cell{int(at.X), int(at.Y)}) {
+		return false
+	}
+	r.digArea(nil, at, stdBlastPower, false, true)
+	return !r.solid(at.X, at.Y)
+}
+
 func (r *Raid) craterHitCell(x, y int, m byte, power int, canBreach, blockH4 bool, wakeR int, tally *materialTally) (bool, string) {
 	if r.Real && !r.Compact && blockH4 && !canBreach && r.cellHardness(x, y) >= 4 {
 		msg := deepBasaltHint

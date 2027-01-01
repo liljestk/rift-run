@@ -174,8 +174,7 @@ func (r *Raid) stepDiggerMove(b *Drone, goal Point, spd float64, aggressive bool
 	b.Facing = faceToward(b.X, goal.X)
 	nx, ny := b.X+math.Cos(b.Angle)*spd, b.Y+math.Sin(b.Angle)*spd
 	if r.solid(nx, ny) {
-		if aggressive && r.Ticks%3 == 0 {
-			r.dig(Point{nx, ny})
+		if aggressive && r.Ticks%3 == 0 && r.digForEnemy(Point{nx, ny}) {
 			r.disturbGround(Point{nx, ny}, 1)
 			b.X, b.Y = nx, ny
 		}
