@@ -81,7 +81,7 @@ func settlePackLoot(prof *Profile, rep *RunReport) int {
 	if prof == nil || rep == nil || rep.Outcome == "interrupted" || rep.Cause == "disconnect" {
 		return 0
 	}
-	cap := stashCapFor(1)
+	cap := stashCapFor(prof.Career.stationLv(stationArmory))
 	overflowed := 0
 	for _, item := range rep.SecureLoot {
 		overflowed += settleOnePackItem(prof, rep, item, cap, true)

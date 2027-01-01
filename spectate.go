@@ -27,7 +27,11 @@ type RunReport struct {
 	KillerGear        int
 	Amber             int
 	Bonus             int
-	CoreBonus         int `json:",omitempty"`
+	SecondBonus       int    `json:",omitempty"`
+	ChapterStage      int    `json:",omitempty"`
+	ChapterDone       bool   `json:",omitempty"`
+	SectorID          string `json:",omitempty"`
+	CoreBonus         int    `json:",omitempty"`
 	Cores             int
 	Weapons           []int
 	Armor             outfit
@@ -69,12 +73,16 @@ func (p *Pilot) extraction() RunReport {
 	return RunReport{
 		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple,
 		Gadget: p.Gadget, GadgetCharges: p.GadgetCharges, Parts: p.Parts,
-		Outcome: "extracted",
-		Amber:   p.Cargo,
-		Bonus:   p.Bonus,
-		Cores:   p.Cores,
-		Armor:   p.Armor,
-		Kills:   p.Kills,
+		Outcome:      "extracted",
+		Amber:        p.Cargo,
+		Bonus:        p.Bonus,
+		SecondBonus:  p.pilotM3.secondBonus,
+		ChapterStage: p.pilotM3.chapterStage,
+		ChapterDone:  p.pilotM3.chapterDone,
+		SectorID:     p.pilotM3.sectorID,
+		Cores:        p.Cores,
+		Armor:        p.Armor,
+		Kills:        p.Kills,
 	}
 }
 

@@ -20,6 +20,7 @@ func TestLevelAndFamily(t *testing.T) {
 	assertLockedLaser(t, p, id)
 	p.Career.RealXP++
 	p.Career.Research[recipe.Project] = false
+	p.Career.Stations[stationResearch] = 2
 	assertLockedLaser(t, p, id)
 	if !p.craft(order("research", key, "study")) || p.Career.Cores != 0 {
 		t.Fatal("research cost")

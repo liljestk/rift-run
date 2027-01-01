@@ -180,8 +180,12 @@ func relicBit(id string) uint32 {
 	return 1 << uint(idx)
 }
 
+func schematicIndex(id string) int {
+	return slices.Index(schematicOrder, id)
+}
+
 func schematicBit(id string) uint32 {
-	idx := slices.Index(schematicOrder, id)
+	idx := schematicIndex(id)
 	if idx < 0 {
 		return 0
 	}

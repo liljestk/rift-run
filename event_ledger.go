@@ -75,7 +75,7 @@ func payPrize(tx *sql.Tx, p *Profile, run string, real bool, rep *RunReport) err
 	case "armor":
 		p.Locker[v.Item-1]++
 	case "alloy":
-		p.Career.Alloy += v.Amount
+		p.Career.MatBank[matIndex("abyssal_alloy")] += v.Amount
 	case "amber":
 		p.Bank += v.Amount
 	}

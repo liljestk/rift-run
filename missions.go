@@ -52,6 +52,25 @@ func (r *Raid) contractProgress(p *Pilot) {
 	if p.Progress >= task.Target {
 		p.Bonus = task.Bonus
 	}
+	r.secondContractProgress(p)
+}
+
+func (r *Raid) secondContractProgress(p *Pilot) {
+	if p.pilotM3.secondMission <= 0 || p.pilotM3.secondMission > len(contracts) {
+		return
+	}
+	task := contracts[p.pilotM3.secondMission-1]
+	progress, open := r.objectiveState(p, task.goal())
+	if !open {
+		p.pilotM3.secondMission = backupMission(task.Fallback) + 1
+		p.pilotM3.secondStandby = true
+		task = contracts[p.pilotM3.secondMission-1]
+		progress, _ = r.objectiveState(p, task.goal())
+	}
+	p.pilotM3.secondProgress = progress
+	if progress >= task.Target {
+		p.pilotM3.secondBonus = task.Bonus
+	}
 }
 
 // creditNear applies grant to every live pilot within radius of at.

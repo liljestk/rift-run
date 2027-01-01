@@ -104,7 +104,7 @@ func liquidateItem(prof *Profile, rep *RunReport, item packItem) {
 }
 
 func clearOverflow(prof *Profile) bool {
-	cap := stashCapFor(1)
+	cap := stashCapFor(prof.Career.stationLv(stationArmory))
 	moved := false
 	for i := range prof.Career.Overflow {
 		item := prof.Career.Overflow[i]

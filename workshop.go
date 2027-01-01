@@ -27,6 +27,8 @@ func (in Input) validWorkshop() bool {
 		return workshop.Recipes[in.Target].Level > 0
 	case "clear_overflow", "sell_overflow":
 		return validOverflowWork(in)
+	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex":
+		return validM3Work(in)
 	}
 	return false
 }
@@ -98,15 +100,7 @@ func (p *Profile) craft(in Input) bool {
 	case "buy":
 		return p.buyStock(in.Target)
 	case "sell":
-		if in.Target != "core" {
-			return hookApplyInventory(p, in)
-		}
-		if c.Cores <= 0 {
-			return false
-		}
-		c.Cores--
-		p.Bank += coreValue
-		return true
+		return p.sellOrder(in)
 	case "pin":
 		c.Pinned = in.Target
 		return true
@@ -116,19 +110,34 @@ func (p *Profile) craft(in Input) bool {
 		return clearOverflow(p)
 	case "sell_overflow":
 		return sellOverflow(p, in.Target)
+	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex":
+		return hookApplyM3Work(p, in)
 	default:
 		return c.eligible(in.Target) && p.build(workshop.Recipes[in.Target])
 	}
+}
+
+func (p *Profile) sellOrder(in Input) bool {
+	if in.Target != "core" {
+		return hookApplyInventory(p, in)
+	}
+	if p.Career.Cores <= 0 {
+		return false
+	}
+	p.Career.Cores--
+	p.Bank += coreValue
+	return true
 }
 
 func (p *Profile) researchProject(target string) bool {
 	c := &p.Career
 	index := workshop.Recipes[target].Project
 	project := workshop.Projects[index]
-	if c.Research[index] || c.level() < project.Level || c.Cores < project.Cores {
+	cost := effectiveResearchCores(*c, index)
+	if c.Research[index] || c.level() < project.Level || c.stationLv(stationResearch) < requiredResearchLab(project.Level) || c.Cores < cost {
 		return false
 	}
-	c.Cores -= project.Cores
+	c.Cores -= cost
 	c.Research[index] = true
 	return true
 }

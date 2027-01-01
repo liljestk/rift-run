@@ -69,6 +69,10 @@ func TestSectorUnlockAndSpoofGuard(t *testing.T) {
 		t.Fatal("unknown sector unlocked even in p2p")
 	}
 	lvl50 := career{RealXP: workshop.Thresholds[maxLevel-1]}
+	if ok, reason := sectorUnlocked(lvl50, "red_mesa", false); ok || !strings.Contains(reason, "Survey Command Lv 2") {
+		t.Fatalf("level 50 Survey Lv 1 red_mesa = (%v, %q)", ok, reason)
+	}
+	lvl50.Stations[stationSurvey] = maxStationLv
 	for _, sec := range content.Sectors.Entries {
 		if ok, reason := sectorUnlocked(lvl50, sec.ID, false); !ok {
 			t.Fatalf("level 50 locked out of %s: %s", sec.ID, reason)
@@ -165,7 +169,7 @@ func TestDefaultSectorForCareer(t *testing.T) {
 		{50, "blackout_citadel"},
 	}
 	for _, tc := range cases {
-		c := career{RealXP: workshop.Thresholds[tc.level-1]}
+		c := career{RealXP: workshop.Thresholds[tc.level-1], Stations: [stationCount]uint8{1, 1, 1, maxStationLv}}
 		if got := defaultSectorForCareer(c); got != tc.want {
 			t.Fatalf("level %d defaultSectorForCareer = %q, want %q", tc.level, got, tc.want)
 		}
@@ -176,7 +180,7 @@ func TestDefaultSectorForCareer(t *testing.T) {
 }
 
 func TestHubRejectsLockedAndDefaultsCareerSector(t *testing.T) {
-	lvl22 := Profile{Name: "Test", Career: career{RealXP: workshop.Thresholds[21]}}
+	lvl22 := Profile{Name: "Test", Career: career{RealXP: workshop.Thresholds[21], Stations: [stationCount]uint8{1, 1, 1, maxStationLv}}}
 	s := &session{id: "1", key: "test", profile: lvl22}
 	h := hub{store: fundedLedger(t, lvl22), pool: newRooms(9), clients: map[string]*session{"1": s}}
 	h.pool.lobby.Players["1"] = &Pilot{Status: "ready"}

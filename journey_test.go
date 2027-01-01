@@ -6,6 +6,7 @@ import "testing"
 
 func TestPinnedHookJourney(t *testing.T) {
 	c := career{RealXP: workshop.Thresholds[remapRank(4)-1] - 60, ActiveTicks: 15 * minutesInTicks, Cores: 1, parts: parts{Scrap: 1}}
+	c.Stations[stationSurvey] = 2
 	l := fundedLedger(t, Profile{Career: c})
 	h := hub{store: l, pool: newRooms(11), clients: map[string]*session{}}
 	s := &session{key: "test"}

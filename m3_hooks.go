@@ -12,9 +12,16 @@ type raidM3 struct {
 }
 
 type pilotM3 struct {
-	weaponMods   [4]string
-	armorLinings [armorSlots]string
-	chapterDone  bool
+	weaponMods     [4]string
+	armorLinings   [armorSlots]string
+	chapterStage   int
+	chapterDone    bool
+	deepVisited    bool
+	sectorID       string
+	secondMission  int
+	secondProgress int
+	secondBonus    int
+	secondStandby  bool
 }
 
 var (

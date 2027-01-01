@@ -47,15 +47,7 @@ func maxHP(suit int) int {
 func deploy(in Input, profile Profile) Pilot {
 	p := Pilot{Point: Point{spawnX, spawnY}, HP: baseHP, Status: "live"}
 	if in.Real {
-		p.permit = &profile.Career
-		p.skills = profile.Career.Skills
-		p.Grapple = in.Grapple && profile.Career.Hooks > 0 && p.canUse("hook")
-		if in.Gadget > 0 && in.Gadget <= gadgetSlots && profile.Career.Gadgets[in.Gadget-1] > 0 && p.canUse(gadgetKey(in.Gadget)) {
-			p.Gadget = in.Gadget
-			p.GadgetCharges = gadgetMaxCharges(in.Gadget)
-		}
-		headlamp, belt, _, startAmmo, _ := buildDeployPack(in, profile.Career)
-		p.pilotM2.pack = initPilotPack(profile.Career, headlamp, belt, startAmmo)
+		p.initRealDeploy(in, profile.Career)
 	} else if in.Gadget > 0 && in.Gadget <= gadgetSlots {
 		p.Gadget = in.Gadget
 		p.GadgetCharges = gadgetMaxCharges(in.Gadget)
@@ -67,6 +59,9 @@ func deploy(in Input, profile Profile) Pilot {
 	if task := contracts[p.Mission]; in.Mode == modeVault && task.Fallback != "" {
 		p.useBackup(task)
 	}
+	if in.Real {
+		p.initM3Deploy(in, profile.Career)
+	}
 	if in.Suit == vanguardSuit {
 		p.Suit = vanguardSuit
 		p.HP = maxHP(vanguardSuit)
@@ -74,6 +69,31 @@ func deploy(in Input, profile Profile) Pilot {
 	p.fit(in.Armor, profile)
 	p.Stage = min(max(profile.Campaign, 0), len(campaign))
 	return p
+}
+
+func (p *Pilot) initRealDeploy(in Input, c career) {
+	p.permit = &c
+	p.skills = c.Skills
+	p.Grapple = in.Grapple && c.Hooks > 0 && p.canUse("hook")
+	if in.Gadget > 0 && in.Gadget <= gadgetSlots && c.Gadgets[in.Gadget-1] > 0 && p.canUse(gadgetKey(in.Gadget)) {
+		p.Gadget = in.Gadget
+		p.GadgetCharges = gadgetMaxCharges(in.Gadget)
+	}
+	headlamp, belt, _, startAmmo, _ := buildDeployPack(in, c)
+	p.pilotM2.pack = initPilotPack(c, headlamp, belt, startAmmo)
+}
+
+func (p *Pilot) initM3Deploy(in Input, c career) {
+	p.pilotM3.chapterStage = int(c.ChapterStage)
+	p.pilotM3.sectorID = in.SectorID
+	if c.stationLv(stationSurvey) < maxStationLv || in.SecondMission <= 0 || in.SecondMission > len(contracts) || in.SecondMission-1 == p.Mission {
+		return
+	}
+	p.pilotM3.secondMission = in.SecondMission
+	if task := contracts[p.pilotM3.secondMission-1]; in.Mode == modeVault && task.Fallback != "" {
+		p.pilotM3.secondMission = backupMission(task.Fallback) + 1
+		p.pilotM3.secondStandby = true
+	}
 }
 
 func (r *Raid) equipment(p *Pilot) {

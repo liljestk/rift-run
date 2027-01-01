@@ -4,6 +4,7 @@ import "testing"
 
 func qualified(p Profile) Profile {
 	p.Career.RealXP = workshop.Thresholds[maxLevel-1]
+	p.Career.Stations = [stationCount]uint8{maxStationLv, maxStationLv, maxStationLv, maxStationLv}
 	for i := range p.Career.Research {
 		p.Career.Research[i] = true
 	}

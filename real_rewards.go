@@ -32,7 +32,7 @@ func (rep RunReport) returnXP(introductory bool) (int, int) {
 }
 
 func (rep RunReport) fieldGain() bool {
-	return rep.Bonus > 0 || rep.Amber > 0 || rep.Cores > 0 || rep.Parts != (parts{}) ||
+	return rep.Bonus > 0 || rep.SecondBonus > 0 || rep.Amber > 0 || rep.Cores > 0 || rep.Parts != (parts{}) ||
 		rep.Kills > 0 || rep.Discoveries > 0 || rep.Guardian || rep.Objective || rep.DeepCache
 }
 

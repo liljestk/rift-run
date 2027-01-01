@@ -52,6 +52,7 @@ func validateCampaign(stages entries[campaignStage], sites map[string]bool) erro
 // campaignProgress marks the stage done once its objective finishes. Done is
 // sticky for the raid. Blocked means it cannot finish this raid.
 func (r *Raid) campaignProgress(p *Pilot) {
+	hookStepChapter(r, p)
 	if p.Stage < 0 || p.Stage >= len(campaign) || p.StageDone {
 		p.StageBlocked = false
 		return

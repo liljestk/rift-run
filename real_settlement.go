@@ -42,8 +42,9 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	if rep.Bonus > 0 {
 		p.recordMission(mission)
 	}
-	p.Bank += rep.Amber + rep.Bonus + rep.CoreBonus
-	p.Earned += rep.Amber + rep.Bonus + rep.CoreBonus
+	p.Bank += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
+	p.Earned += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
+	hookSettleM3(p, rep)
 }
 
 // applyJournalOutcome commits run discoveries and Real-only personal records
@@ -66,7 +67,7 @@ func applyJournalOutcome(p *Profile, items reservation, result outcome) {
 		return
 	}
 	coreBonus := max(rep.CoreBonus, multiCoreBounty(rep.Cores))
-	j.BestAmber = max(j.BestAmber, rep.Amber+rep.Bonus+coreBonus)
+	j.BestAmber = max(j.BestAmber, rep.Amber+rep.Bonus+rep.SecondBonus+coreBonus)
 	if rep.Guardian || (rep.Breakdown != nil && rep.Breakdown.Guardian > 0) {
 		j.BossKills++
 	}

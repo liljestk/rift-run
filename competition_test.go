@@ -209,6 +209,7 @@ func verifyLockedPrize(t *testing.T, p Profile) {
 		t.Fatal("premature use")
 	}
 	p.Career.RealXP = workshop.Thresholds[remapRank(6)-1]
+	p.Career.Stations[stationResearch] = 2
 	if _, err := p.checkout(gear); err == nil {
 		t.Fatal("unresearched laser")
 	}
@@ -284,7 +285,7 @@ func verifyBalance(t *testing.T, p Profile, v prize) {
 	case "amber":
 		n = p.Bank
 	case "alloy":
-		n = p.Career.Alloy
+		n = p.Career.MatBank[matIndex("abyssal_alloy")]
 	}
 	if n != v.Amount {
 		t.Fatal("wrong prize amount", v, n)

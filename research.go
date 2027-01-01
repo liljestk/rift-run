@@ -191,7 +191,7 @@ func (c career) eligible(key string) bool {
 		}
 	}
 	r, ok := workshop.Recipes[key]
-	return ok && c.level() >= r.Level && c.Research[r.Project]
+	return ok && c.level() >= r.Level && c.stationLv(stationResearch) >= requiredResearchLab(r.Level) && c.Research[r.Project]
 }
 
 func (p *Pilot) canUse(key string) bool {
