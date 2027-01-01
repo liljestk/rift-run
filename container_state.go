@@ -4,7 +4,63 @@ package main
 import (
 	"math"
 	"slices"
+	"strings"
 )
+
+func (r *Raid) canClaimWeaponItem(p *Pilot, item packItem) bool {
+	if item.ToolID <= 0 || item.ref.Token == "" {
+		return true
+	}
+	if p.copies != nil && item.ref.Source == "drop/"+p.copies.run {
+		return true
+	}
+	if item.release != nil && !*item.release {
+		return false
+	}
+	donor, ok := strings.CutPrefix(item.ref.Source, "drop/")
+	if !ok {
+		return true
+	}
+	for _, other := range r.Players {
+		if other != p && other.copies != nil && other.copies.run == donor && (other.release == nil || !*other.release) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Raid) assignPackWeaponRef(p *Pilot, item *packItem) {
+	if item.ToolID <= 0 {
+		return
+	}
+	if item.ref.Token == "" {
+		item.ref = r.newCopy()
+		item.release = nil
+		return
+	}
+	if p.copies == nil || item.ref.Source != "drop/"+p.copies.run {
+		item.release = nil
+		return
+	}
+	for i := len(p.copies.retired) - 1; i >= 0; i-- {
+		m := p.copies.retired[i]
+		if m.Token == item.ref.Token && m.Kind == "weapon" && m.Action == "dropped" {
+			item.ref = m.copyRef
+			item.release = nil
+			p.copies.retired = slices.Delete(p.copies.retired, i, i+1)
+			return
+		}
+	}
+}
+
+func retirePackWeaponDrop(p *Pilot, item *packItem) {
+	if p.copies == nil || item.ToolID <= 0 || item.ref.Token == "" {
+		return
+	}
+	p.copies.retired = append(p.copies.retired, itemMove{item.ref, "weapon", item.ToolID, "dropped"})
+	item.ref = copyRef{item.ref.Token, "drop/" + p.copies.run}
+	item.release = p.release
+}
 
 func (r *Raid) lootEquipPack(p *Pilot, packSlot int) bool {
 	ps := &p.pilotM2.pack

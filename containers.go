@@ -138,34 +138,20 @@ func canTakeFromContainer(p *Pilot, c *lootContainer, slot int) bool {
 	return ok
 }
 
-func (r *Raid) assignPackWeaponRef(item *packItem) {
-	if item.ToolID > 0 && item.ref.Token == "" {
-		item.ref = r.newCopy()
-	}
-}
-
-func retirePackWeaponDrop(p *Pilot, item *packItem) {
-	if p.copies == nil || item.ToolID <= 0 || item.ref.Token == "" {
-		return
-	}
-	p.copies.retired = append(p.copies.retired, itemMove{item.ref, "weapon", item.ToolID, "dropped"})
-	item.ref = copyRef{item.ref.Token, "drop/" + p.copies.run}
-}
-
 func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 	ci, ok := r.findAccessibleContainer(p, containerID)
 	if !ok {
 		return false
 	}
 	c := &r.containers[ci]
-	if slot < 0 || slot >= len(c.Items) || !canTakeFromContainer(p, c, slot) {
+	if slot < 0 || slot >= len(c.Items) || !r.canClaimWeaponItem(p, c.Items[slot]) || !canTakeFromContainer(p, c, slot) {
 		return false
 	}
 	if !tryUnlockContainer(p, c) {
 		return false
 	}
 	item := c.Items[slot]
-	r.assignPackWeaponRef(&item)
+	r.assignPackWeaponRef(p, &item)
 	added, ok := p.pilotM2.pack.addItem(item)
 	if !ok {
 		return false
@@ -213,6 +199,9 @@ func (r *Raid) lootSwap(p *Pilot, containerID, lootSlot, packSlot int) bool {
 	if lootSlot < 0 || lootSlot >= len(c.Items) || packSlot < 0 || packSlot >= len(ps.Items) {
 		return false
 	}
+	if !r.canClaimWeaponItem(p, c.Items[lootSlot]) {
+		return false
+	}
 	packSlot, ok = unlockForSwap(p, c, packSlot)
 	if !ok || packSlot < 0 || packSlot >= len(ps.Items) {
 		return false
@@ -220,7 +209,7 @@ func (r *Raid) lootSwap(p *Pilot, containerID, lootSlot, packSlot int) bool {
 	toContainer := ps.Items[packSlot]
 	toPack := c.Items[lootSlot]
 	retirePackWeaponDrop(p, &toContainer)
-	r.assignPackWeaponRef(&toPack)
+	r.assignPackWeaponRef(p, &toPack)
 	c.Items[lootSlot], ps.Items[packSlot] = toContainer, toPack
 	if ps.StowIdx == packSlot {
 		cancelStow(ps)

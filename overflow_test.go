@@ -18,6 +18,58 @@ func TestStashOverflowRecoveryTray(t *testing.T) {
 	testPartialAmmoExtractionAndOverflowMerge(t)
 	testOverflowLiquidationAndCustody(t)
 	testLootSwapAndDropCustody(t)
+	testSameRunReclaimAndUncommittedGate(t)
+}
+
+func testSameRunReclaimAndUncommittedGate(t *testing.T) {
+	t.Helper()
+	const w1 = legacy
+	const w2 = legacy + patterns*perks
+	stock := qualified(Profile{})
+	stock.Stash[w1] = 1
+	l := fundedLedger(t, stock)
+	if _, err := l.begin("test", "runR", stock, reservation{Real: true, Gear: w1}); err != nil {
+		t.Fatal(err)
+	}
+	r := newContainerTestRaid("outer_ridge")
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: w1}, stock)
+	rival := deploy(Input{Real: true, SectorID: "outer_ridge"}, Profile{})
+	p.Point, rival.Point = r.Starts[0], r.Starts[0]
+	p.release = new(bool)
+	r.Players["test"], r.Players["rival"] = &p, &rival
+	r.track(&p, "runR")
+	r.track(&rival, "runB")
+	p.pilotM2.pack.Items = append(p.pilotM2.pack.Items,
+		packItem{DefID: "weapon", Category: "weapon", ToolID: w1, Qty: 1, ref: p.copies.weapons[0]})
+	p.Bag, p.Ammo, p.copies.weapons[0] = nil, nil, copyRef{}
+	// lootDrop -> rival blocked while live/uncommitted -> owner lootTake reclaims original ref.
+	r.containers = nil
+	if !hookHandleLootAction(r, &p, Input{LootAction: "drop", PackSlot: 0}) {
+		t.Fatal("lootDrop failed")
+	}
+	cid := r.containers[len(r.containers)-1].ID
+	if hookHandleLootAction(r, &rival, Input{LootAction: "take", LootContainer: cid, LootSlot: 0}) {
+		t.Fatal("rival stole uncommitted live weapon drop")
+	}
+	if !hookHandleLootAction(r, &p, Input{LootAction: "take", LootContainer: cid, LootSlot: 0}) {
+		t.Fatal("owner failed same-run lootTake reclaim")
+	}
+	// lootSwap out -> lootSwap back restores original ref before settling.
+	r.containers = []lootContainer{{
+		ID: 88, Kind: "armory_case", Point: p.Point,
+		Items: []packItem{{DefID: "weapon", Category: "weapon", ToolID: w2, Qty: 1}},
+	}}
+	if !hookHandleLootAction(r, &p, Input{LootAction: "swap", LootContainer: 88, LootSlot: 0, PackSlot: 0}) {
+		t.Fatal("first lootSwap failed")
+	}
+	if !hookHandleLootAction(r, &p, Input{LootAction: "swap", LootContainer: 88, LootSlot: 0, PackSlot: 0}) {
+		t.Fatal("second lootSwap reclaim failed")
+	}
+	recordExtract(&p)
+	saved, _, err := l.settle("test", "runR", outcome{Report: *p.Report, Moves: p.transfers()})
+	if err != nil || saved.Stash[w1] != 1 {
+		t.Fatalf("same-run reclaim settle failed: err=%v stash=%d", err, saved.Stash[w1])
+	}
 }
 
 func testPartialAmmoExtractionAndOverflowMerge(t *testing.T) {

@@ -16,6 +16,7 @@ type packItem struct {
 	Reserve  int  `json:",omitempty"`
 	HasAmmo  bool `json:",omitempty"`
 	ref      copyRef
+	release  *bool
 }
 
 type moddedCopy struct {
