@@ -252,7 +252,7 @@ func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {
 		r.miteStep(b, target, dist)
 	case "walker":
 		r.walkerStep(b, target, dist)
-	case "leaper":
+	case "leaper", "stalker":
 		r.leaperStep(b, target, dist)
 	case "digger":
 		r.diggerStep(b, target, dist)

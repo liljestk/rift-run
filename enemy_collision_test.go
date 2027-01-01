@@ -87,3 +87,42 @@ func TestFlyerAndMountClearance(t *testing.T) {
 		}
 	}
 }
+
+func TestStalkerGroundedAndUsesLeaperHull(t *testing.T) {
+	r := collisionRoom()
+	st := spawnDrone(Point{20, 12}, "stalker")
+	lp := spawnDrone(Point{20, 12}, "leaper")
+	lp.Scale = st.Scale
+	if hullFor(&st) != hullFor(&lp) {
+		t.Fatalf("stalker hull %+v != leaper hull %+v", hullFor(&st), hullFor(&lp))
+	}
+	st.Y = 23.2
+	if !r.placeEnemy(&st) || !st.Grounded {
+		t.Fatalf("stalker failed to ground via placeEnemy: %+v", st)
+	}
+	h := hullFor(&st)
+	if math.Abs(st.Y+h.sole-24) > contactEpsilon {
+		t.Fatalf("stalker sole missed floor: y=%v sole=%v", st.Y, h.sole)
+	}
+	target := &Pilot{Point: Point{30, 22}, Status: "live", HP: 100}
+	st.attacker = target
+	if got := st.combatSpec(10, true).AttackRange; got != specFor("stalker").AttackRange {
+		t.Fatalf("stalker retaliation AttackRange=%v want %v", got, specFor("stalker").AttackRange)
+	}
+	sw := spawnDrone(Point{20, 12}, "sweeper")
+	sw.attacker = target
+	if got := sw.combatSpec(10, true).AttackRange; got != specFor("sweeper").AttackRange {
+		t.Fatalf("sweeper retaliation AttackRange=%v want %v", got, specFor("sweeper").AttackRange)
+	}
+	r.stepEnemy(&st, target, 10)
+	if st.windup != 2 || st.State != "windup" {
+		t.Fatalf("expected stalker to route through leaperStep pounce windup, got %+v", st)
+	}
+	for x := 15; x <= 25; x++ {
+		r.Rows[24][x] = '.'
+	}
+	r.groundPhysics(&st)
+	if st.Grounded || st.VY <= 0 {
+		t.Fatalf("stalker remained suspended without floor: %+v", st)
+	}
+}

@@ -6,6 +6,7 @@ import {
   resolveSectorSelection,
   sectorLockedReason,
 } from "../web/mission_map.ts";
+import { hasMagma } from "../web/survey_strata.ts";
 
 const sectors = [
   {
@@ -223,4 +224,37 @@ test("resolvePreviewSector keeps locked preview and resets on unlock or context 
     resolvePreviewSector([], "outer_ridge", "outer_ridge", 1, false, false),
     "",
   );
+});
+
+test("hasMagma respects sector metadata before Tier fallback", () => {
+  assert.equal(
+    hasMagma({
+      Real: true,
+      Tier: 3,
+      SectorID: "fungal_abyss",
+      Sectors: sectors,
+    }),
+    false,
+  );
+  assert.equal(
+    hasMagma({
+      Real: true,
+      Tier: 3,
+      SectorID: "cinder_caldera",
+      Sectors: sectors,
+    }),
+    true,
+  );
+  assert.equal(
+    hasMagma({
+      Real: true,
+      Tier: 3,
+      SectorID: "blackout_citadel",
+      Sectors: sectors,
+    }),
+    true,
+  );
+  assert.equal(hasMagma({ Real: false, Tier: 1 }), true);
+  assert.equal(hasMagma({ Real: true, Tier: 2 }), false);
+  assert.equal(hasMagma({ Real: true, Tier: 3 }), true);
 });

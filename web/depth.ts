@@ -3,6 +3,7 @@
 // surface rock gets a topsoil band, and buried ore glints inside rock.
 import { height, width, scale } from "./art";
 import { biomeAt } from "./biomes";
+import { hasMagma } from "./survey_strata";
 import type { Frame, Point } from "./scene";
 
 type Paint = CanvasRenderingContext2D;
@@ -100,7 +101,7 @@ function stratumTints(c: Paint, f: Frame, tone: DepthTone) {
   const maxY = Math.max(450, f.Size.Y);
   const cuts =
     maxY >= 1100 ? [0, 300, 580, 880, maxY] : [0, 262, 490, 700, maxY];
-  const magma = !f.Real || f.Tier >= 3;
+  const magma = hasMagma(f);
   const bands: readonly [number, number, string][] = [
     [cuts[1], cuts[2], "#162b38" + alphaHex(0.14)],
     [cuts[2], cuts[3], "#0d1a28" + alphaHex(0.24)],

@@ -202,6 +202,32 @@ func (w *World) validSectorEntryways() bool {
 	return ok >= 2
 }
 
+func (w *World) placeSectorCores() {
+	for _, baseX := range []int{1280, 2260, 3040, 3920} {
+		w.tryPlaceSectorCore(baseX)
+	}
+}
+
+func (w *World) tryPlaceSectorCore(baseX int) {
+	for _, dx := range []int{0, 16, -16, 32, -32, 48, -48} {
+		x := float64(baseX + dx)
+		if x < 16 || x >= float64(w.W-16) {
+			continue
+		}
+		for y := 100; y < stratum2Y-4; y++ {
+			if w.solid(x, float64(y)) || !w.solid(x, float64(y+1)) {
+				continue
+			}
+			pt := Point{x, float64(y) - 2}
+			if !w.solid(pt.X, pt.Y) && !w.solid(pt.X, pt.Y+1) && !w.quietRoad(pt) && !w.wet(pt) {
+				w.Cores = append(w.Cores, pt)
+				return
+			}
+			break
+		}
+	}
+}
+
 func (w *World) finishSectorWorld(rng *rand.Rand, sec sectorDef) {
 	for c := range w.anchors {
 		if !w.solid(float64(c.x), float64(c.y)) {
@@ -210,6 +236,7 @@ func (w *World) finishSectorWorld(rng *rand.Rand, sec sectorDef) {
 	}
 	w.sediment()
 	w.realHazards()
+	w.placeSectorCores()
 	w.populateSectorEnemies(rng, sec)
 	w.markBuried()
 	w.tuneDrops()

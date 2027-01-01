@@ -15,7 +15,7 @@ func hullFor(b *Drone) enemyHull {
 		return enemyHull{5 * s, 15 * s, 10.6 * s}
 	case "sniper":
 		return enemyHull{5 * s, 15 * s, 10.9 * s}
-	case "leaper":
+	case "leaper", "stalker":
 		return enemyHull{7 * s, 8 * s, 9.6 * s}
 	case "colossus":
 		return enemyHull{9 * s, 16.5 * s, 14.9 * s}
@@ -65,7 +65,7 @@ func (w *World) placeEnemy(b *Drone) bool {
 		return true
 	case "turret":
 		b.Y = math.Floor(b.Y) + 1 - h.sole
-	case "walker", "sniper", "leaper", "colossus":
+	case "walker", "sniper", "leaper", "stalker", "colossus":
 		b.Y = math.Floor(b.Y) + 1 - h.sole
 		b.Grounded = true
 		return w.clearEnemy(b, h)

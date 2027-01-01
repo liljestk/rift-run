@@ -46,6 +46,9 @@ func (r *Raid) surgeFits(kind string, pt Point) bool {
 		return false
 	}
 	d := spawnDrone(pt, kind)
+	if kind == "stalker" {
+		return r.placeEnemy(&d)
+	}
 	return r.fitsEnemy(hullFor(&d), pt.X, pt.Y)
 }
 
@@ -67,7 +70,11 @@ func (r *Raid) findColumnBorderSpot(kind string, x int) (Point, bool) {
 		if !r.solid(float64(x), float64(y)) {
 			continue
 		}
-		for _, lift := range []int{3, 5, 8} {
+		lifts := []int{3, 5, 8}
+		if kind == "stalker" {
+			lifts = []int{1}
+		}
+		for _, lift := range lifts {
 			pt := Point{float64(x) + 0.5, float64(y - lift)}
 			if r.surgeFits(kind, pt) {
 				return pt, true
@@ -91,6 +98,13 @@ func (r *Raid) findSurgeTunnelSpot(kind string, edgeX int) (Point, bool) {
 		}
 		for y := stratum2Y + 40; y < maxY; y += 20 {
 			pt := Point{float64(x) + 0.5, float64(y) + 0.5}
+			if kind == "stalker" {
+				spot, ok := r.groundSpot(pt.X, pt.Y)
+				if !ok {
+					continue
+				}
+				pt = spot
+			}
 			if r.surgeFits(kind, pt) {
 				return pt, true
 			}

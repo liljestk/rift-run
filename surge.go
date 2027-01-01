@@ -53,7 +53,7 @@ func (r *Raid) surgeStratumLine() float64 {
 }
 
 func (r *Raid) exitOpenForSurge(g Gate) bool {
-	if g.Sealed || g.hidden {
+	if g.Sealed || g.hidden || r.wet(g.Point) || r.solid(g.X, g.Y) {
 		return false
 	}
 	return g.Kind == emergencyLift || g.Wait == 0
@@ -265,7 +265,7 @@ func (r *Raid) enforceOneFinalExit(g *Gate) {
 		}
 		return
 	}
-	if !g.Sealed && (r.openExitCount() > 2 || g.hidden) {
+	if !g.Sealed && (r.openExitCount() > 2 || g.hidden || (g.Kind == maintenanceExit && g.Wait < 0)) {
 		g.Sealed = true
 		g.sealTick = 0
 	}

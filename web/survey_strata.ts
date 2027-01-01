@@ -15,6 +15,15 @@ export function stratumCuts(maxY: number): StratumCuts {
   return maxY >= 1100 ? [0, 300, 580, 880, maxY] : [0, 262, 490, 700, maxY];
 }
 
+export function hasMagma(
+  f: Pick<Frame, "Real" | "Tier" | "SectorID" | "Sectors">,
+): boolean {
+  const sec = f.SectorID
+    ? f.Sectors?.find((s) => s.ID === f.SectorID)
+    : undefined;
+  return sec ? sec.HasMagma : !f.Real || f.Tier >= 3;
+}
+
 function gateMarkerColor(g: Gate, isFinal: boolean) {
   if (g.Sealed) {
     return red;
@@ -130,7 +139,7 @@ function drawBands(
   now: number,
 ) {
   const maxY = Math.max(450, f.Size.Y);
-  const magma = !f.Real || f.Tier >= 3;
+  const magma = hasMagma(f);
   const cuts = stratumCuts(maxY);
   const col = ["#1b4557", "#153647", "#122738", magma ? "#3b1d20" : "#0f1f2f"];
   for (let i = 0; i < 4; i++) {
@@ -227,7 +236,7 @@ export function depthChart(
   const x0 = idx * dw;
   const maxY = Math.max(450, f.Size.Y);
   const cuts = stratumCuts(maxY);
-  const magma = !f.Real || f.Tier >= 3;
+  const magma = hasMagma(f);
   const w = Math.min(176, width * 0.31);
   const h = 56;
   c.save();

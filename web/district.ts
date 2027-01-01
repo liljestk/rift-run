@@ -218,7 +218,7 @@ function edgeTrim(
       c.fillRect(rx, py, rw, 1.5);
     }
     if (botExposed) {
-      c.fillStyle = ch === 98 ? "#060b1052" : "#070d1438";
+      c.fillStyle = ch === 98 || ch === 118 ? "#060b1052" : "#070d1438";
       c.fillRect(rx, py + scale - 1.4, rw, 1.4);
     }
   }

@@ -27,7 +27,9 @@ func (r *Raid) detonate(s *Shot) {
 	r.triggerSourcesBy(s.Point, radius, s.owner)
 	structScale := hookNamedStructScale(s.Gear) * hookSkillDemolition(s.owner)
 	power, canBreach := blastBreakPower(s.Gear, false)
-	r.craterWithPower(s.Point, radius, s.owner, structScale, power, canBreach, !canBreach)
+	if hint := r.craterWithPower(s.Point, radius, s.owner, structScale, power, canBreach, !canBreach); hint != "" && s.owner != nil {
+		setDigHint(s.owner, hint)
+	}
 	r.splashScaled(s, float64(radius)+2, t, structScale)
 	hookNamedImpact(r, s)
 }

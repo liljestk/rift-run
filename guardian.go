@@ -84,6 +84,48 @@ func (w *World) spawnGuardian() {
 	w.spawnWarden()
 }
 
+func (w *World) sectorWardenSite(home string) (landmark, bool) {
+	for _, id := range []string{home, "sunken_armory", "mycology_lab", "smelter_ruins", "viaduct_fortress"} {
+		if site, ok := w.firstLandmark(id); ok {
+			return site, true
+		}
+	}
+	if len(w.Chart) > 3 && len(w.Chart[3].Sites) > 0 {
+		return w.Chart[3].Sites[0], true
+	}
+	return landmark{}, false
+}
+
+func (w *World) sectorWardenPos(home string, h enemyHull) (Point, bool) {
+	site, ok := w.sectorWardenSite(home)
+	if !ok {
+		return Point{}, false
+	}
+	if site.ID == home {
+		pos := Point{site.Panel.X, float64(roadY-20) - h.sole}
+		if !w.quietRoad(pos) && w.fitsEnemy(h, pos.X, pos.Y) {
+			return pos, true
+		}
+	}
+	for _, dx := range []float64{22, -22, 28, -28, 34, -34, 40, -40, 46, -46} {
+		spot, found := w.groundSpot(site.Panel.X+dx, float64(roadY-2))
+		if !found {
+			continue
+		}
+		pos := Point{spot.X, math.Floor(spot.Y) + 1 - h.sole}
+		if !w.quietRoad(pos) && w.fitsEnemy(h, pos.X, pos.Y) {
+			return pos, true
+		}
+	}
+	for _, roofY := range []int{roadY - 12, roadY - 15, roadY - 16, roadY - 18, roadY - 20} {
+		pos := Point{site.Panel.X, float64(roofY) - h.sole}
+		if !w.quietRoad(pos) && w.fitsEnemy(h, pos.X, pos.Y) {
+			return pos, true
+		}
+	}
+	return Point{site.Panel.X, float64(roadY-12) - h.sole}, true
+}
+
 func (w *World) spawnWarden() {
 	if w.SectorID != "" {
 		if sec, ok := sectorByID(w.SectorID); ok && !sec.HasGuardian {
@@ -91,11 +133,18 @@ func (w *World) spawnWarden() {
 		}
 	}
 	def := guardianFor(warden)
+	probe := spawnDrone(Point{}, warden)
+	h := hullFor(&probe)
 	var pos Point
 	grounded := false
-	if site, ok := w.firstLandmark(def.HomeLandmark); ok {
-		d := spawnDrone(site.Panel, warden)
-		h := hullFor(&d)
+	if w.SectorID != "" {
+		var ok bool
+		if pos, ok = w.sectorWardenPos(def.HomeLandmark, h); ok {
+			grounded = w.solid(pos.X, pos.Y+h.sole+contactEpsilon)
+		} else {
+			pos = Point{2150, float64(roadY-20) - h.sole}
+		}
+	} else if site, ok := w.firstLandmark(def.HomeLandmark); ok {
 		pos = Point{site.Panel.X, float64(roadY-20) - h.sole}
 		if w.quietRoad(pos) {
 			offset := (int(site.Panel.X) / district) * district
@@ -104,14 +153,10 @@ func (w *World) spawnWarden() {
 		grounded = true
 	} else {
 		x, y := district+baseX, spawnY-28
-		if w.SectorID != "" {
-			x, y = 2150, roadY-20
-		}
 		w.clearBox(x-9, x+9, y-9, y+9)
 		pos = Point{float64(x), float64(y)}
 	}
 	d := spawnDrone(pos, warden)
-	h := hullFor(&d)
 	if !w.fitsEnemy(h, d.X, d.Y) {
 		w.clearEnemy(&d, h)
 	}

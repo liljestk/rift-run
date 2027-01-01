@@ -4,32 +4,21 @@
 }
 #board #sector-map {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 8px;
   margin-bottom: 1.3em;
 }
 #board #sector-map .sector-viewport {
-  display: block;
   position: relative;
-  width: 100%;
   aspect-ratio: 16 / 7;
   min-height: 148px;
   overflow: hidden;
   border: 1px solid #6ec8d840;
   border-radius: 6px;
   background:
-    radial-gradient(circle at 22% 72%, #29596b66 0%, transparent 45%),
-    radial-gradient(circle at 82% 38%, #6d263855 0%, transparent 42%),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 11.5%,
-      #84c2d114 11.5% calc(11.5% + 1px)
-    ),
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 24%,
-      #84c2d114 24% calc(24% + 1px)
-    ),
+    radial-gradient(circle at 22% 72%, #29596b66 0%, #0000 45%),
+    radial-gradient(circle at 82% 38%, #6d263855 0%, #0000 42%),
+    repeating-linear-gradient(90deg, #0000 0 11.5%, #84c2d114 11.5% 12%),
+    repeating-linear-gradient(0deg, #0000 0 24%, #84c2d114 24% 24.5%),
     linear-gradient(155deg, #0b1822 0%, #0f212d 55%, #161420 100%);
 }
 #board #sector-map .sector-trails {
@@ -52,10 +41,21 @@
   stroke-dasharray: 2.5 2.5;
   stroke-width: 1.2;
 }
+#board #sector-map .sector-node,
+#board #sector-map .sector-legend,
+#board #sector-map .intel-meta,
+#board #sector-map .intel-foot,
+#board #sector-map .sector-threat,
+#board #sector-map .sector-chip,
+#board #sector-map .sector-return {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
 #board #sector-map .sector-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  flex: none;
   display: grid;
   place-items: center;
   min-width: 28px;
@@ -65,20 +65,16 @@
   border: 2px solid #5ae0d8;
   background: #0c222e;
   color: #e6fbff;
-  font:
-    700 11px/1 "IBM Plex Mono",
-    monospace;
+  font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.04em;
   cursor: pointer;
   box-shadow: 0 0 0 2px #071219;
-  transition:
-    transform 120ms ease,
-    border-color 120ms ease,
-    background-color 120ms ease;
+  transition: 120ms ease;
 }
 #board #sector-map .sector-node:hover {
   background: #194456;
-  color: #ffffff;
+  color: #fff;
   transform: translate(-50%, -50%) scale(1.1);
 }
 #board #sector-map .sector-node[data-locked="true"] {
@@ -103,7 +99,7 @@
     0 0 14px #ff9e4f70;
 }
 #board #sector-map .sector-node:focus-visible {
-  outline: 3px solid #ffffff;
+  outline: 3px solid #fff;
   outline-offset: 2px;
 }
 #board #sector-map .pip-magma,
@@ -115,23 +111,32 @@
   border: 1px solid #09131a;
   pointer-events: none;
 }
+#board #sector-map .pip-magma,
+#board #sector-map .leg-magma {
+  background: #ff5b2e;
+}
 #board #sector-map .pip-magma {
   bottom: -2px;
   right: -2px;
-  background: #ff5b2e;
+}
+#board #sector-map .pip-guardian,
+#board #sector-map .leg-guard {
+  background: #ff5ea8;
 }
 #board #sector-map .pip-guardian {
   top: -2px;
   right: -2px;
-  background: #ff5ea8;
 }
-#board #sector-map .sector-legend {
+#board #sector-map .sector-legend,
+#board #sector-map .intel-meta,
+#board #sector-map .sector-chips,
+#board #sector-map .intel-head,
+#board #sector-map .intel-foot {
   display: flex;
   flex-wrap: wrap;
+}
+#board #sector-map .sector-legend {
   gap: 10px;
-  font:
-    600 11px/1.2 "IBM Plex Mono",
-    monospace;
   color: #a8bcc8;
   padding: 0 2px;
 }
@@ -144,7 +149,6 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  display: inline-block;
 }
 #board #sector-map .leg-open {
   background: #5ae0d8;
@@ -152,15 +156,8 @@
 #board #sector-map .leg-lock {
   border: 1.5px dashed #7f95a5;
 }
-#board #sector-map .leg-magma {
-  background: #ff5b2e;
-}
-#board #sector-map .leg-guard {
-  background: #ff5ea8;
-}
 #board #sector-map .sector-intel {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 6px;
   padding: 10px 12px;
   border-radius: 6px;
@@ -173,39 +170,37 @@
   border-left-color: #ff6e9c;
   background: #1a1520;
 }
-#board #sector-map .intel-head {
+#board #sector-map .intel-head,
+#board #sector-map .intel-foot {
   position: static;
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0;
-  background: none;
   pointer-events: auto;
 }
-#board #sector-map .intel-head h3 {
+#board #sector-map .intel-head {
+  padding: 0;
+  background: none;
+}
+#board #sector-map .intel-head h3,
+#board #sector-map .intel-detail {
   margin: 0;
-  font:
-    700 15px/1.2 "Space Grotesk",
-    sans-serif;
+  font-family: "Space Grotesk", sans-serif;
+}
+#board #sector-map .intel-head h3 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
   color: #f3fafc;
 }
 #board #sector-map .sector-threat {
-  font:
-    600 11px/1 "IBM Plex Mono",
-    monospace;
+  line-height: 1;
   color: #ffb573;
   letter-spacing: 0.06em;
 }
 #board #sector-map .intel-meta {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font:
-    600 11px/1.2 "IBM Plex Mono",
-    monospace;
 }
 #board #sector-map .intel-ready {
   color: #79f2cc;
@@ -242,16 +237,13 @@
   background: #ff80ba;
 }
 #board #sector-map .intel-detail {
-  margin: 0;
   max-width: none;
-  font:
-    500 13px/1.38 "Space Grotesk",
-    sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.38;
   color: #d6e4ea;
 }
 #board #sector-map .sector-chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: 5px;
 }
 #board #sector-map .sector-chip {
@@ -260,24 +252,15 @@
   border: 1px solid #96b8c938;
   background: #162a36;
   color: #cfe4ed;
-  font:
-    500 11px/1.3 "IBM Plex Mono",
-    monospace;
+  font-weight: 500;
+  line-height: 1.3;
 }
 #board #sector-map .intel-foot {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding-top: 4px;
   border-top: 1px solid #ffffff1a;
   color: #d0dfe6;
-  font:
-    500 11px/1.2 "IBM Plex Mono",
-    monospace;
-  pointer-events: auto;
+  font-weight: 500;
 }
 #board #sector-map .sector-return {
   flex: none;
@@ -285,9 +268,8 @@
   border-radius: 4px;
   background: #ff9e4f;
   color: #14212a;
-  font:
-    700 11px/1.1 "IBM Plex Mono",
-    monospace;
+  font-weight: 700;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 #board #sector-map .sector-return:hover {

@@ -115,9 +115,29 @@ func checkSectorStrataAndThreat(t *testing.T, sec sectorDef, seed uint64, w Worl
 	checkCh1SurfaceDensity(t, sec, seed, w)
 	checkVaultAlloyPresence(t, sec, seed, w)
 	checkWardenPresence(t, sec, seed, w)
+	checkSectorCores(t, sec, seed, w)
 	for x := 100; x < w.W-100; x += 640 {
 		if !w.solid(float64(x), float64(w.H-3)) {
 			t.Fatalf("%s seed %d: missing bottom bedrock at x=%d", sec.ID, seed, x)
+		}
+	}
+}
+
+func checkSectorCores(t *testing.T, sec sectorDef, seed uint64, w World) {
+	t.Helper()
+	if len(w.Cores) < 5 {
+		t.Fatalf("%s seed %d: cores=%d want >= 5", sec.ID, seed, len(w.Cores))
+	}
+	for i, c := range w.Cores[1:] {
+		if w.solid(c.X, c.Y) || w.quietRoad(c) {
+			t.Fatalf("%s seed %d: core %d invalid at %v (solid=%v quiet=%v)",
+				sec.ID, seed, i+1, c, w.solid(c.X, c.Y), w.quietRoad(c))
+		}
+		for si, s := range w.Starts {
+			if c.distance(s) < sectorSafeRadius {
+				t.Fatalf("%s seed %d: core %d at %v too close to start %d (%v)",
+					sec.ID, seed, i+1, c, si, s)
+			}
 		}
 	}
 }
@@ -155,14 +175,27 @@ func checkVaultAlloyPresence(t *testing.T, sec sectorDef, seed uint64, w World) 
 
 func checkWardenPresence(t *testing.T, sec sectorDef, seed uint64, w World) {
 	t.Helper()
-	hasWarden := false
-	for _, d := range w.Drones {
-		if d.Kind == warden {
-			hasWarden = true
+	var found *Drone
+	for i := range w.Drones {
+		if w.Drones[i].Kind == warden {
+			found = &w.Drones[i]
 		}
 	}
-	if hasWarden != sec.HasGuardian {
-		t.Fatalf("%s seed %d: hasWarden=%v want %v", sec.ID, seed, hasWarden, sec.HasGuardian)
+	if (found != nil) != sec.HasGuardian {
+		t.Fatalf("%s seed %d: hasWarden=%v want %v", sec.ID, seed, found != nil, sec.HasGuardian)
+	}
+	if found == nil {
+		return
+	}
+	if !w.fitsEnemy(hullFor(found), found.X, found.Y) {
+		t.Fatalf("%s seed %d: warden does not fit at %v", sec.ID, seed, found.Point)
+	}
+	// Verify fungal_abyss fallback never carves a hole through slot 3 (x=2150) POI roof.
+	if sec.ID == "fungal_abyss" && len(w.Chart) > 3 && len(w.Chart[3].Sites) > 0 {
+		slot := w.Chart[3].Sites[0]
+		if int(slot.Panel.X) == 2150 && !w.solid(2150, roadY-11) && !w.solid(2150, roadY-12) && !w.solid(2150, roadY-15) {
+			t.Fatalf("%s seed %d: slot 3 POI %s roof at x=2150 carved out", sec.ID, seed, slot.ID)
+		}
 	}
 }
 

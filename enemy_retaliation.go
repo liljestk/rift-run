@@ -46,7 +46,7 @@ func (b *Drone) combatSpec(dist float64, real bool) enemySpec {
 	}
 	if b.attacker != nil {
 		switch b.Kind {
-		case "mite", "scout", "leaper", "digger":
+		case "mite", "scout", "leaper", "stalker", "sweeper", "digger":
 			if dist > 5 || b.attacker.vx*b.attacker.vx+b.attacker.vy*b.attacker.vy > .25 {
 				s.Speed = chase
 				s.Accel = .12

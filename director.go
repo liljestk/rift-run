@@ -22,9 +22,11 @@ var enemyCosts = map[string]int{
 	"digger":         4,
 	"sentry":         4,
 	"sniper":         5,
+	"stalker":        5,
 	"repair_drone":   5,
 	"turret":         5,
 	"striker":        6,
+	"sweeper":        6,
 	"shield_carrier": 6,
 	"colossus":       12,
 }
@@ -84,7 +86,7 @@ func (w *World) nextDroneID() int {
 }
 
 func (w *World) prepareEnemy(p Point, kind, zone string) (Drone, bool) {
-	if zone != "approach" && w.quietRoad(p) {
+	if zone != "approach" && zone != "surge" && w.quietRoad(p) {
 		return Drone{}, false
 	}
 	if p.X < 4 || p.X >= float64(w.W-4) || p.Y < 4 || p.Y >= float64(w.H-4) {
@@ -164,7 +166,7 @@ func stepDirector(r *Raid) {
 			keep = append(keep, r.deferred[idx:]...)
 			break
 		}
-		if (q.zone != "approach" && r.quietRoad(q.at)) || (!r.Compact && r.nearSpawn(q.at)) || !tierAllowsKind(r.Real, r.Tier, q.kind) {
+		if (q.zone != "surge" && ((q.zone != "approach" && r.quietRoad(q.at)) || (!r.Compact && r.nearSpawn(q.at)))) || !tierAllowsKind(r.Real, r.Tier, q.kind) {
 			continue
 		}
 		if r.nearLivePilot(q.at, directorPilotSafeRadius) {
