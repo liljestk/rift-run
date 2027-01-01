@@ -1,82 +1,187 @@
-// Machines sit in world space. Only the server can offer a hold or mark a site complete.
+// Realistic weathered steel landmark machinery in world space. Only the server offers holds or marks completion.
 import { isGamepadMode, padGlyphs } from "./gamepad_hud";
 import { scale } from "./art";
 import { ratio, viewHalfH, viewHalfW } from "./constants";
+import { light } from "./effects";
 import type { Frame, Point } from "./scene";
 import type { Landmark } from "./district";
 
 type Paint = CanvasRenderingContext2D;
 const amber = "#ffd472";
 const mint = "#70fbd1";
-const ink = "#0a1823";
-// Tiles beyond the snapshot half extents that still draw a site, since panels and backups sit off its anchor.
+const ink = "#0a1620";
+const steelDark = "#22303a";
+const steelMid = "#465a68";
+const steelRim = "#8ba0ad";
 const siteCullX = 22;
 const siteCullY = 35;
 
-function consoleBody(c: Paint, accent: string) {
+function box(
+  c: Paint,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+) {
+  c.fillStyle = color;
+  c.fillRect(x, y, w, h);
+}
+
+function dot(c: Paint, x: number, y: number, r: number, color: string) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+}
+
+function groundShadow(c: Paint, rx: number, y = 9) {
+  c.fillStyle = "rgba(8, 14, 20, 0.52)";
+  c.beginPath();
+  c.ellipse(0, y, rx, 3, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+function consoleBody(c: Paint, accent: string, now: number) {
+  groundShadow(c, 19);
+  c.strokeStyle = "#121b22";
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.moveTo(-14, 7);
+  c.quadraticCurveTo(-22, 9, -28, 8);
+  c.moveTo(14, 7);
+  c.quadraticCurveTo(22, 10, 29, 8);
+  c.stroke();
+  box(c, -16, 4, 32, 6, ink);
+  box(c, -14, 5, 28, 4, steelDark);
   c.fillStyle = ink;
-  c.fillRect(-15, -12, 30, 21);
-  c.fillStyle = "#496477";
-  c.fillRect(-13, -10, 26, 15);
-  c.fillStyle = "#18303f";
-  c.fillRect(-11, -9, 22, 10);
-  c.fillStyle = accent;
-  c.fillRect(-9, -7, 12, 2);
-  c.fillRect(-9, -3, 6, 2);
-  c.fillRect(7, -7, 2, 6);
-  c.fillRect(-12, 5, 4, 2);
-  c.fillRect(8, 5, 4, 2);
+  c.beginPath();
+  c.moveTo(-15, 5);
+  c.lineTo(-14, -12);
+  c.lineTo(14, -12);
+  c.lineTo(15, 5);
+  c.closePath();
+  c.fill();
+  box(c, -13, -10.5, 26, 14.5, steelMid);
+  box(c, -13, -10.5, 26, 1.8, steelRim);
+  box(c, -11, -8.5, 17, 9.5, "#10212c");
+  box(c, -9.5, -6.8, 10, 1.6, accent);
+  box(c, -9.5, -3.6, 5.5 + 2.5 * Math.sin(now * 0.005), 1.6, accent);
+  box(c, -10.2, -8, 15.5, 1.5, "rgba(255,255,255,0.22)");
+  box(c, 7.5, -8.5, 4.2, 9.5, steelDark);
+  box(c, 8.6, -7, 2, 2, accent);
+  box(c, -11, 2.2, 16, 1.4, "#8aa0ac");
+  light(c, -2, -4, 18, accent, 0.24);
 }
 
 function antenna(c: Paint, color: string, now: number) {
   c.save();
-  c.translate(0, -25);
   c.strokeStyle = ink;
-  c.lineWidth = 4;
+  c.lineWidth = 3.2;
   c.beginPath();
-  c.moveTo(0, 0);
-  c.lineTo(0, 14);
+  c.moveTo(-10, 6);
+  c.lineTo(-3, -38);
+  c.moveTo(10, 6);
+  c.lineTo(3, -38);
   c.stroke();
-  c.fillStyle = color;
-  c.fillRect(-2, -2, 4, 4);
+  c.strokeStyle = steelMid;
+  c.lineWidth = 1.6;
+  c.stroke();
+  c.strokeStyle = steelRim;
+  c.lineWidth = 1.1;
+  c.beginPath();
+  for (let y = 2; y >= -30; y -= 10) {
+    const w0 = 3 + ((y + 38) / 44) * 6.5;
+    const w1 = 3 + ((y + 28) / 44) * 6.5;
+    c.moveTo(-w0, y);
+    c.lineTo(w1, y - 10);
+    c.moveTo(w0, y);
+    c.lineTo(-w1, y - 10);
+  }
+  c.stroke();
+  c.strokeStyle = steelRim;
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.arc(2, -32, 9, -2.35, -0.75);
+  c.stroke();
+  box(c, -2, -41, 4, 4, color);
   c.strokeStyle = color;
-  c.lineWidth = 1.5;
+  c.lineWidth = 1.4;
   for (let i = 0; i < 3; i++) {
-    c.globalAlpha = 0.55 + 0.43 * Math.sin(now / 220 - i * 1.6);
+    c.globalAlpha = 0.45 + 0.45 * Math.sin(now / 220 - i * 1.5);
     c.beginPath();
-    c.arc(0, 0, 6 + i * 4, -0.75, 0.75);
+    c.arc(0, -39, 6 + i * 4.5, -0.8, 0.8);
     c.stroke();
     c.beginPath();
-    c.arc(0, 0, 6 + i * 4, Math.PI - 0.75, Math.PI + 0.75);
+    c.arc(0, -39, 6 + i * 4.5, Math.PI - 0.8, Math.PI + 0.8);
     c.stroke();
   }
   c.restore();
 }
 
 function cargo(c: Paint, color: string, wide: boolean) {
-  const w = wide ? 32 : 21;
-  c.fillStyle = ink;
-  c.fillRect(-w, -17, w * 2, 26);
-  c.fillStyle = "#935435";
-  c.fillRect(2 - w, -15, w * 2 - 4, 21);
-  c.fillStyle = color;
-  for (let x = 6 - w; x < w; x += 9) {
-    c.fillRect(x, -14, 2, 19);
+  const w = wide ? 34 : 23;
+  groundShadow(c, w + 2);
+  box(c, -w, -19, w * 2, 28, ink);
+  box(c, 2 - w, -17, w * 2 - 4, 24, "#6c422f");
+  for (let x = 5 - w; x < w - 5; x += 6) {
+    box(c, x, -15, 2, 20, "#4d2d20");
+    box(c, x + 2, -15, 1.8, 20, "#8d5840");
   }
+  box(c, 1 - w, -18, w * 2 - 2, 2.5, steelMid);
+  box(c, 1 - w, 5.5, w * 2 - 2, 2.5, steelMid);
+  for (const cx of [-w, w - 5]) {
+    box(c, cx, -19, 5, 6, steelDark);
+    box(c, cx, 3, 5, 6, steelDark);
+  }
+  box(c, 4 - w, -13, w * 2 - 8, 2.2, color);
 }
 
 function turbine(c: Paint, color: string, now: number) {
   c.save();
-  c.translate(0, -16);
-  c.rotate(now / 450);
+  groundShadow(c, 26);
+  box(c, -23, -24, 46, 33, ink);
+  box(c, 14, -39, 8, 17, ink);
+  box(c, -21, -22, 42, 29, steelDark);
+  box(c, -21, -22, 42, 3, steelMid);
+  box(c, 15.5, -37, 5, 15, steelMid);
+  box(c, 14.5, -39.5, 7, 2.5, "#111a21");
+  // Circular armored stator & rotating multi-blade steel rotor
+  c.translate(-4, -14);
+  dot(c, 0, 0, 14.5, "#101a22");
+  c.strokeStyle = steelRim;
+  c.lineWidth = 2;
+  c.stroke();
+  c.rotate(now / 420);
   for (let i = 0; i < 6; i++) {
     c.rotate(Math.PI / 3);
-    c.fillStyle = ink;
-    c.fillRect(-6, -18, 12, 16);
-    c.fillStyle = color;
-    c.fillRect(-4, -16, 8, 7);
+    c.fillStyle = steelMid;
+    c.beginPath();
+    c.moveTo(-2, -3);
+    c.lineTo(-4.5, -12.5);
+    c.lineTo(2.5, -12.5);
+    c.lineTo(2, -3);
+    c.closePath();
+    c.fill();
+    box(c, -3, -12, 1.5, 8, steelRim);
   }
+  dot(c, 0, 0, 3.6, color);
   c.restore();
+}
+
+function drillRig(c: Paint, color: string, now: number) {
+  box(c, -15, -39, 5, 47, ink);
+  box(c, 10, -39, 5, 47, ink);
+  box(c, -17, -41, 34, 9, ink);
+  box(c, -14, -38, 3, 45, steelMid);
+  box(c, 11, -38, 3, 45, steelMid);
+  box(c, -15.5, -39.5, 31, 6.5, "#3a4c58");
+  box(c, -13, -38, 26, 2, color);
+  box(c, -5, -33, 10, 38, steelDark);
+  const shift = (now * 0.02) % 6;
+  for (let y = -31 + shift; y < 2; y += 6) {
+    box(c, -5, y, 10, 2, steelRim);
+  }
 }
 
 function machine(
@@ -96,19 +201,11 @@ function machine(
   } else if (site.ID === "machine_depot") {
     turbine(c, color, done ? 0 : now);
   } else if (site.ID === "excavation_pit") {
-    c.fillStyle = "#253849";
-    c.fillRect(-6, -35, 12, 24);
-    c.fillStyle = color;
-    for (let i = 0; i < 3; i++) {
-      c.fillRect(-9, -31 + i * 6, 18, 3);
-    }
+    drillRig(c, color, done ? 0 : now);
   }
-  consoleBody(c, color);
+  consoleBody(c, color, now);
   c.translate(23, -22 + (done ? 0 : Math.sin(now / 260) * 2));
-  c.fillStyle = ink;
-  c.beginPath();
-  c.arc(0, 0, 7, 0, Math.PI * 2);
-  c.fill();
+  dot(c, 0, 0, 7, ink);
   c.lineWidth = 1.8;
   c.strokeStyle = color;
   c.stroke();
@@ -129,24 +226,11 @@ function weakPoints(c: Paint, f: Frame, site: Landmark) {
     c.save();
     c.translate(cut.X * scale, cut.Y * scale);
     c.rotate(Math.PI / 4);
-    c.fillStyle = ink;
-    c.fillRect(-6, -6, 12, 12);
-    c.fillStyle = "#ff8068";
-    c.fillRect(-5, -1, 10, 2);
-    c.fillRect(-1, -5, 2, 10);
+    box(c, -6.5, -6.5, 13, 13, ink);
+    box(c, -5.2, -5.2, 10.4, 10.4, steelMid);
+    box(c, -4.6, -1.1, 9.2, 2.2, "#ff765c");
+    box(c, -1.1, -4.6, 2.2, 9.2, "#ff765c");
     c.restore();
-  }
-}
-
-function drawSite(c: Paint, f: Frame, s: Landmark, now: number) {
-  const done = Boolean((f.CompletedSites ?? 0) & s.Bit);
-  const down = Boolean((f.FallenSites ?? 0) & s.Bit);
-  if (!down) {
-    weakPoints(c, f, s);
-    machine(c, s, s.Panel, done, now);
-  }
-  if (s.Backup && (down || !s.Cuts)) {
-    machine(c, s, s.Backup, done, now);
   }
 }
 
@@ -154,11 +238,20 @@ export function drawStations(c: Paint, f: Frame, now: number) {
   for (const area of f.Chart ?? []) {
     for (const s of area.Sites) {
       if (
-        s.Panel &&
-        Math.abs(s.X - f.Origin.X - viewHalfW) < viewHalfW + siteCullX &&
-        Math.abs(s.Y - f.Origin.Y - viewHalfH) < viewHalfH + siteCullY
+        !s.Panel ||
+        Math.abs(s.X - f.Origin.X - viewHalfW) >= viewHalfW + siteCullX ||
+        Math.abs(s.Y - f.Origin.Y - viewHalfH) >= viewHalfH + siteCullY
       ) {
-        drawSite(c, f, s, now);
+        continue;
+      }
+      const done = Boolean((f.CompletedSites ?? 0) & s.Bit);
+      const down = Boolean((f.FallenSites ?? 0) & s.Bit);
+      if (!down) {
+        weakPoints(c, f, s);
+        machine(c, s, s.Panel, done, now);
+      }
+      if (s.Backup && (down || !s.Cuts)) {
+        machine(c, s, s.Backup, done, now);
       }
     }
   }
@@ -199,9 +292,7 @@ export function stationPrompt(
   if (a.Amber) {
     c.fillText("+" + a.Amber + " ◆", width - 12, 21);
   }
-  c.fillStyle = "#546471";
-  c.fillRect(9, 28, width - 18, 3);
-  c.fillStyle = mint;
-  c.fillRect(9, 28, (width - 18) * ratio(a.Ticks, a.Total), 3);
+  box(c, 9, 28, width - 18, 3, "#546471");
+  box(c, 9, 28, (width - 18) * ratio(a.Ticks, a.Total), 3, mint);
   c.restore();
 }

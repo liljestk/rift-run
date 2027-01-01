@@ -16,7 +16,12 @@ type Shot = Point & {
   Style?: string;
   Age: number;
 };
-type Blast = Point & { Radius: number; Age: number; ID: number };
+type Blast = Point & {
+  Radius: number;
+  Age: number;
+  ID: number;
+  Material?: string;
+};
 export type Combat = { Shots: Shot[] | null; Blasts: Blast[] | null };
 export type Pack = {
   Ammo: { Loaded: number; Reserve: number; Wait: number }[] | null;
@@ -51,6 +56,13 @@ function chick(c: Paint, age: number) {
   oval(c, -4, -1, 6, 3, "#c27d4b");
 }
 
+function laserLength(s: Shot) {
+  if (s.Age <= 1) {
+    return Math.min(36, Math.hypot(s.VX, s.VY) * scale * Math.max(0.5, s.Age));
+  }
+  return 36;
+}
+
 function shape(c: Paint, kind: string, s: Shot, color: string) {
   switch (kind) {
     case "chicken":
@@ -77,15 +89,15 @@ function shape(c: Paint, kind: string, s: Shot, color: string) {
       c.fillRect(-11, -2, 5, 4);
       oval(c, 8, 0, 4, 2, "#fff");
       break;
-    case "laser":
+    case "laser": {
+      const len = laserLength(s);
+      c.fillStyle = "#83ffff";
+      c.fillRect(-len, -1, len + 2, 2);
+      break;
+    }
     case "pistol":
-      c.fillStyle = kind === "laser" ? "#83ffff" : "#fff7b2";
-      c.fillRect(
-        kind === "laser" ? -36 : -9,
-        -1,
-        kind === "laser" ? 38 : 11,
-        2,
-      );
+      c.fillStyle = "#fff7b2";
+      c.fillRect(-9, -1, 11, 2);
       break;
     case "grenade":
     case "borer":
@@ -144,7 +156,11 @@ function shot(c: Paint, f: Frame, s: Shot) {
   }
   light(c, 0, 0, 19, t.Color, 0.58);
   c.fillStyle = t.Color + "87";
-  const trail = Math.hypot(s.VX, s.VY) * scale;
+  const rawTrail = Math.hypot(s.VX, s.VY) * scale;
+  const trail =
+    t.Kind === "laser" && s.Age <= 1
+      ? Math.min(rawTrail, laserLength(s))
+      : rawTrail;
   c.fillRect(-trail, -0.8, trail, 1.6);
   shape(c, t.Kind, s, t.Color);
   c.restore();
