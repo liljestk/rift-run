@@ -1,62 +1,97 @@
-/* Compact passwordless profile creator and IP-scoped switcher in lobby. */
-#identity {
-  margin-top: 1.2em;
-  display: grid;
-  gap: 0.55em;
-  max-width: min(360px, 72vw);
-  pointer-events: auto;
-}
-#identity form {
-  display: flex;
-  gap: 0.45em;
-}
-#identity input {
-  flex: 1;
-  min-width: 0;
-  font:
-    600 max(0.8125rem, 0.85em) "IBM Plex Mono",
-    monospace;
-  background: #0b1821dc;
-  color: #eef8fc;
-  border: 1px solid #6b889966;
-  padding: 0.55em 0.75em;
-  border-radius: 3px;
-}
-#identity input::placeholder {
-  color: #9db6c4;
-  opacity: 1;
-}
-#identity input:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
-  border-color: #ff9e4f;
-}
-#identity button {
-  font:
-    700 max(0.8125rem, 0.85em) "Space Grotesk",
-    sans-serif;
-  padding: 0.55em 1.05em;
-  clip-path: none;
-  border-radius: 3px;
-}
-#identity button::after {
-  content: none;
-}
-.pilots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
-}
-.pilots button {
-  background: #0e1e29cc;
-  color: #cfe1e8;
-  border: 1px solid #6b889950;
-  text-transform: none;
-  padding: 0.35em 0.7em;
-  font-size: max(0.75rem, 0.82em);
-}
-.pilots button.active {
-  background: #ff923f2a;
-  color: #ffbc74;
-  border-color: #ff9e4f;
+/* Sleek inline passwordless profile bar in Command Deck top strip (zero harsh scrollbar). */
+@layer shell {
+  #identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    max-width: min(56vw, 760px);
+    pointer-events: auto;
+  }
+
+  #identity form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #identity input {
+    width: 170px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-med);
+    background: rgba(9, 18, 29, 0.9);
+    color: var(--text-1);
+    font: 600 var(--fs-sm) / 1 var(--font-mono);
+  }
+
+  #identity input::placeholder {
+    color: var(--text-3);
+    opacity: 1;
+  }
+
+  #identity input:focus-visible {
+    outline: 2px solid var(--ice);
+    outline-offset: 2px;
+    border-color: var(--ice);
+  }
+
+  #identity button {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--r-sm);
+    font: 700 var(--fs-sm) / 1 var(--font-sans);
+    letter-spacing: 0.03em;
+    clip-path: none;
+    cursor: pointer;
+  }
+
+  #identity button::after {
+    content: none;
+  }
+
+  #identity p {
+    margin: 0;
+    font: 500 var(--fs-xs) / 1.2 var(--font-sans);
+    color: var(--danger);
+  }
+
+  #identity p:empty {
+    display: none;
+  }
+
+  .pilots {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .pilots button {
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-med);
+    background: rgba(12, 24, 38, 0.88);
+    color: var(--text-2);
+    text-transform: none;
+    font: 600 var(--fs-xs) / 1.1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pilots button:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--ice);
+    color: var(--text-1);
+  }
+
+  .pilots button.active {
+    background: var(--ice-dim);
+    border-color: var(--ice);
+    color: var(--ice-soft);
+    opacity: 1;
+    cursor: default;
+  }
 }

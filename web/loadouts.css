@@ -1,227 +1,263 @@
-/* Active Utility slot & live HUD, Saved Loadouts, and Favorites/Resale controls. */
-#board #gadget-slot:empty,
-#board #loadout-kits:empty,
-#board #inv-manage:empty {
-  display: none;
-}
+/* Loadout ("Armory & Pilot Rig") 2-column desktop workspace + live Active Utility HUD. */
+@layer screens {
+  .armory-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 0.94fr) minmax(0, 1.26fr);
+    gap: 20px;
+    align-items: start;
+  }
 
-#board #gadget-slot,
-#board #loadout-kits,
-#board #inv-manage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 0 0 1em;
-}
+  .armory-rig,
+  .armory-stash {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
 
-#board #gadget-slot label {
-  grid-template-columns: 1fr;
-  gap: 6px;
-}
+  /* Live Pilot Rig Stat Strip */
+  .rig-stats {
+    display: grid;
+    grid-template-columns: 0.72fr 0.8fr 0.78fr 1.1fr 1.35fr;
+    gap: 8px;
+  }
 
-#board #gadget-slot select {
-  color: var(--ink);
-  background: white;
-  border: var(--rim);
-  font:
-    700 1em "Space Grotesk",
-    sans-serif;
-  width: 100%;
-  padding: 0 9px;
-}
+  .rig-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    min-width: 0;
+  }
 
-#board #gadget-slot .gadget-hint {
-  color: #405465;
-  letter-spacing: normal;
-  font:
-    500 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
-    sans-serif;
-}
+  .rig-stat span {
+    font: 600 var(--fs-xs) / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--text-3);
+  }
 
-#board #loadout-kits .kit-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
+  .rig-stat strong {
+    font: 700 var(--fs-sm) / 1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-#board #loadout-kits .kit-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 10px;
-  background: #f1fbff;
-  border: var(--rim);
-  border-radius: 12px;
-}
+  .rig-stat.mint strong {
+    color: var(--mint);
+  }
 
-#board #loadout-kits input {
-  position: static;
-  opacity: 1;
-  min-height: 44px;
-  padding: 0 10px;
-  border: var(--rim);
-  border-radius: 8px;
-  background: white;
-  color: var(--ink);
-  font:
-    700 0.95em "Space Grotesk",
-    sans-serif;
-}
+  .rig-stat.ice strong {
+    color: var(--ice);
+  }
 
-#board #loadout-kits small,
-#board #inv-manage .inv-status {
-  color: #314859;
-  letter-spacing: normal;
-  font:
-    500 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
-    sans-serif;
-}
+  .rig-stat.gold strong {
+    color: var(--gold);
+  }
 
-#board #loadout-kits .kit-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
+  #Suit {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 
-#board #loadout-kits button:enabled,
-#board #inv-manage button:enabled,
-#board #Gear .gear-actions button:enabled {
-  background: white;
-  color: var(--ink);
-  border: var(--rim);
-}
+  .armory-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
 
-#board #loadout-kits button:hover:enabled,
-#board #inv-manage button:hover:enabled,
-#board #Gear .gear-actions button:hover:enabled {
-  background: var(--gold);
-  color: var(--ink);
-}
+  #gadget-slot:empty,
+  #utility:empty,
+  #loadout-kits:empty,
+  #inv-manage:empty,
+  #families:empty {
+    display: none;
+  }
 
-#board #Gear .gear-actions {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px;
-  margin-bottom: 6px;
-}
+  #utility label,
+  #gadget-slot label,
+  #families label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
 
-#board #inv-manage .locker-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-}
+  #gadget-slot .gadget-hint {
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text-2);
+    font: 500 var(--fs-xs) / 1.35 var(--font-sans);
+  }
 
-#board #inv-manage .locker-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  background: #f1fbff;
-  border: var(--rim);
-  border-radius: 10px;
-}
+  /* Compact horizontal 3-slot Saved Kits bar */
+  #loadout-kits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
 
-#board #inv-manage .locker-row span {
-  font:
-    700 0.92em "Space Grotesk",
-    sans-serif;
-  color: var(--ink);
-}
+  #loadout-kits .kit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
 
-#board button.inv-fav[aria-pressed="true"] {
-  background: var(--gold);
-  color: var(--ink);
-}
+  #loadout-kits .kit-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    min-width: 0;
+  }
 
-#board #bench .bench-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
+  #loadout-kits input {
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-xs);
+    background: rgba(7, 15, 24, 0.85);
+    color: var(--text-1);
+    font: 600 var(--fs-xs) / 1.2 var(--font-sans);
+  }
 
-#board #bench .plan-controls {
-  display: flex;
-  gap: 6px;
-}
+  #loadout-kits input::placeholder {
+    color: var(--text-2);
+    opacity: 1;
+  }
 
-#board #loadout-kits :focus-visible,
-#board #inv-manage :focus-visible,
-#board #Gear .gear-actions :focus-visible {
-  outline: 3px solid #006183;
-  outline-offset: 2px;
-}
+  #loadout-kits small,
+  #inv-manage .inv-status {
+    letter-spacing: normal;
+    color: var(--text-3);
+    font: 500 var(--fs-xs) / 1.3 var(--font-sans);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-#gadget-hud {
-  display: none;
-}
+  #loadout-kits .kit-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
 
-.live #gadget-hud:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  position: absolute;
-  right: 2%;
-  bottom: 11.5%;
-  z-index: 3;
-  pointer-events: none;
-  padding: 6px 11px;
-  border-radius: 8px;
-  background: linear-gradient(110deg, #081a33eb, #142d49d9);
-  border: var(--line);
-  border-left: 3px solid var(--ice);
-  color: #eaf7ff;
-  font:
-    600 12px "IBM Plex Mono",
-    monospace;
-}
+  #loadout-kits .kit-actions button {
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: var(--fs-xs);
+  }
 
-.live #gadget-hud kbd {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: #ffffff1f;
-  border: 1px solid #d4f4ff66;
-  color: white;
-}
+  /* Stash / Weapon Grid */
+  .armory-note {
+    margin: 0;
+    font: 500 var(--fs-sm) / 1.4 var(--font-sans);
+    color: var(--text-3);
+  }
 
-.live #gadget-hud strong {
-  font:
-    700 12px "Space Grotesk",
-    sans-serif;
-}
+  #Gear {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 
-.live #gadget-hud span {
-  color: var(--ice);
-}
+  .gear-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    overflow: hidden;
+  }
 
-.live #gadget-hud.armed {
-  border-left-color: #ff5d87;
-  background: linear-gradient(110deg, #351022eb, #4e172bd9);
-}
+  .gear-card[data-find] {
+    border-left: 3px solid var(--tier, var(--ice));
+  }
 
-.live #gadget-hud.armed span {
-  color: #ffbd69;
-}
+  #board .gear-card > label {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    flex: 1;
+  }
 
-.live #gadget-hud.locked {
-  border-left-color: #ffb85c;
-  opacity: 0.85;
-}
+  #board .gear-card[data-find] > label strong {
+    color: var(--tier, var(--text-1));
+  }
 
-.live #gadget-hud.locked span {
-  color: #ffcb7d;
-}
+  .gear-card:has(input:checked) {
+    border-color: var(--ice);
+    background: var(--surface-active);
+  }
 
-.live #gadget-hud.empty {
-  opacity: 0.55;
-}
+  .gear-actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px;
+    padding: 6px 10px 8px;
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(7, 15, 24, 0.55);
+  }
 
-.touch.live #gadget-hud:not([hidden]) {
-  display: none;
-}
+  #board .gear-actions button {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: var(--fs-xs);
+  }
 
-@media (max-width: 480px) {
-  #board #bench .bench-actions {
-    grid-template-columns: 1fr;
+  #board button.inv-fav[aria-pressed="true"] {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+
+  #inv-manage {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  #inv-manage .locker-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #inv-manage .locker-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+  }
+
+  #inv-manage .locker-row span {
+    font: 600 var(--fs-xs) / 1.25 var(--font-sans);
+    color: var(--text-1);
+  }
+
+  #board #inv-manage .locker-row button {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: var(--fs-xs);
   }
 }

@@ -1,0 +1,255 @@
+/* Shared Command Deck primitives: headings, buttons, selectable cards, selects, focus rings. */
+@layer components {
+  .deck-kicker {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 8px;
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+
+  .deck-kicker span {
+    color: var(--ice);
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+
+  #board h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 8px;
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+
+  #board h2 span {
+    color: var(--ice);
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+
+  /* Unified dark tactical button baseline inside the Command Deck */
+  #board button,
+  .deck-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text-1);
+    font: 700 var(--fs-sm) / 1.15 var(--font-sans);
+    letter-spacing: 0.03em;
+    text-transform: none;
+    clip-path: none;
+    cursor: pointer;
+    pointer-events: auto;
+    position: relative;
+    transition:
+      background-color var(--t-fast),
+      border-color var(--t-fast),
+      color var(--t-fast);
+  }
+
+  #board button::after,
+  .deck-btn::after {
+    content: none;
+  }
+
+  #board button:hover:not(:disabled),
+  .deck-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--ice);
+    color: #ffffff;
+  }
+
+  #board button:disabled,
+  .deck-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  /* Primary gold action button */
+  #board #drop,
+  #drop,
+  #identity form button,
+  #p2p-dialog button:not(.sec),
+  #settings-dialog button.set-close,
+  #board .btn-primary:enabled {
+    background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+    color: var(--ink);
+    border: 1px solid #ffdf8c;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 3px 0 var(--gold-deep);
+    font-weight: 700;
+  }
+
+  #board #drop:hover:not(:disabled),
+  #drop:hover:not(:disabled),
+  #identity form button:hover:not(:disabled),
+  #p2p-dialog button:not(.sec):hover:not(:disabled),
+  #settings-dialog button.set-close:hover:not(:disabled),
+  #board .btn-primary:hover:enabled {
+    filter: brightness(1.08);
+    background: linear-gradient(180deg, #ffeaad, var(--gold-hi));
+    color: var(--ink);
+    border-color: #fff2c2;
+  }
+
+  #board #drop:active:not(:disabled),
+  #drop:active:not(:disabled),
+  #board .btn-primary:active:enabled {
+    transform: translateY(1px);
+  }
+
+  /* Active top-level navigation tab highlight */
+  #board #tabs button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-2);
+  }
+
+  #board #tabs button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: var(--border-subtle);
+    color: var(--text-1);
+  }
+
+  #board #tabs button[aria-pressed="true"] {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+
+  /* Styled native <select> controls */
+  #board select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-sm);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font: 600 var(--fs-sm) / 1.2 var(--font-sans);
+    cursor: pointer;
+    transition: border-color var(--t-fast);
+  }
+
+  #board select:hover:not(:disabled) {
+    border-color: var(--ice);
+  }
+
+  #board select:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
+  /* Radio card baseline (never uses global descendant div rules) */
+  #board label {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-sm);
+    background: var(--surface-1);
+    color: var(--text-1);
+    cursor: pointer;
+    transition:
+      background-color var(--t-fast),
+      border-color var(--t-fast);
+  }
+
+  #board label > input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+  }
+
+  #board label:hover:not(:has(input:disabled)) {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+  }
+
+  #board label:has(input:checked) {
+    background: var(--surface-active);
+    border-color: var(--ice);
+    box-shadow: inset 0 0 0 1px rgba(108, 228, 255, 0.35);
+    color: #ffffff;
+  }
+
+  #board label:has(input:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  #board label strong {
+    font: 700 var(--fs-md) / 1.2 var(--font-sans);
+    color: var(--text-1);
+  }
+
+  #board label span {
+    grid-column: 1 / -1;
+    font: 500 var(--fs-sm) / 1.35 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  #board label:has(input:checked) span {
+    color: #d6effa;
+  }
+
+  #board label b {
+    font: 600 var(--fs-xs) / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+  }
+
+  /* Consistent high-contrast focus indicators across keyboard & gamepad */
+  #board :is(button, select, input, summary, a):focus-visible,
+  #board label:has(input:focus-visible),
+  section :is(button, input, a):focus-visible,
+  header :is(button, a):focus-visible {
+    outline: 2px solid var(--ice);
+    outline-offset: 2px;
+  }
+
+  /* Tabular numerals helper for data & stats */
+  .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Progress bars */
+  #board progress {
+    width: 100%;
+    height: 7px;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.1);
+    accent-color: var(--ice);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #board button,
+    #board label,
+    #board select,
+    .deck-btn {
+      transition: none;
+    }
+  }
+}

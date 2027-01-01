@@ -1,8 +1,14 @@
 // Authoritative Journal tab: weapons, bestiary, landmarks, events, achievements, Real records.
-import type { NamedDef } from "./rc_hooks";
+import {
+  DYNAMIC_EVENTS,
+  ENEMIES,
+  FALLBACK_NAMED,
+  GRADES,
+  LANDMARKS,
+  type Entry,
+} from "./journal_data";
 import type { Frame } from "./scene";
 
-type Entry = readonly [id: string, name: string, detail: string];
 type CardItem = readonly [
   name: string,
   detail: string,
@@ -10,70 +16,15 @@ type CardItem = readonly [
   badge: string,
 ];
 
-// Order matches journal.go bit positions 0..16.
-const ENEMIES: readonly Entry[] = [
-  ["mite", "Mite", "Swarming subterranean crawler"],
-  ["scout", "Scout", "Fast alpine reconnaissance drone"],
-  ["leaper", "Leaper", "Spring-legged ambush hunter"],
-  ["walker", "Walker", "Bipedal patrol automaton"],
-  ["digger", "Digger", "Burrowing rock-excavation rig"],
-  ["sentry", "Sentry", "Hovering perimeter gunship"],
-  ["striker", "Striker", "Heavy twin-cannon assault flyer"],
-  ["sniper", "Sniper", "Long-range railgun marksman"],
-  ["turret", "Turret", "Armored floor or ceiling emplacement"],
-  ["colossus", "Colossus", "Siege walker with heavy plating"],
-  ["drifter", "Drifter", "Neutral ore-scanning alpine nomad"],
-  ["leviathan", "Leviathan", "Vault hovering siege guardian"],
-  ["shield_carrier", "Shield Carrier", "Directional energy-barrier unit"],
-  ["repair_drone", "Repair Drone", "Aerial field-repair support unit"],
-  ["warden", "The Warden", "Frostline depot walker guardian"],
-  ["sweeper", "Sweeper", "Fast Surge perimeter interceptor"],
-  ["stalker", "Stalker", "Relentless Surge ambush hunter"],
+type CodexTab = "all" | "weapons" | "bestiary" | "world" | "achievements";
+const CODEX_TABS: readonly [CodexTab, string][] = [
+  ["all", "All Entries"],
+  ["weapons", "Weapons & Named"],
+  ["bestiary", "Bestiary"],
+  ["world", "Landmarks & Events"],
+  ["achievements", "Achievements"],
 ];
-
-// Order matches journal.go bit positions 0..5.
-const LANDMARKS: readonly Entry[] = [
-  ["relay_station", "Relay Station", "Village · Transmitter or control room"],
-  ["mining_camp", "Mining Camp", "Quarry · Hut supplies or buried store"],
-  ["freight_bridge", "Freight Bridge", "Pass · Carriage or severed cables"],
-  ["machine_depot", "Machine Depot", "Facility · Gantry or cut supports"],
-  [
-    "research_bunker",
-    "Research Bunker",
-    "Facility · Hatch power or roof breach",
-  ],
-  ["excavation_pit", "Excavation Pit", "Quarry · Drill shaft or side tunnel"],
-];
-
-// Order matches journal.go bit positions 0..2.
-const DYNAMIC_EVENTS: readonly Entry[] = [
-  ["supply_drop", "Crashed Supply Transport", "Escorted surface drop & parts"],
-  ["exposed_vault", "Exposed Underground Vault", "Cracked cavern vault & Core"],
-  ["escaped_elite", "Escaped Elite Machine", "Roaming named high-value target"],
-];
-
-const FALLBACK_NAMED: readonly NamedDef[] = [
-  {
-    ID: 343,
-    Name: "Last Avalanche",
-    Source: "The Warden wreckage",
-    Detail: "Triggers overhead avalanche and overhang fracture",
-  },
-  {
-    ID: 344,
-    Name: "Landlord",
-    Source: "Machine depot cache",
-    Detail: "2× structural collapse, masonry breach and gate damage",
-  },
-  {
-    ID: 345,
-    Name: "Dinner Bell",
-    Source: "Research bunker cache",
-    Detail: "2 kills within 6s spawn explosive mechanical chickens",
-  },
-];
-
-const GRADES = ["Common", "Uncommon", "Rare", "Epic", "Legendary"] as const;
+let activeCodex: CodexTab = "all";
 let lastSignature = "";
 
 function el(tag: string, text = "", cls = "") {
@@ -221,6 +172,58 @@ function medalItems(f: Frame): CardItem[] {
   ];
 }
 
+function buildCodexTabs(onPick: () => void) {
+  const bar = el("div", "", "codex-tabs");
+  for (const [id, label] of CODEX_TABS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "codex-tab";
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", String(activeCodex === id));
+    btn.onclick = () => {
+      activeCodex = id;
+      lastSignature = "";
+      onPick();
+    };
+    bar.append(btn);
+  }
+  return bar;
+}
+
+function showCodex(tab: CodexTab) {
+  return activeCodex === "all" || activeCodex === tab;
+}
+
+function appendCodexSections(frag: DocumentFragment, f: Frame) {
+  const j = f.Career?.Journal;
+  const enemies = j ? j.Enemies : 0;
+  const landmarks = j ? j.Landmarks : 0;
+  const events = j ? j.Events : 0;
+  if (showCodex("weapons")) {
+    frag.append(buildWeapons(f));
+  }
+  if (showCodex("bestiary")) {
+    frag.append(
+      buildCardSection("BESTIARY", maskItems(ENEMIES, enemies, "✓ Defeated")),
+    );
+  }
+  if (showCodex("world")) {
+    frag.append(
+      buildCardSection(
+        "LANDMARKS",
+        maskItems(LANDMARKS, landmarks, "✓ Visited"),
+      ),
+      buildCardSection(
+        "DYNAMIC EVENTS",
+        maskItems(DYNAMIC_EVENTS, events, "✓ Encountered"),
+      ),
+    );
+  }
+  if (showCodex("achievements")) {
+    frag.append(buildCardSection("ACHIEVEMENTS", medalItems(f)));
+  }
+}
+
 export function renderJournal(f: Frame) {
   const panel = document.getElementById("journal-panel");
   if (!panel) {
@@ -229,6 +232,7 @@ export function renderJournal(f: Frame) {
   const p2p = document.body.classList.contains("p2p");
   const j = f.Career?.Journal;
   const sig = JSON.stringify([
+    activeCodex,
     p2p,
     f.Runs,
     f.Earned,
@@ -252,20 +256,8 @@ export function renderJournal(f: Frame) {
   }
   frag.append(
     buildRecords(f),
-    buildWeapons(f),
-    buildCardSection(
-      "BESTIARY",
-      maskItems(ENEMIES, j?.Enemies ?? 0, "✓ Defeated"),
-    ),
-    buildCardSection(
-      "LANDMARKS",
-      maskItems(LANDMARKS, j?.Landmarks ?? 0, "✓ Visited"),
-    ),
-    buildCardSection(
-      "DYNAMIC EVENTS",
-      maskItems(DYNAMIC_EVENTS, j?.Events ?? 0, "✓ Encountered"),
-    ),
-    buildCardSection("ACHIEVEMENTS", medalItems(f)),
+    buildCodexTabs(() => renderJournal(f)),
   );
+  appendCodexSections(frag, f);
   panel.replaceChildren(frag);
 }

@@ -1,0 +1,150 @@
+/* Workshop Blueprint Detail Inspector, variant strip, research gate, and cost table. */
+@layer screens {
+  .blueprint {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    background: var(--surface-1);
+  }
+
+  .plan-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .plan-title {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  #board .plan-title h2 {
+    display: block;
+    margin: 0;
+    font: italic 900 1.45rem / 1.05 var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+  }
+
+  .plan-title strong {
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    color: var(--ice);
+  }
+
+  .plan-controls,
+  .plan-owned-actions,
+  .variant-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #board .variant-pill {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: var(--fs-xs);
+    background: var(--surface-2);
+  }
+
+  #board .variant-pill[aria-pressed="true"] {
+    background: var(--ice-dim);
+    border-color: var(--ice);
+    color: var(--ice-soft);
+  }
+
+  .plan-desc,
+  .plan-note {
+    margin: 0;
+    font: 500 var(--fs-sm) / 1.45 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  .plan-gate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    background: rgba(7, 15, 24, 0.72);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .gate-done {
+    color: var(--mint);
+    font: 700 var(--fs-sm) / 1.2 var(--font-mono);
+  }
+
+  .gate-lock {
+    color: var(--gold);
+    font: 700 var(--fs-sm) / 1.2 var(--font-sans);
+  }
+
+  .plan-gate span {
+    font: 500 var(--fs-xs) / 1.3 var(--font-sans);
+    color: var(--text-3);
+  }
+
+  .costs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-sm);
+    overflow: hidden;
+  }
+
+  .costs div {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: center;
+    padding: 8px 12px;
+    background: rgba(7, 15, 24, 0.55);
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .costs div + div {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .costs span {
+    text-align: right;
+    color: var(--text-2);
+  }
+
+  .costs .short span:last-child {
+    color: #ff8aa8;
+    font-weight: 700;
+  }
+
+  .plan-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    font: 500 var(--fs-xs) / 1.35 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  #bench .feedback:empty {
+    display: none;
+  }
+
+  #bench .feedback {
+    padding: 8px 12px;
+    border-radius: var(--r-sm);
+    background: var(--ice-dim);
+    border: 1px solid var(--ice);
+    color: var(--ice-soft);
+    font: 700 var(--fs-xs) / 1.2 var(--font-mono);
+  }
+}

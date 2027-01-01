@@ -1,295 +1,269 @@
-/* Interactive Lobby Mission Map — scoped under #board #sector-map to override global #board rules. */
-#board #sector-map[hidden] {
-  display: none;
-}
-#board #sector-map {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 1.3em;
-}
-#board #sector-map .sector-viewport {
-  position: relative;
-  aspect-ratio: 16 / 7;
-  min-height: 148px;
-  overflow: hidden;
-  border: 1px solid #6ec8d840;
-  border-radius: 6px;
-  background:
-    radial-gradient(circle at 22% 72%, #29596b66 0%, #0000 45%),
-    radial-gradient(circle at 82% 38%, #6d263855 0%, #0000 42%),
-    repeating-linear-gradient(90deg, #0000 0 11.5%, #84c2d114 11.5% 12%),
-    repeating-linear-gradient(0deg, #0000 0 24%, #84c2d114 24% 24.5%),
-    linear-gradient(155deg, #0b1822 0%, #0f212d 55%, #161420 100%);
-}
-#board #sector-map .sector-trails {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-#board #sector-map .sector-trails line {
-  stroke-width: 0.7;
-  vector-effect: non-scaling-stroke;
-}
-#board #sector-map .trail-open {
-  stroke: #5ae0d8aa;
-  stroke-width: 1.6;
-}
-#board #sector-map .trail-locked {
-  stroke: #758c9b66;
-  stroke-dasharray: 2.5 2.5;
-  stroke-width: 1.2;
-}
-#board #sector-map .sector-node,
-#board #sector-map .sector-legend,
-#board #sector-map .intel-meta,
-#board #sector-map .intel-foot,
-#board #sector-map .sector-threat,
-#board #sector-map .sector-chip,
-#board #sector-map .sector-return {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-#board #sector-map .sector-node {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0 5px;
-  border-radius: 999px;
-  border: 2px solid #5ae0d8;
-  background: #0c222e;
-  color: #e6fbff;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  box-shadow: 0 0 0 2px #071219;
-  transition: 120ms ease;
-}
-#board #sector-map .sector-node:hover {
-  background: #194456;
-  color: #fff;
-  transform: translate(-50%, -50%) scale(1.1);
-}
-#board #sector-map .sector-node[data-locked="true"] {
-  border-style: dashed;
-  border-color: #6b8190;
-  background: #141c24;
-  color: #9cb0be;
-}
-#board #sector-map .sector-node[data-preview="true"] {
-  transform: translate(-50%, -50%) scale(1.14);
-  box-shadow:
-    0 0 0 3px #e9f6ff40,
-    0 0 12px #5ae0d866;
-}
-#board #sector-map .sector-node[data-selected="true"] {
-  border-style: solid;
-  border-color: #ff9e4f;
-  background: #3d2412;
-  color: #ffe8d2;
-  box-shadow:
-    0 0 0 3px #ff9e4f50,
-    0 0 14px #ff9e4f70;
-}
-#board #sector-map .sector-node:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-}
-#board #sector-map .pip-magma,
-#board #sector-map .pip-guardian {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid #09131a;
-  pointer-events: none;
-}
-#board #sector-map .pip-magma,
-#board #sector-map .leg-magma {
-  background: #ff5b2e;
-}
-#board #sector-map .pip-magma {
-  bottom: -2px;
-  right: -2px;
-}
-#board #sector-map .pip-guardian,
-#board #sector-map .leg-guard {
-  background: #ff5ea8;
-}
-#board #sector-map .pip-guardian {
-  top: -2px;
-  right: -2px;
-}
-#board #sector-map .sector-legend,
-#board #sector-map .intel-meta,
-#board #sector-map .sector-chips,
-#board #sector-map .intel-head,
-#board #sector-map .intel-foot {
-  display: flex;
-  flex-wrap: wrap;
-}
-#board #sector-map .sector-legend {
-  gap: 10px;
-  color: #a8bcc8;
-  padding: 0 2px;
-}
-#board #sector-map .leg-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-#board #sector-map .leg-item i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-#board #sector-map .leg-open {
-  background: #5ae0d8;
-}
-#board #sector-map .leg-lock {
-  border: 1.5px dashed #7f95a5;
-}
-#board #sector-map .sector-intel {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid #5ae0d845;
-  border-left: 3px solid #5ae0d8;
-  background: #0d1f2a;
-}
-#board #sector-map .sector-intel[data-preview-locked="true"] {
-  border-color: #d66d8855;
-  border-left-color: #ff6e9c;
-  background: #1a1520;
-}
-#board #sector-map .intel-head,
-#board #sector-map .intel-foot {
-  position: static;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  pointer-events: auto;
-}
-#board #sector-map .intel-head {
-  padding: 0;
-  background: none;
-}
-#board #sector-map .intel-head h3,
-#board #sector-map .intel-detail {
-  margin: 0;
-  font-family: "Space Grotesk", sans-serif;
-}
-#board #sector-map .intel-head h3 {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #f3fafc;
-}
-#board #sector-map .sector-threat {
-  line-height: 1;
-  color: #ffb573;
-  letter-spacing: 0.06em;
-}
-#board #sector-map .intel-meta {
-  align-items: center;
-  gap: 6px;
-}
-#board #sector-map .intel-ready {
-  color: #79f2cc;
-}
-#board #sector-map .intel-lock {
-  color: #ff8fb3;
-}
-#board #sector-map .intel-pop {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #1b3443;
-  color: #cde4ef;
-}
-#board #sector-map .intel-pop[data-band="Active"] {
-  background: #1e423d;
-  color: #84f5d2;
-}
-#board #sector-map .intel-pop[data-band="Contested"] {
-  background: #4b1f31;
-  color: #ffa6c4;
-}
-#board #sector-map .intel-biome {
-  color: #9db7c4;
-}
-#board #sector-map .intel-tag {
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: #0e171d;
-}
-#board #sector-map .intel-tag.magma {
-  background: #ff7750;
-}
-#board #sector-map .intel-tag.guardian {
-  background: #ff80ba;
-}
-#board #sector-map .intel-detail {
-  max-width: none;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.38;
-  color: #d6e4ea;
-}
-#board #sector-map .sector-chips {
-  gap: 5px;
-}
-#board #sector-map .sector-chip {
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid #96b8c938;
-  background: #162a36;
-  color: #cfe4ed;
-  font-weight: 500;
-  line-height: 1.3;
-}
-#board #sector-map .intel-foot {
-  gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid #ffffff1a;
-  color: #d0dfe6;
-  font-weight: 500;
-}
-#board #sector-map .sector-return {
-  flex: none;
-  padding: 5px 10px;
-  border-radius: 4px;
-  background: #ff9e4f;
-  color: #14212a;
-  font-weight: 700;
-  line-height: 1.1;
-  text-transform: uppercase;
-}
-#board #sector-map .sector-return:hover {
-  background: #ffbc74;
-}
-@media (pointer: coarse) {
-  #board #sector-map .sector-node {
+/* Interactive 7-Sector Lobby Mission Map — full-width desktop Command Deck styling. */
+@layer screens {
+  #sector-map[hidden] {
+    display: none;
+  }
+  #sector-map {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #sector-map .sector-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 5.8;
+    min-height: 184px;
+    overflow: hidden;
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-md);
+    background: linear-gradient(155deg, #0b1826 0%, #0f2132 58%, #151725 100%);
+  }
+  #sector-map .sector-trails {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  #sector-map .sector-trails line {
+    vector-effect: non-scaling-stroke;
+  }
+  #sector-map .trail-open {
+    stroke: rgba(108, 228, 255, 0.65);
+    stroke-width: 1.8;
+  }
+  #sector-map .trail-locked {
+    stroke: rgba(136, 166, 189, 0.36);
+    stroke-dasharray: 4 4;
+    stroke-width: 1.3;
+  }
+  #sector-map .sector-node,
+  #sector-map .sector-legend,
+  #sector-map .intel-meta,
+  #sector-map .intel-foot,
+  #sector-map .sector-threat,
+  #sector-map .sector-chip,
+  #sector-map .sector-return {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  #sector-map .sector-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
     min-width: 34px;
     min-height: 34px;
-    font-size: 12px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 2px solid var(--ice);
+    background: #0c2233;
+    color: var(--text-1);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 0 0 3px rgba(7, 16, 24, 0.85);
+    transition: transform var(--t-fast);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  #board #sector-map .sector-node {
-    transition: none;
+  #sector-map .sector-node:hover {
+    background: #19445c;
+    color: #ffffff;
+    transform: translate(-50%, -50%) scale(1.1);
   }
-}
-@media (max-width: 659px) {
-  #board #sector-map .sector-viewport {
-    aspect-ratio: 16 / 9;
-    min-height: 140px;
+  #sector-map .sector-node[data-locked="true"] {
+    border-style: dashed;
+    border-color: #6b8599;
+    background: #121c26;
+    color: var(--text-3);
+  }
+  #sector-map .sector-node[data-preview="true"] {
+    transform: translate(-50%, -50%) scale(1.14);
+    box-shadow: 0 0 0 3px rgba(108, 228, 255, 0.35);
+  }
+  #sector-map .sector-node[data-selected="true"] {
+    border-style: solid;
+    border-color: var(--gold);
+    background: #3a260e;
+    color: var(--gold-hi);
+    box-shadow: 0 0 0 3px rgba(255, 200, 77, 0.35);
+  }
+  #sector-map .sector-node:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+  #sector-map .pip-magma,
+  #sector-map .pip-guardian {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid #08121b;
+    pointer-events: none;
+  }
+  #sector-map .pip-magma,
+  #sector-map .leg-magma {
+    background: #ff6638;
+  }
+  #sector-map .pip-magma {
+    bottom: -2px;
+    right: -2px;
+  }
+  #sector-map .pip-guardian,
+  #sector-map .leg-guard {
+    background: var(--danger);
+  }
+  #sector-map .pip-guardian {
+    top: -2px;
+    right: -2px;
+  }
+  #sector-map .sector-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 6px 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: rgba(8, 17, 27, 0.8);
+    color: var(--text-2);
+  }
+  #sector-map .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #sector-map .leg-item i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  #sector-map .leg-open {
+    background: var(--ice);
+  }
+  #sector-map .leg-lock {
+    border: 1.5px dashed #7f95a5;
+  }
+  #sector-map .sector-intel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    border-left: 3px solid var(--ice);
+    background: var(--surface-1);
+  }
+  #sector-map .sector-intel[data-preview-locked="true"] {
+    border-color: rgba(255, 90, 130, 0.36);
+    border-left-color: var(--danger);
+    background: #1b1420;
+  }
+  #sector-map .intel-head,
+  #sector-map .intel-foot,
+  #sector-map .intel-meta,
+  #sector-map .sector-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  #sector-map .intel-head,
+  #sector-map .intel-foot {
+    position: static;
+    height: auto;
+    padding: 0;
+    background: none;
+    border: none;
+    backdrop-filter: none;
+    justify-content: space-between;
+    pointer-events: auto;
+  }
+  #sector-map .intel-head h3 {
+    margin: 0;
+    font: 700 var(--fs-lg) / 1.15 var(--font-sans);
+    color: var(--text-1);
+  }
+  #sector-map .sector-threat {
+    color: var(--gold);
+    letter-spacing: 0.06em;
+  }
+  #sector-map .intel-ready {
+    color: var(--mint);
+  }
+  #sector-map .intel-lock {
+    color: #ff94b0;
+  }
+  #sector-map .intel-pop {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+  #sector-map .intel-pop[data-band="Active"] {
+    background: var(--mint-dim);
+    color: var(--mint);
+  }
+  #sector-map .intel-pop[data-band="Contested"] {
+    background: var(--danger-dim);
+    color: #ff9ab5;
+  }
+  #sector-map .intel-biome {
+    color: var(--text-3);
+  }
+  #sector-map .intel-tag {
+    padding: 3px 7px;
+    border-radius: var(--r-xs);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  #sector-map .intel-tag.magma {
+    background: #ff8259;
+  }
+  #sector-map .intel-tag.guardian {
+    background: #ff87bb;
+  }
+  #sector-map .intel-detail {
+    margin: 0;
+    font: 500 var(--fs-sm) / 1.42 var(--font-sans);
+    color: var(--text-2);
+  }
+  #sector-map .sector-chip {
+    padding: 3px 8px;
+    border-radius: var(--r-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-weight: 500;
+  }
+  #sector-map .intel-foot {
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    color: var(--text-2);
+  }
+  #board #sector-map .sector-return {
+    min-height: 36px;
+    padding: 6px 12px;
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  #board #sector-map .sector-return:hover {
+    background: var(--gold-hi);
+    color: var(--ink);
+  }
+  @media (max-width: 659px) {
+    #sector-map .sector-viewport {
+      aspect-ratio: 16 / 9;
+      min-height: 150px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #sector-map .sector-node {
+      transition: none;
+    }
   }
 }

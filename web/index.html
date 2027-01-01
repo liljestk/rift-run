@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#0b141a" />
+    <meta name="theme-color" content="#071018" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Rift Run • Frostline</title>
   </head>
@@ -16,93 +16,129 @@
       <canvas id="view"></canvas>
       <canvas id="overlay" aria-hidden="true"></canvas>
       <header>
-        <div><b class="mark">///</b> FROSTLINE <small id="sector"></small></div>
-        <div id="sound"></div>
-        <button id="settings-open" type="button" aria-label="Settings">
-          ⚙
-        </button>
+        <div class="head-brand">
+          <b class="mark">///</b> FROSTLINE <small id="sector"></small>
+        </div>
         <div id="clock"></div>
-        <div id="profile"></div>
+        <div class="head-right">
+          <div id="sound"></div>
+          <div id="profile"></div>
+          <button id="settings-open" type="button" aria-label="Settings">
+            ⚙
+          </button>
+        </div>
       </header>
       <section>
-        <small id="badge">PVPVE / EXTRACTION</small>
-        <div id="mode-bar" class="mode-bar">
-          <span id="mode-pill" class="mode-pill">CONNECTING…</span>
-          <span id="mode-hint" class="mode-hint"></span>
+        <div class="deck-top">
+          <div class="deck-brand">
+            <div class="deck-title-row">
+              <h1>RIFT <em>RUN</em></h1>
+              <small id="badge">PVPVE / EXTRACTION</small>
+            </div>
+            <div id="mode-bar" class="mode-bar">
+              <span id="mode-pill" class="mode-pill">CONNECTING…</span>
+              <span id="mode-hint" class="mode-hint"></span>
+            </div>
+            <p id="info">
+              Try every weapon in Fast. In Real, extract gear and Cores to
+              research upgrades. Press F to loot and hold E at a mint exit.
+            </p>
+          </div>
+          <div id="identity"></div>
         </div>
-        <h1>RIFT <em>RUN</em></h1>
-        <p id="info">
-          Try every weapon in Fast. In Real, extract gear and Cores to research
-          upgrades. Press F to loot and hold E at a mint exit.
-        </p>
         <div id="p2p-banner" hidden>
           <strong>Offline P2P · Max 10 Players:</strong> Stats stay local on
           this device — progression &amp; shop are disabled for now.
           <div id="p2p-lobby-stats"></div>
         </div>
         <div id="debrief" hidden></div>
-        <div class="p2p-actions">
-          <button id="drop" disabled>Connecting…</button>
-          <button type="button" id="expand" hidden>Fullscreen</button>
-          <button id="p2p-open" type="button" class="p2p-btn sec">
-            Switch to Offline P2P
-          </button>
-        </div>
-        <div id="medals"></div>
-        <div id="identity"></div>
         <div id="board" data-tab="raid">
-          <nav id="tabs">
-            <button value="raid" aria-pressed="true">Deploy</button
-            ><button value="gear">Loadout</button
-            ><button value="shop">Workshop</button
-            ><button value="skills">Skills</button
-            ><button value="journal">Journal</button>
-          </nav>
-          <article id="raid">
-            <h2>MODE <span id="stakes"></span></h2>
-            <div id="Rules"></div>
-            <div id="posting" hidden></div>
-            <div id="route-brief" aria-live="polite" hidden>
-              <strong></strong><b></b>
-              <span></span>
-              <small></small>
+          <div class="deck-bar">
+            <nav id="tabs" aria-label="Lobby views">
+              <button value="raid" aria-pressed="true">Deploy</button
+              ><button value="gear">Loadout</button
+              ><button value="shop">Workshop</button
+              ><button value="skills">Skills</button
+              ><button value="journal">Journal</button>
+            </nav>
+            <div class="deck-mode">
+              <div id="Rules" role="radiogroup" aria-label="Game rules"></div>
+              <span id="stakes" class="stakes-pill"></span>
             </div>
-            <button type="button" id="rank" hidden></button>
-            <p id="rules-help"></p>
-            <h2>WORLD <span>CHOOSE A ROUTE</span></h2>
-            <div id="Mode"></div>
-            <div id="sector-map" hidden></div>
-            <h2 class="campaign">CAMPAIGN <span>EXTRACT TO ADVANCE</span></h2>
-            <p id="campaign"></p>
-            <h2>CONTRACT <span>EXTRACT FOR BONUS</span></h2>
-            <p id="availability" aria-live="polite"></p>
-            <div id="Mission"></div>
-            <div id="outfit"></div>
+          </div>
+          <article id="raid">
+            <div class="deploy-grid">
+              <div class="deploy-theatre">
+                <h2>WORLD <span>CHOOSE A ROUTE</span></h2>
+                <div id="Mode"></div>
+                <div id="sector-map" hidden></div>
+                <div id="route-brief" aria-live="polite" hidden>
+                  <strong></strong><b></b>
+                  <span></span>
+                  <small></small>
+                </div>
+                <p id="rules-help"></p>
+              </div>
+              <div class="deploy-orders">
+                <div id="posting" hidden></div>
+                <button type="button" id="rank" hidden></button>
+                <div class="campaign-box">
+                  <h2 class="campaign">
+                    CAMPAIGN <span>EXTRACT TO ADVANCE</span>
+                  </h2>
+                  <p id="campaign"></p>
+                </div>
+                <div class="contract-box">
+                  <h2>CONTRACT <span>EXTRACT FOR BONUS</span></h2>
+                  <p id="availability" aria-live="polite"></p>
+                  <div id="Mission"></div>
+                </div>
+              </div>
+            </div>
           </article>
           <article id="armory">
-            <div id="loadout-kits"></div>
-            <h2>SUIT</h2>
-            <div id="Suit"></div>
-            <div id="utility"></div>
-            <div id="gadget-slot"></div>
-            <h2>ARMOR <span id="armor-note">CHOOSE A SET</span></h2>
-            <div id="slots"></div>
-            <h2>WEAPON <span>FREE STARTER &amp; STASH</span></h2>
-            <p>
-              Fast gear lasts one run. Real requires level and research. Extract
-              to keep what you carry.
-            </p>
-            <div id="families"></div>
-            <div id="Gear"></div>
+            <div class="armory-grid">
+              <div class="armory-rig">
+                <div id="rig-stats" class="rig-stats"></div>
+                <div id="loadout-kits"></div>
+                <h2>SUIT</h2>
+                <div id="Suit"></div>
+                <h2>ARMOR <span id="armor-note">CHOOSE A SET</span></h2>
+                <div id="slots"></div>
+                <div class="armory-tools">
+                  <div id="utility"></div>
+                  <div id="gadget-slot"></div>
+                </div>
+              </div>
+              <div class="armory-stash">
+                <h2>WEAPON <span>FREE STARTER &amp; STASH</span></h2>
+                <p class="armory-note">
+                  Fast gear lasts one run. Real requires level and research.
+                  Extract to keep what you carry.
+                </p>
+                <div id="families"></div>
+                <div id="Gear"></div>
+                <div id="inv-manage" class="inv-manage"></div>
+              </div>
+            </div>
           </article>
           <article id="shop">
             <div id="bench"></div>
             <details id="supplies">
               <summary>Supply shop · Common gear</summary>
-              <p>Researched staples can also be bought with amber alone.</p>
-              <div id="plates"></div>
-              <h2>WEAPONS</h2>
-              <div id="market"></div>
+              <p class="supplies-note">
+                Researched staples can also be bought with amber alone.
+              </p>
+              <div class="supplies-grid">
+                <div class="supplies-col">
+                  <h2>ARMOR PLATES</h2>
+                  <div id="plates"></div>
+                </div>
+                <div class="supplies-col">
+                  <h2>WEAPONS</h2>
+                  <div id="market"></div>
+                </div>
+              </div>
             </details>
           </article>
           <article id="skills-tab">
@@ -111,6 +147,19 @@
           <article id="journal-tab">
             <div id="journal-panel"></div>
           </article>
+          <div class="deck-rail">
+            <div class="rail-left">
+              <div id="outfit" class="outfit-pill"></div>
+              <div id="medals"></div>
+            </div>
+            <div class="p2p-actions">
+              <button type="button" id="expand" hidden>Fullscreen</button>
+              <button id="p2p-open" type="button" class="p2p-btn sec">
+                Switch to Offline P2P
+              </button>
+              <button id="drop" disabled>Connecting…</button>
+            </div>
+          </div>
         </div>
       </section>
       <div id="tracker"></div>
@@ -279,7 +328,7 @@
         position: fixed;
         inset: 0;
         z-index: 100;
-        background: #0b182af5;
+        background: #071018f5;
         color: white;
         text-align: center;
         padding: 24vh 16px;
@@ -288,7 +337,7 @@
     >
       Rift Run is taking longer than expected.
       <br /><br />
-      <a style="color: #83edff; padding: 14px" href="./">Reload game</a>
+      <a style="color: #6ce4ff; padding: 14px" href="./">Reload game</a>
     </div>
     <script>
       // Keep recovery available even if a cached page references a missing bundle.

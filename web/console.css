@@ -1,263 +1,28 @@
-/* Shared lobby and field instruments, layered over the biome view. */
-:root {
-  --ice: #83edff;
-  --gold: #ffd263;
-  --ink: #192733;
-  --sky: #c8eafa;
-  --rim: 2px solid var(--ink);
-  --glass: linear-gradient(125deg, #183a55f5, #091a32f5 75%);
-  --line: 1px solid #a2dcff45;
-}
-section {
-  padding-left: 6vw;
-  background:
-    linear-gradient(90deg, #06162ae8, transparent 76%),
-    linear-gradient(transparent 46%, #07142ac9);
-  z-index: 1;
-}
-header {
-  background: linear-gradient(#04122ae3, transparent);
-  text-shadow: 0 2px 3px #081633;
-}
-.mark,
-#badge,
-#board h2 span {
-  color: var(--ice);
-}
-#badge {
-  border-color: currentColor;
-  font-size: 1em;
-}
-#profile,
-#medals,
-#board b {
-  color: var(--gold);
-}
-#profile,
-.mode-pill {
-  border: var(--line);
-  background: #081d37cd;
-  border-radius: 6px;
-}
-h1 {
-  font-size: min(10.5vw, 18dvh);
-  text-shadow:
-    0 0.045em #113253,
-    0 0.08em 0.25em #05112788;
-}
-em {
-  color: var(--ice);
-}
-#info {
-  max-width: min(36vw, 410px);
-  margin: 0.65em 0;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-#medals:empty {
-  display: none;
-}
-#identity {
-  width: min(36vw, 370px);
-  max-height: 15dvh;
-  overflow: auto;
-}
-#identity button,
-#identity input,
-.p2p-actions button {
-  border-radius: 8px;
-  min-height: 44px;
-}
-#drop,
-#identity form button,
-#p2p-dialog button:not(.sec) {
-  background: linear-gradient(#ffe783, #ffbb41);
-  box-shadow:
-    inset 0 2px #fff3ae,
-    0 4px #ac671c;
-  color: #152135;
-  clip-path: none;
-}
-#drop {
-  font:
-    italic 900 clamp(22px, 2.1vw, 38px) "Barlow Condensed",
-    sans-serif;
-  padding: 0.42em 2.7em 0.42em 1.15em;
-}
-#drop::after {
-  content: "❯❯";
-  right: 1em;
-  letter-spacing: -0.15em;
-}
-#drop:hover {
-  filter: brightness(1.12);
-}
-#drop:active {
-  transform: translateY(2px);
-}
-#board,
-#p2p-dialog {
-  background: var(--glass);
-  border: var(--line);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 2px #cdf6ff30,
-    0 14px 40px #02102366;
-  scrollbar-width: thin;
-  scrollbar-color: #6186a6 transparent;
-}
-#board {
-  --board-pad: clamp(14px, 1.5vw, 24px);
-  color: var(--ink);
-  background: var(--sky);
-  border: var(--rim);
-  border-radius: 22px;
-  font-size: clamp(0.84rem, 0.8rem + 0.16vw, 0.96rem);
-  padding: 0 var(--board-pad) 12px;
-}
-#tabs {
-  background: var(--sky);
-  margin: 0 calc(var(--board-pad) * -1) 1.15em;
-  padding: 12px var(--board-pad);
-  border-bottom: var(--line);
-  gap: 6px;
-}
-#board button,
-#board select,
-#board label {
-  background: var(--ink);
-  border-radius: 12px;
-  min-height: 42px;
-}
-#board h2,
-#board p,
-#board h2 span,
-#board #outfit,
-#board label b {
-  color: var(--ink);
-}
-#board label,
-#board #tabs button {
-  background: white;
-  color: var(--ink);
-  border: var(--rim);
-}
-#board #tabs button {
-  box-shadow: 0 3px var(--ink);
-  font-size: clamp(0.6875rem, 0.58rem + 0.35vw, 0.9rem);
-  min-width: 0;
-}
-#board button {
-  font:
-    700 1em "Space Grotesk",
-    sans-serif;
-  letter-spacing: 0.05em;
-}
-#board button:hover:not(:disabled),
-#board #tabs button[aria-pressed="true"],
-#board #tabs button:hover:not(:disabled) {
-  background: var(--gold);
-  color: #07243d;
-}
-#board label:has(input:checked) {
-  background: #087da0;
-  color: white;
-  box-shadow: none;
-}
-#board label:focus-visible,
-#board label:has(input:focus-visible) {
-  outline: 3px solid #009ed0;
-}
-#board label span {
-  color: #405465;
-}
-#board label:has(input:checked) :is(span, b),
-#board #Mode label,
-#board #Mode label span {
-  color: white;
-}
-#board #Gear label[data-find] {
-  background: var(--ink);
-}
-#board #Gear label[data-find] :is(span, b) {
-  color: white;
-}
-#board #Gear label[data-find]:has(input:checked) {
-  background: #075775;
-}
-#board #Mission b {
-  background: var(--gold);
-  color: var(--ink);
-  padding: 0.35em 0.6em;
-  border-radius: 20px;
-}
-#board #Mode label {
-  align-content: end;
-  min-height: 7em;
-  background:
-    linear-gradient(#09192f42, #061526f7 85%),
-    url("./frostline.png") center 48% / cover;
-}
-#board #Mode label + label {
-  background:
-    linear-gradient(#ff894235, #30172bf7 95%),
-    url("./frostline.png") 98% 34% / 185% auto;
-}
-#board #Mode label:has(input:checked) {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 3px #23dcff;
-}
-#board #Mode strong {
-  font:
-    italic 900 1.65em "Barlow Condensed",
-    sans-serif;
-  text-transform: uppercase;
-}
-#board #Mode b {
-  align-self: start;
-  color: var(--ice);
-}
-#board #Mode label span {
-  grid-column: 1/-1;
-}
-#board #Mode label b {
-  grid-row: 1;
-}
+/* Live-raid HUD surfaces and mode visibility helpers (lobby console retired to ui_shell.css). */
+@layer hud {
+  .live #tracker,
+  .live #pack div,
+  #discovery {
+    background: linear-gradient(110deg, #081a33e8, #142d49cf);
+    border: var(--line);
+    border-radius: 8px;
+    z-index: 2;
+  }
 
-#controls {
-  gap: 0.45vw;
-  left: 4vw;
-  right: 4vw;
-  justify-content: center;
-  bottom: 2.5%;
-  z-index: 2;
-  line-height: 1.8;
-}
-.touch #controls {
-  display: none;
-}
-.live aside,
-.live #tracker,
-.live #pack div,
-#discovery {
-  background: linear-gradient(110deg, #081a33e8, #142d49cf);
-  border: var(--line);
-  border-radius: 8px;
-  z-index: 2;
-}
-.live aside {
-  border-left: 3px solid var(--ice);
-}
-.live #tracker {
-  font-size: max(11px, 0.87em);
-  padding: 0.45em 1em;
-}
-.live #warning {
-  z-index: 3;
-}
-.live #pack .active {
-  border-color: var(--tier);
-}
-.live #pack div:not(.active) {
-  color: #d5e6f4;
+  .live #tracker {
+    font-size: max(12px, 0.87em);
+    padding: 0.45em 1em;
+  }
+
+  .live #warning {
+    z-index: 3;
+  }
+
+  .live #pack .active {
+    border-color: var(--tier);
+  }
+
+  .live #pack div:not(.active) {
+    color: #d5e6f4;
+  }
 }

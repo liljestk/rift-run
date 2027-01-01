@@ -1,81 +1,69 @@
-/* Persistent vitals and lobby plate selection. */
-body:not(.live) aside {
-  display: none;
-}
-aside {
-  gap: 1em;
-  pointer-events: none;
-}
-#meters {
-  display: grid;
-  gap: 0.28em;
-  min-width: 12.2em;
-}
-#meters span {
-  display: flex;
-  align-items: center;
-  font-size: 0.92em;
-  justify-content: space-between;
-}
-#meters span::after {
-  content: "";
-  width: 6.4em;
-  height: 0.42em;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    currentColor var(--fill),
-    #43536188 var(--fill)
-  );
-}
-#hp {
-  color: #8df7b9;
-}
-.hurt #hp {
-  color: #ff8964;
-}
-#shield {
-  color: #65ccff;
-}
-#board #slots,
-#board #plates {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 1.5em;
-}
-#board #slots label {
-  display: grid;
-  grid-template-columns: 100%;
-  gap: 0.45em;
-  padding: 0.6em;
-  border-left: 3px solid;
-}
-#board select {
-  font: inherit;
-  background: #162835;
-  color: #eaf7ff;
-  border: 1px solid #587888;
-  padding: 0.5em;
-  max-width: 100%;
-}
-#plates select {
-  grid-column: 1/-1;
-}
-#plates small {
-  display: block;
-  font-size: 0.85em;
-  margin-top: 0.4em;
-  text-transform: none;
-}
-#board #plates button {
-  padding: 0.75em 0.32em;
-}
-@media (max-width: 850px) {
-  #board #slots,
-  #board #plates {
-    grid-template-columns: 1fr;
+/* Persistent live-raid vitals meters + Loadout Armor Rig slot cards. */
+@layer hud {
+  body:not(.live) aside {
+    display: none;
   }
+
   aside {
-    font-size: 10px;
-    max-width: 92vw;
+    gap: 1em;
+    pointer-events: none;
+  }
+
+  #meters {
+    display: grid;
+    gap: 0.28em;
+    min-width: 12.2em;
+  }
+
+  #meters span {
+    display: flex;
+    align-items: center;
+    font-size: 0.92em;
+    justify-content: space-between;
+  }
+
+  #meters span::after {
+    content: "";
+    width: 6.4em;
+    height: 0.42em;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      currentColor var(--fill),
+      #43536188 var(--fill)
+    );
+  }
+
+  #hp {
+    color: #8df7b9;
+  }
+
+  .hurt #hp {
+    color: #ff8964;
+  }
+
+  #shield {
+    color: #65ccff;
+  }
+}
+
+@layer screens {
+  #slots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #board #slots label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    border-left: 3px solid var(--border-med);
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-2);
   }
 }

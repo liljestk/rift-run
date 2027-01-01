@@ -1,148 +1,215 @@
-/* Compact lobby and spectator layouts. */
-@media (max-height: 520px) {
-  #spectate-bar {
-    bottom: max(10px, env(safe-area-inset-bottom));
-    padding: 6px 10px;
-    gap: 6px;
-    font-size: 11px;
+/* Responsive degradation for tablet, phone portrait, and compact landscape viewports. */
+@layer responsive {
+  @media (max-width: 1080px) {
+    .deploy-grid,
+    .armory-grid,
+    .bench-split,
+    .supplies-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #bench .wallet {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .journal-records {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .journal-named {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .journal-grades {
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    }
+
+    .rig-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
-  #death-banner {
-    top: 32px;
-    padding: 6px 10px;
-    font-size: 11px;
+
+  @media (max-width: 900px), (max-height: 600px) {
+    footer#controls,
+    .mode-hint,
+    #badge {
+      display: none;
+    }
+
+    body:not(.live) section {
+      inset: 44px 0 0;
+      padding: 8px 12px 16px;
+      overflow-y: auto;
+      justify-content: flex-start;
+    }
+
+    .deck-top,
+    #debrief,
+    #p2p-banner,
+    #board {
+      width: 100%;
+    }
+
+    #board {
+      flex: none;
+      overflow: visible;
+    }
+
+    #board > article {
+      overflow: visible;
+      padding: 12px;
+    }
+
+    .deck-top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    #identity {
+      max-width: none;
+      justify-content: flex-start;
+    }
+
+    #identity input {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+
+    .deck-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 10px 10px;
+    }
+
+    #tabs {
+      width: 100%;
+      gap: 4px;
+    }
+
+    #tabs button {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 4px;
+      font-size: clamp(0.6875rem, 0.56rem + 0.5vw, 0.84rem);
+      letter-spacing: 0.01em;
+    }
+
+    .deck-mode {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    #Rules {
+      flex: 1;
+    }
+
+    #board #Rules label {
+      flex: 1;
+      justify-content: center;
+      padding: 6px 8px;
+    }
+
+    #board #Rules label span {
+      display: none;
+    }
+
+    .deck-rail {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+
+    .p2p-actions {
+      width: 100%;
+    }
+
+    #drop {
+      flex: 1;
+    }
   }
-}
-@media (max-width: 600px) {
-  #p2p-dialog {
-    width: 96vw;
-    max-height: 92dvh;
+
+  @media (max-width: 659px) {
+    header {
+      height: 44px;
+      padding: 0 10px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    #sector,
+    #clock {
+      display: none;
+    }
+
+    .live #clock {
+      display: block;
+      position: static;
+      transform: none;
+    }
+
+    #profile {
+      max-width: 58vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 5px 8px;
+    }
+
+    #Mode,
+    #Gear,
+    #slots,
+    #market,
+    .armory-tools,
+    .bench-pickers,
+    #loadout-kits .kit-grid,
+    #inv-manage .locker-list,
+    .journal-record-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rig-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #debrief {
+      grid-template-columns: minmax(0, 1fr);
+      max-height: none;
+    }
+
+    #debrief button {
+      grid-column: 1;
+      grid-row: auto;
+      width: 100%;
+    }
+
+    #p2p-dialog {
+      width: 96vw;
+      max-height: 92dvh;
+    }
+
+    .touch.live header {
+      justify-content: flex-end;
+    }
+
+    .touch.live #profile {
+      display: none;
+    }
   }
-}
-@media (max-width: 1000px), (max-height: 640px) {
-  #controls,
-  .mode-hint {
-    display: none;
-  }
-  #board {
-    right: 3vw;
-    width: 48vw;
-    max-height: 82dvh;
-  }
-  section {
-    padding-left: 4vw;
-  }
-  #identity {
-    width: 40vw;
-  }
-  #info {
-    font-size: 14px;
-    max-width: 40vw;
-  }
-}
-@media (max-height: 520px) and (min-width: 660px) {
-  body:not(.live) section {
-    padding: 38px 3vw 10px;
-    overflow: auto;
-    pointer-events: auto;
-    justify-content: flex-start;
-  }
-  body:not(.live) #board {
-    position: fixed;
-    top: 36px;
-    right: max(12px, env(safe-area-inset-right));
-    width: 49vw;
-    max-height: calc(100dvh - 46px);
-    margin: 0;
-    transform: none;
-  }
-  section > :not(#board) {
-    max-width: 44vw;
-    flex-shrink: 0;
-  }
-  #info {
-    font-size: 12px;
-  }
-  #badge,
-  #sector {
-    display: none;
-  }
-  #identity {
-    max-height: none;
-  }
-  #mode-bar {
-    margin: 0;
-  }
-  #board label {
-    padding: 6px 9px;
-  }
-  #board #Mode,
-  #board #Mission {
-    margin-bottom: 10px;
-  }
-  #board #Mode label {
-    min-height: 58px;
-  }
-  #tabs {
-    padding: 6px var(--board-pad);
-    margin-bottom: 8px;
-  }
-}
-@media (max-width: 659px) {
-  body:not(.live) section {
-    padding: max(48px, env(safe-area-inset-top)) 14px 24px;
-    overflow: auto;
-    pointer-events: auto;
-    justify-content: flex-start;
-    background: linear-gradient(#06132b80, #071932fa 68%);
-  }
-  body:not(.live) #board {
-    position: static;
-    width: 100%;
-    max-height: none;
-    transform: none;
-    flex-shrink: 0;
-    margin-top: 16px;
-  }
-  #identity {
-    width: 100%;
-    max-width: none;
-    max-height: none;
-    order: 2;
-  }
-  #info {
-    max-width: 100%;
-    font-size: 13px;
-  }
-  #badge {
-    display: none;
-  }
-  #mode-bar {
-    margin: 0;
-  }
-  #profile {
-    max-width: 60vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .p2p-actions {
-    width: 100%;
-    margin-top: 4px;
-  }
-  #drop {
-    flex: 1;
-  }
-  #board #Mode label {
-    padding: 8px;
-  }
-  .live #clock {
-    display: block;
-    position: static;
-    transform: none;
-  }
-  .touch.live header {
-    justify-content: flex-end;
-  }
-  .touch.live #profile {
-    display: none;
+
+  @media (max-height: 520px) {
+    #spectate-bar {
+      bottom: max(10px, env(safe-area-inset-bottom));
+      padding: 6px 10px;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    #death-banner {
+      top: 32px;
+      padding: 6px 10px;
+      font-size: 11px;
+    }
   }
 }

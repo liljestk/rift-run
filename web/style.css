@@ -1,203 +1,92 @@
-/* Live instruments and deployment screen share a fixed viewfinder. */
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  background: #0b141a;
-  color: #f5f7f5;
-  font:
-    600 clamp(11px, 1vw, 17px) "IBM Plex Mono",
-    monospace;
-}
-main {
-  width: 100vw;
-  height: 100dvh;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  position: relative;
-}
-canvas {
-  grid-area: 1 / 1;
-  width: max(100vw, 177.778dvh);
-  aspect-ratio: 16/9;
-}
-#overlay {
-  pointer-events: none;
-  z-index: 1;
-}
-.live canvas {
-  width: min(100vw, 177.778dvh);
-  cursor: crosshair;
-}
-header,
-footer,
-aside,
-section {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-}
-header {
-  top: 0;
-  padding: 1.5vw 3.2vw;
-  width: 100%;
-  justify-content: space-between;
-  letter-spacing: 0.08em;
-  background: linear-gradient(#0b171ec0, transparent);
-  z-index: 2;
-}
-.live header {
-  padding: 0.75vw 2.2vw;
-  font-size: 0.85em;
-  background: linear-gradient(#08131a88, transparent);
-}
-.mark,
-em,
-#profile,
-#medals {
-  color: #ff923f;
-}
-.mark {
-  font: bold italic 1.6em sans-serif;
-  letter-spacing: -0.12em;
-  margin-right: 0.45em;
-}
-small {
-  font-size: 0.85em;
-  letter-spacing: 0.2em;
-  color: #d0e1e4;
-}
-section {
-  align-items: flex-start;
-  flex-direction: column;
-  inset: 0;
-  justify-content: center;
-  padding-left: 8vw;
-  background:
-    linear-gradient(90deg, #0b161df7, #0b171eb8 30%, transparent 73%),
-    linear-gradient(transparent 65%, #0b161de8);
-}
-#badge {
-  border-left: 3px solid #ff923f;
-  padding-left: 1em;
-  letter-spacing: 0.24em;
-}
-h1 {
-  font:
-    italic 900 min(12vw, 22vh)/0.94 "Barlow Condensed",
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: -0.035em;
-  margin: 0.07em 0;
-}
-p {
-  font:
-    500 clamp(15px, 1.35vw, 25px)/1.55 "Space Grotesk",
-    sans-serif;
-  max-width: min(360px, 70vw);
-  color: #e2ebec;
-  margin: 0.85em 0 1.8em;
-}
-button {
-  font:
-    700 clamp(15px, 1.35vw, 26px) "Space Grotesk",
-    sans-serif;
-  text-transform: uppercase;
-  padding: 1em 4.5em 1em 1.6em;
-  letter-spacing: 0.08em;
-  pointer-events: auto;
-  background: #ff923f;
-  color: #101920;
-  cursor: pointer;
-  border: none;
-  clip-path: polygon(0 0, 100% 0, 100% 76%, 93% 100%, 0 100%);
-  position: relative;
-}
-button::after {
-  content: "↗";
-  position: absolute;
-  right: 1.4em;
-}
-button:hover {
-  background: #ffbc74;
-}
-#medals {
-  margin-top: 2em;
-  font-size: 0.85em;
-}
-footer {
-  bottom: 4%;
-  gap: 1.65vw;
-  flex-wrap: wrap;
-  right: 5vw;
-  color: #e3edef;
-  left: 8vw;
-}
-kbd {
-  padding: 0.25em 0.6em;
-  border: 1px solid #dce5eb60;
-  background: #1626319c;
-  border-radius: 3px;
-  color: white;
-}
-aside {
-  bottom: 3%;
-  left: 2.5%;
-  letter-spacing: 0.04em;
-  border-left: 3px solid #ff923f;
-  background: #09151da6;
-  backdrop-filter: blur(4px);
-  padding: 0.55em 0.95em;
-  border-radius: 0 4px 4px 0;
-  font-size: 0.86em;
-  text-transform: uppercase;
-}
-aside:empty,
-.live section,
-.live footer {
-  display: none;
-}
-#clock {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: pre;
-}
-#profile {
-  background: #09151d8a;
-  padding: 0.35em 0.75em;
-  border-radius: 3px;
-  white-space: pre;
-}
-.low aside {
-  bottom: auto;
-  top: 9%;
-}
-@media (max-width: 700px) {
-  #sector,
-  #clock {
-    display: none;
+/* Core viewport, canvas, and live-raid HUD framing. Lobby styles live in ui_shell.css. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
   }
-  footer {
-    gap: 1em;
-    font-size: 10px;
-    flex-wrap: wrap;
+
+  [hidden] {
+    display: none !important;
   }
-  section {
-    background: #0b171ebf;
+
+  body {
+    margin: 0;
+    background: var(--bg-void);
+    color: var(--text-1);
+    font: 500 var(--fs-md) / 1.4 var(--font-sans);
+  }
+
+  main {
+    width: 100vw;
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  canvas {
+    grid-area: 1 / 1;
+    width: max(100vw, 177.778dvh);
+    aspect-ratio: 16 / 9;
+  }
+
+  #overlay {
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .live canvas {
+    width: min(100vw, 177.778dvh);
+    cursor: crosshair;
   }
 }
 
-.hurt main::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 7vw #f4412780;
-}
-.hurt aside {
-  color: #ff774f;
+@layer hud {
+  aside {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    bottom: 3%;
+    left: 2.5%;
+    letter-spacing: 0.04em;
+    border: var(--line);
+    border-left: 3px solid var(--ice);
+    background: linear-gradient(110deg, #081a33e8, #142d49cf);
+    backdrop-filter: blur(4px);
+    padding: 0.55em 0.95em;
+    border-radius: 8px;
+    font: 600 13px / 1.2 var(--font-mono);
+    text-transform: uppercase;
+    z-index: 2;
+  }
+
+  aside:empty,
+  .live section,
+  .live footer {
+    display: none;
+  }
+
+  .low aside {
+    bottom: auto;
+    top: 9%;
+  }
+
+  .hurt main::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 7vw #f4412780;
+  }
+
+  .hurt aside {
+    color: #ff774f;
+  }
+
+  .touch #controls {
+    display: none;
+  }
 }

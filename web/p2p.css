@@ -1,217 +1,233 @@
-/* Offline P2P modal dialog, QR pairing cards, and local-stats banner. */
-#p2p-dialog {
-  width: min(94vw, 520px);
-  max-height: 90dvh;
-  padding: 0;
-  border: 1px solid #8eb8c845;
-  border-radius: 8px;
-  background: #0b161ef7;
-  color: #f0f6f8;
-  overflow: auto;
-}
-#p2p-dialog:modal {
-  overscroll-behavior: contain;
-}
-#p2p-dialog::backdrop {
-  background: #040b10c9;
-  backdrop-filter: blur(4px);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-#p2p-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-.p2p-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid #8eb8c828;
-}
-.p2p-head h2 {
-  font:
-    700 18px "Space Grotesk",
-    sans-serif;
-  margin: 0;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.p2p-body {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.p2p-notice,
-#p2p-banner {
-  background: #ff923f1a;
-  border-left: 3px solid #ff923f;
-  padding: 10px 12px;
-  font:
-    500 13px/1.45 "Space Grotesk",
-    sans-serif;
-  color: #f6e7d8;
-}
-#p2p-banner {
-  max-width: min(440px, 90vw);
-  margin: 0 0 12px;
-  pointer-events: auto;
-}
-.p2p-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.p2p-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-#p2p-dialog [hidden] {
-  display: none;
-}
-#p2p-dialog input,
-#p2p-dialog textarea {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  background: #071016;
-  color: #eef6f8;
-  border: 1px solid #8eb8c844;
-  border-radius: 4px;
-  font:
-    600 13px "IBM Plex Mono",
-    monospace;
-}
-#p2p-dialog input::placeholder,
-#p2p-dialog textarea::placeholder {
-  color: #9db6c4;
-  opacity: 1;
-}
-#p2p-dialog small {
-  letter-spacing: normal;
-  font-size: 0.8125rem;
-}
-#p2p-dialog textarea {
-  min-height: 68px;
-  resize: vertical;
-}
-#p2p-dialog button,
-.p2p-btn {
-  min-height: 44px;
-  padding: 10px 16px;
-  font:
-    700 13px "Space Grotesk",
-    sans-serif;
-  clip-path: none;
-  border-radius: 4px;
-}
-#p2p-dialog button::after,
-.p2p-btn::after {
-  content: none;
-}
-#p2p-dialog button.sec,
-.p2p-btn.sec {
-  background: #172b36;
-  color: #e2f0f5;
-  border: 1px solid #8eb8c845;
-}
-#p2p-dialog button.sec:hover,
-.p2p-btn.sec:hover {
-  background: #213c4b;
-}
-.p2p-qr {
-  display: block;
-  margin: 4px auto;
-  max-width: min(220px, 60vw);
-  max-height: 36dvh;
-  aspect-ratio: 1;
-  background: #f5f7f5;
-  border-radius: 6px;
-}
-#p2p-peers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-#p2p-peers li {
-  padding: 8px 10px;
-  background: #10212b;
-  border-radius: 4px;
-  font-size: 12px;
-}
-#p2p-status {
-  color: #ff8e8e;
-  font-size: 13px;
-  margin: 0;
-}
-#p2p-video {
-  width: 100%;
-  max-height: 220px;
-  background: #000;
-  border-radius: 6px;
-  object-fit: cover;
-}
-#p2p-stats-text,
-#p2p-lobby-stats {
-  font-size: 12px;
-  color: #b7d2db;
-}
-.mode-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  pointer-events: auto;
-}
-.mode-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #17303d;
-  border: 1px solid #72d2ff66;
-  color: #a9e6ff;
-  font:
-    700 11px "IBM Plex Mono",
-    monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-body.p2p .mode-pill {
-  background: #3a2314;
-  border-color: #ff923f88;
-  color: #ffc58f;
-}
-.mode-hint {
-  font:
-    500 12px "Space Grotesk",
-    sans-serif;
-  color: #b7ccd3;
-}
-.p2p-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  margin-top: 10px;
-}
-body.p2p #identity,
-body.p2p #medals {
-  display: none;
-}
-body.p2p #tabs button[value="shop"] {
-  opacity: 0.45;
-}
-body.p2p #shop {
-  opacity: 0.7;
-}
-body.p2p #slots {
-  display: none;
+/* Unified Offline P2P modal dialog, QR pairing cards, and mode status pills. */
+@layer components {
+  #p2p-dialog {
+    width: min(94vw, 540px);
+    max-height: 90dvh;
+    padding: 0;
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-lg);
+    background: var(--bg-panel);
+    color: var(--text-1);
+    box-shadow: var(--shadow-deck);
+    overflow: auto;
+  }
+
+  #p2p-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  #p2p-dialog::backdrop {
+    background: rgba(4, 10, 17, 0.76);
+    backdrop-filter: blur(5px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  #p2p-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .p2p-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .p2p-head h2 {
+    margin: 0;
+    font: italic 900 1.45rem / 1 var(--font-display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ice);
+  }
+
+  .p2p-body {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .p2p-notice {
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid rgba(255, 200, 77, 0.32);
+    border-left: 3px solid var(--gold);
+    background: rgba(58, 35, 16, 0.55);
+    font: 500 var(--fs-sm) / 1.45 var(--font-sans);
+    color: #ffe8c8;
+  }
+
+  .p2p-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .p2p-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #p2p-dialog [hidden] {
+    display: none;
+  }
+
+  #p2p-dialog input,
+  #p2p-dialog textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    background: var(--surface-1);
+    color: var(--text-1);
+    border: 1px solid var(--border-med);
+    border-radius: var(--r-sm);
+    font: 600 var(--fs-sm) var(--font-mono);
+  }
+
+  #p2p-dialog input::placeholder,
+  #p2p-dialog textarea::placeholder {
+    color: var(--text-3);
+    opacity: 1;
+  }
+
+  #p2p-dialog small {
+    letter-spacing: normal;
+    font: 500 var(--fs-xs) / 1.35 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  #p2p-dialog textarea {
+    min-height: 68px;
+    resize: vertical;
+  }
+
+  #p2p-dialog button,
+  .p2p-btn {
+    min-height: 44px;
+    padding: 8px 16px;
+    font: 700 var(--fs-sm) var(--font-sans);
+    clip-path: none;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+  }
+
+  #p2p-dialog button::after,
+  .p2p-btn::after {
+    content: none;
+  }
+
+  #p2p-dialog button.sec,
+  .p2p-btn.sec {
+    background: var(--surface-2);
+    color: var(--text-1);
+    border: 1px solid var(--border-med);
+  }
+
+  #p2p-dialog button.sec:hover,
+  .p2p-btn.sec:hover {
+    background: var(--surface-hover);
+    border-color: var(--ice);
+  }
+
+  .p2p-qr {
+    display: block;
+    margin: 4px auto;
+    max-width: min(220px, 60vw);
+    max-height: 36dvh;
+    aspect-ratio: 1;
+    background: #f5f7f5;
+    border-radius: var(--r-sm);
+  }
+
+  #p2p-peers {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #p2p-peers li {
+    padding: 8px 10px;
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-xs);
+    font: 600 var(--fs-xs) var(--font-mono);
+  }
+
+  #p2p-status {
+    color: #ff8aa8;
+    font-size: var(--fs-sm);
+    margin: 0;
+  }
+
+  #p2p-video {
+    width: 100%;
+    max-height: 220px;
+    background: #000;
+    border-radius: var(--r-sm);
+    object-fit: cover;
+  }
+
+  #p2p-stats-text,
+  #p2p-lobby-stats {
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+  }
+
+  .mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .mode-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 36, 54, 0.9);
+    border: 1px solid var(--border-med);
+    color: var(--ice-soft);
+    font: 700 var(--fs-xs) / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  body.p2p .mode-pill {
+    background: rgba(58, 35, 16, 0.9);
+    border-color: rgba(255, 200, 77, 0.5);
+    color: var(--gold-hi);
+  }
+
+  .mode-hint {
+    font: 500 var(--fs-xs) / 1.2 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  body.p2p #identity,
+  body.p2p #medals {
+    display: none;
+  }
+
+  body.p2p #tabs button[value="shop"] {
+    opacity: 0.45;
+  }
+
+  body.p2p #shop {
+    opacity: 0.7;
+  }
+
+  body.p2p #slots {
+    display: none;
+  }
 }

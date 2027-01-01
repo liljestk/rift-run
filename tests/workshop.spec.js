@@ -108,23 +108,26 @@ test("a fresh Fast pilot can borrow a laser and Legendary armor without Real unl
   await expect(page.locator("#shield")).toHaveText("Armor 36");
 });
 
-test("lobby menus keep readable typography, contrast, touch targets and heading levels", async ({
+test("lobby menus keep desktop command deck layout, readable typography, touch targets and heading levels", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.locator("#drop")).toBeEnabled();
-  const identity = await page.evaluate(() => {
+  const deck = await page.evaluate(() => {
+    const board = document.querySelector("#board");
     const input = document.querySelector("#identity input");
     const button = document.querySelector("#identity button");
     return {
+      boardW: board.getBoundingClientRect().width,
       inputH: input.getBoundingClientRect().height,
       buttonH: button.getBoundingClientRect().height,
       buttonFont: parseFloat(getComputedStyle(button).fontSize),
     };
   });
-  expect(identity.inputH).toBeGreaterThanOrEqual(44);
-  expect(identity.buttonH).toBeGreaterThanOrEqual(44);
-  expect(identity.buttonFont).toBeGreaterThanOrEqual(12);
+  expect(deck.boardW).toBeGreaterThanOrEqual(900);
+  expect(deck.inputH).toBeGreaterThanOrEqual(44);
+  expect(deck.buttonH).toBeGreaterThanOrEqual(44);
+  expect(deck.buttonFont).toBeGreaterThanOrEqual(12);
 
   await page.getByText("Real", { exact: true }).click();
   await page.getByRole("button", { name: "Loadout", exact: true }).click();
@@ -137,11 +140,23 @@ test("lobby menus keep readable typography, contrast, touch targets and heading 
       font: parseFloat(getComputedStyle(hint).fontSize),
     };
   });
-  expect(gadget.bg).toBe("rgb(255, 255, 255)");
+  expect(gadget.bg).toBe("rgb(15, 30, 46)");
   expect(gadget.tracking).toBe("normal");
   expect(gadget.font).toBeGreaterThanOrEqual(12);
 
   await page.getByRole("button", { name: "Skills", exact: true }).click();
   await expect(page.locator("#skills-panel h2")).toBeVisible();
   await expect(page.locator("#skills-panel h3").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  const journal = await page.evaluate(() => {
+    const section = document.querySelector(".journal-section");
+    const card = document.querySelector(".journal-card");
+    return {
+      sectionDisplay: getComputedStyle(section).display,
+      cardDisplay: getComputedStyle(card).display,
+    };
+  });
+  expect(journal.sectionDisplay).toBe("flex");
+  expect(journal.cardDisplay).toBe("flex");
 });

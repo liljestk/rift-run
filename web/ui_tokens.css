@@ -1,0 +1,78 @@
+/* Frostline Alpine Tactical Command Deck — design tokens & cascade layer order. */
+@layer tokens, base, shell, components, screens, hud, responsive;
+
+@layer tokens {
+  :root {
+    color-scheme: dark;
+
+    /* Canonical Frostline semantic accents */
+    --ice: #6ce4ff;
+    --ice-soft: #9ceeff;
+    --ice-dim: rgba(108, 228, 255, 0.14);
+    --ice-ring: rgba(108, 228, 255, 0.42);
+    --gold: #ffc84d;
+    --gold-hi: #ffe08a;
+    --gold-deep: #b87618;
+    --gold-dim: rgba(255, 200, 77, 0.16);
+    --mint: #5ff2b8;
+    --mint-dim: rgba(95, 242, 184, 0.14);
+    --danger: #ff5a82;
+    --danger-dim: rgba(255, 90, 130, 0.16);
+    --ink: #0a141f;
+    --sky: #102030;
+
+    /* Layered dark frost-slate surfaces */
+    --bg-void: #071018;
+    --bg-deck: rgba(9, 18, 29, 0.86);
+    --bg-panel: rgba(13, 25, 39, 0.92);
+    --surface-1: #0f1e2e;
+    --surface-2: #15283c;
+    --surface-3: #1c344d;
+    --surface-hover: #213d59;
+    --surface-active: rgba(108, 228, 255, 0.15);
+
+    /* Borders & dividers */
+    --border-subtle: rgba(142, 200, 232, 0.16);
+    --border-med: rgba(142, 200, 232, 0.28);
+    --border-strong: rgba(142, 200, 232, 0.48);
+    --line: 1px solid var(--border-med);
+    --rim: 1px solid var(--border-med);
+    --glass: linear-gradient(
+      145deg,
+      rgba(14, 28, 43, 0.94),
+      rgba(8, 17, 27, 0.94)
+    );
+
+    /* Text hierarchy (all >= WCAG AA on dark surfaces) */
+    --text-1: #eef6fb;
+    --text-2: #b5cde0;
+    --text-3: #88a6bd;
+
+    /* Typography — Operate mode fixed rem scale */
+    --font-display: "Barlow Condensed", sans-serif;
+    --font-sans: "Space Grotesk", sans-serif;
+    --font-mono: "IBM Plex Mono", monospace;
+    --fs-xs: 0.75rem;
+    --fs-sm: 0.84rem;
+    --fs-md: 0.9375rem;
+    --fs-lg: 1.125rem;
+    --fs-xl: 1.375rem;
+
+    /* Shape & elevation */
+    --r-xs: 4px;
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --shadow-deck: 0 24px 64px rgba(2, 8, 16, 0.65);
+    --shadow-card: 0 6px 20px rgba(2, 8, 16, 0.32);
+
+    /* Motion */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --t-fast: 140ms var(--ease-out);
+  }
+
+  ::selection {
+    background: rgba(108, 228, 255, 0.28);
+    color: var(--text-1);
+  }
+}

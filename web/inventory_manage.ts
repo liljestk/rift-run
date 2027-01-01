@@ -157,10 +157,10 @@ function decorateGearRows(
       ownedIds.push(i);
     }
   }
-  const labels = box.querySelectorAll<HTMLLabelElement>(":scope > label");
+  const cards = box.querySelectorAll<HTMLElement>(":scope > .gear-card");
   ownedIds.forEach((id, idx) => {
-    const label = labels[idx + 1];
-    if (!label) {
+    const card = cards[idx + 1];
+    if (!card) {
       return;
     }
     const key = "w" + id;
@@ -182,7 +182,7 @@ function decorateGearRows(
       busy || price <= 0,
     );
     bar.append(star, sell);
-    label.after(bar);
+    card.append(bar);
   });
 }
 

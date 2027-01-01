@@ -30,15 +30,25 @@ export function market(f: Frame, buy: (id: number) => void) {
 
 export function initTabs() {
   const tabs = document.querySelectorAll<HTMLButtonElement>("#tabs button");
+  const selectTab = (value: string) => {
+    const board = document.getElementById("board");
+    if (!board) {
+      return;
+    }
+    board.dataset.tab = value;
+    board.scrollTop = 0;
+    board.querySelectorAll<HTMLElement>(":scope > article").forEach((panel) => {
+      panel.scrollTop = 0;
+    });
+    tabs.forEach((t) =>
+      t.setAttribute("aria-pressed", String(t.value === value)),
+    );
+  };
   tabs.forEach((tab) => {
-    tab.onclick = () => {
-      const board = document.getElementById("board");
-      if (!board) {
-        return;
-      }
-      board.dataset.tab = tab.value;
-      board.scrollTop = 0;
-      tabs.forEach((t) => t.setAttribute("aria-pressed", String(t === tab)));
-    };
+    tab.onclick = () => selectTab(tab.value);
   });
+  const outfit = document.getElementById("outfit");
+  if (outfit) {
+    outfit.onclick = () => selectTab("gear");
+  }
 }

@@ -1,0 +1,66 @@
+/* Live-raid Active Utility HUD badge (split cleanly from lobby loadouts.css). */
+@layer hud {
+  #gadget-hud {
+    display: none;
+  }
+
+  .live #gadget-hud:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: absolute;
+    right: 2%;
+    bottom: 11.5%;
+    z-index: 3;
+    pointer-events: none;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: linear-gradient(110deg, #081a33eb, #142d49d9);
+    border: var(--line);
+    border-left: 3px solid var(--ice);
+    color: #eaf7ff;
+    font: 600 12px var(--font-mono);
+  }
+
+  .live #gadget-hud kbd {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #ffffff1f;
+    border: 1px solid #d4f4ff66;
+    color: white;
+  }
+
+  .live #gadget-hud strong {
+    font: 700 12px var(--font-sans);
+  }
+
+  .live #gadget-hud span {
+    color: var(--ice);
+  }
+
+  .live #gadget-hud.armed {
+    border-left-color: var(--danger);
+    background: linear-gradient(110deg, #351022eb, #4e172bd9);
+  }
+
+  .live #gadget-hud.armed span {
+    color: #ffbd69;
+  }
+
+  .live #gadget-hud.locked {
+    border-left-color: #ffb85c;
+    opacity: 0.85;
+  }
+
+  .live #gadget-hud.locked span {
+    color: #ffcb7d;
+  }
+
+  .live #gadget-hud.empty {
+    opacity: 0.55;
+  }
+
+  .touch.live #gadget-hud:not([hidden]) {
+    display: none;
+  }
+}

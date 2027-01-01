@@ -20,6 +20,7 @@ import {
 import { renderSavedLoadouts } from "./saved_loadouts";
 import type { GameTransport } from "./transport";
 import "./loadouts.css";
+import "./gadget_hud.css";
 
 let latestTransport: GameTransport | undefined;
 

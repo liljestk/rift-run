@@ -1,30 +1,9 @@
-/* Campaign line in the lobby. Hidden when empty, including offline P2P. */
-#board #campaign {
-  font-size: max(0.78rem, 0.92em);
-  line-height: 1.4;
-  margin: 0.4em 0 1.1em;
-  text-wrap: pretty;
-  color: var(--ink);
-}
-#board #campaign:empty,
-#board #availability:empty,
-#board #Mission label[hidden],
-#board h2.campaign:has(+ #campaign:empty) {
-  display: none;
-}
-#board #availability {
-  margin: 0 0 0.75em;
-  font-size: 0.9em;
-  color: var(--ink);
-}
-#board #route-brief small {
-  grid-column: 1 / -1;
-  color: #155469;
-  letter-spacing: normal;
-  font:
-    600 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
-    sans-serif;
-}
-#board #route-brief small:empty {
-  display: none;
+/* Campaign empty-state visibility guard (styling lives in deploy.css). */
+@layer screens {
+  #board #campaign:empty,
+  #board #availability:empty,
+  #board #Mission label[hidden],
+  #board h2.campaign:has(+ #campaign:empty) {
+    display: none;
+  }
 }

@@ -41,6 +41,22 @@ export function joinFields(
   };
 }
 const weapons = [0, 0];
+function wrapGearCard(
+  label: HTMLLabelElement,
+  entry: string[],
+  stash: number[] | undefined,
+  i: number,
+) {
+  const card = document.createElement("div");
+  card.className = "gear-card";
+  if (stash && i >= 4) {
+    card.dataset.find = "yes";
+    card.style.setProperty("--tier", entry[3]);
+  }
+  card.append(label);
+  return card;
+}
+
 function group(
   key: "Rules" | "Mode" | "Mission" | "Gear" | "Suit",
   entries: string[][],
@@ -51,7 +67,8 @@ function group(
     throw Error(key);
   }
   box.replaceChildren();
-  entries.forEach(([name, detail, badge], i) => {
+  entries.forEach((entry, i) => {
+    const [name, detail, badge] = entry;
     if (
       stash &&
       selection.Rules === 1 &&
@@ -66,14 +83,14 @@ function group(
     const label = document.createElement("label");
     if (stash && i >= 4) {
       label.dataset.find = "yes";
-      label.style.setProperty("--tier", entries[i][3]);
+      label.style.setProperty("--tier", entry[3]);
     }
     const input = document.createElement("input");
     input.type = "radio";
     input.name = key;
     input.checked = selection[key] === i;
     input.disabled = Boolean(
-      stash && i >= 2 && (!stash[i] || entries[i][4] === "locked"),
+      stash && i >= 2 && (!stash[i] || entry[4] === "locked"),
     );
     input.onchange = () => {
       selection[key] = i;
@@ -88,7 +105,7 @@ function group(
     const tag = document.createElement("b");
     tag.textContent = badge;
     label.append(input, title, hint, tag);
-    box.append(label);
+    box.append(key === "Gear" ? wrapGearCard(label, entry, stash, i) : label);
   });
 }
 

@@ -1,0 +1,188 @@
+/* Deploy ("Operations") 2-column desktop theatre + Mission Orders. */
+@layer screens {
+  .deploy-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .deploy-theatre,
+  .deploy-orders {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  /* World Format visual cards (Frontier vs Vault Run) */
+  #Mode {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  #board #Mode label {
+    min-height: 88px;
+    align-content: end;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    background:
+      linear-gradient(180deg, rgba(8, 18, 30, 0.35), rgba(6, 14, 24, 0.92) 86%),
+      url("./frostline.png") center 48% / cover;
+  }
+
+  #board #Mode label + label {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(80, 34, 42, 0.32),
+        rgba(18, 12, 24, 0.94) 90%
+      ),
+      url("./frostline.png") 96% 36% / 185% auto;
+  }
+
+  #board #Mode label:has(input:checked) {
+    border-color: var(--ice);
+    box-shadow: inset 0 0 0 2px var(--ice);
+  }
+
+  #board #Mode strong {
+    grid-column: 1;
+    grid-row: 1;
+    font: italic 900 1.45rem / 1 var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+  }
+
+  #board #Mode b {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(6, 16, 28, 0.78);
+    border: 1px solid var(--border-med);
+    color: var(--ice);
+  }
+
+  #board #Mode span {
+    color: #d6eaf6;
+  }
+
+  /* Active Route Brief & Rules Help */
+  #route-brief[hidden] {
+    display: none;
+  }
+
+  #route-brief {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    border-left: 3px solid var(--ice);
+    background: var(--surface-1);
+  }
+
+  #route-brief strong {
+    font: 700 var(--fs-md) / 1.25 var(--font-sans);
+    color: var(--text-1);
+  }
+
+  #route-brief b {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--ink);
+    font: 700 var(--fs-xs) / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #route-brief span {
+    grid-column: 1 / -1;
+    font: 500 var(--fs-sm) / 1.4 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  #route-brief small {
+    grid-column: 1 / -1;
+    font: 600 var(--fs-xs) / 1.35 var(--font-mono);
+    letter-spacing: normal;
+    color: var(--mint);
+  }
+
+  #route-brief small:empty {
+    display: none;
+  }
+
+  #rules-help {
+    margin: 0;
+    font: 500 var(--fs-sm) / 1.45 var(--font-sans);
+    color: var(--text-3);
+    text-wrap: pretty;
+  }
+
+  /* Campaign & Contract Board */
+  .campaign-box:has(#campaign:empty) {
+    display: none;
+  }
+
+  .campaign-box {
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+  }
+
+  #campaign {
+    margin: 0;
+    font: 500 var(--fs-sm) / 1.4 var(--font-sans);
+    color: var(--text-1);
+    text-wrap: pretty;
+  }
+
+  #availability {
+    margin: 0 0 6px;
+    font: 500 var(--fs-xs) / 1.3 var(--font-sans);
+    color: var(--text-3);
+  }
+
+  #availability:empty {
+    display: none;
+  }
+
+  #Mission {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  #board #Mission label {
+    padding: 9px 12px;
+  }
+
+  #board #Mission label[hidden] {
+    display: none;
+  }
+
+  #board #Mission b {
+    grid-area: 1 / 2 / 3 / 3;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--gold-dim);
+    border: 1px solid rgba(255, 200, 77, 0.35);
+    color: var(--gold-hi);
+  }
+
+  #board #Mission label:has(input:checked) b {
+    background: var(--gold);
+    color: var(--ink);
+    border-color: var(--gold);
+  }
+}

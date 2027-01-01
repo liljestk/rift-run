@@ -1,4 +1,5 @@
 import { usingHook } from "./loadout";
+import { renderRigStats } from "./loadout_rig";
 import { renderMissionMap } from "./mission_map";
 import { rankCard, rank } from "./rank";
 import { total } from "./armor";
@@ -219,6 +220,7 @@ export function summary(f: Frame, selection: Choices) {
       (usingHook(real) ? " / Grappling hook" : "") +
       " · Change in Loadout";
   }
+  renderRigStats(f, selection);
 }
 
 function helpText(

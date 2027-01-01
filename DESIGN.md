@@ -496,7 +496,7 @@ Broken pieces are lost. Remaining pieces drop at their current durability and re
 
 ### Shared controls and touch assistance
 
-Desktop and touch share the pale blue lobby, outlined cards, cyan selection highlights and gold deployment action.
+Desktop and touch share the dark frosted alpine-slate Command Deck (`web/ui_tokens.css`, `web/ui_header.css`, `web/ui_shell.css`, `web/ui_components.css`, `web/deploy.css`), with widescreen multi-column layouts on desktop (2-column Deploy + 7-Sector Mission Map, Pilot Rig + Stash Loadout via `web/loadout_rig.ts`, Master-Detail Workshop via `web/workshop_catalog.ts` and `web/workshop_blueprint.ts`, 3-column Skills, and tabbed Field Codex via `web/journal.ts`), cyan selection highlights, persistent bottom `Drop in` rail, and single-column responsive collapse on mobile.
 Touch sends an Assist intent. Go checks the normal pickup radius, solid terrain, armor strength and pack limit
 each tick, collecting at most one eligible cache. The first eligible weapon equips when idle. Later finds and finds while firing
 keep the current selection. Empty magazines reload as usual. An exhausted weapon switches to the backup on touch.

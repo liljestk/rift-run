@@ -1,0 +1,99 @@
+/* Deploy screen secondary status cards: Hourly Case / Region Posting & Real Rank card. */
+@layer screens {
+  #posting[hidden],
+  #rank[hidden] {
+    display: none;
+  }
+
+  #posting:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid rgba(255, 200, 77, 0.32);
+    border-left: 3px solid var(--gold);
+    background: linear-gradient(
+      115deg,
+      rgba(22, 38, 56, 0.94),
+      rgba(13, 25, 39, 0.94)
+    );
+  }
+
+  .real #posting:not([hidden]) {
+    border-color: var(--border-med);
+    border-left-color: var(--ice);
+  }
+
+  #posting small {
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .real #posting small {
+    color: var(--ice);
+  }
+
+  #posting strong {
+    font: italic 900 1.35rem / 1.05 var(--font-display);
+    text-transform: uppercase;
+    color: var(--text-1);
+  }
+
+  #posting span {
+    font: 500 var(--fs-sm) / 1.38 var(--font-sans);
+    color: var(--text-2);
+  }
+
+  #posting em {
+    font-style: normal;
+    font: 500 var(--fs-xs) / 1.35 var(--font-sans);
+    color: var(--ice-soft);
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+
+  #board #rank {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    background: var(--surface-1);
+    text-align: left;
+  }
+
+  #board #rank:hover {
+    background: var(--surface-2);
+    border-color: var(--ice);
+  }
+
+  #board #rank strong {
+    font: 700 var(--fs-md) / 1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-1);
+  }
+
+  #board #rank b {
+    font: 700 var(--fs-xs) / 1 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  #board #rank progress,
+  #board #rank span {
+    grid-column: 1 / -1;
+  }
+
+  #board #rank span {
+    font: 500 var(--fs-sm) / 1.3 var(--font-sans);
+    color: var(--text-2);
+  }
+}
