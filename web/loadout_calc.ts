@@ -100,34 +100,38 @@ const findDef = (cat: LootCatalog | undefined, id: string) =>
 const sumPos = (arr?: number[]) =>
   (arr ?? []).reduce((s, q) => s + Math.max(0, q ?? 0), 0);
 const bankSlots = (
-  cat: LootCatalog | undefined,
+  c: LootCatalog | undefined,
   ids: string[],
-  stock: number[] | undefined,
+  st: number[] | undefined,
   fb: number,
 ) =>
-  (stock ?? []).reduce((s, q, i) => {
-    const cap = findDef(cat, ids[i])?.StashStack || fb;
-    return q > 0 ? s + Math.ceil(q / cap) : s;
-  }, 0);
-
+  (st ?? []).reduce(
+    (s, q, i) =>
+      q > 0 ? s + Math.ceil(q / (findDef(c, ids[i])?.StashStack || fb)) : s,
+    0,
+  );
+const unitStash = (f: Frame) =>
+  sumPos([
+    ...(f.Locker ?? []),
+    ...(f.Career?.Gadgets ?? []),
+    f.Career?.Headlamps ?? 0,
+    f.Career?.Hooks ?? 0,
+    f.Career?.Keycards ?? 0,
+  ]);
 export function countStashUsed(f: Frame): { used: number; cap: number } {
   const c = f.Career;
-  const weapons = (f.Stash ?? []).reduce(
+  const w = (f.Stash ?? []).reduce(
     (s, q, id) => (id >= 2 && id !== f.RealStarter ? s + Math.max(0, q) : s),
     0,
   );
-  const units = [
-    ...(f.Locker ?? []),
-    ...(c?.Gadgets ?? []),
-    c?.Headlamps ?? 0,
-    c?.Hooks ?? 0,
-    c?.Keycards ?? 0,
-  ];
-  const bank =
+  const b =
     bankSlots(f.Loot, MAT_ORDER, c?.MatBank, 40) +
     bankSlots(f.Loot, CONSUMABLE_ORDER, c?.BeltStock, 12) +
     bankSlots(f.Loot, AMMO_DEFS, c?.AmmoStock, 20);
-  return { used: weapons + sumPos(units) + bank, cap: stashCapFor(1) };
+  return {
+    used: w + unitStash(f) + b,
+    cap: stashCapFor(Math.max(1, c?.Stations?.[1] ?? 1)),
+  };
 }
 
 type Group = [
@@ -232,17 +236,14 @@ export function buildStashEntries(f: Frame): StashEntry[] {
   const c = f.Career;
   const out: StashEntry[] = [];
   pushEquip(out, f);
-  const srcs: [Group, number[] | number | undefined][] = [
-    [GROUPS.lamp, [c?.Headlamps ?? 0]],
-    [GROUPS.hook, [c?.Hooks ?? 0]],
-    [GROUPS.key, [c?.Keycards ?? 0]],
-    [GROUPS.belt, c?.BeltStock],
-    [GROUPS.ammo, c?.AmmoStock],
-    [GROUPS.mat, c?.MatBank],
-    [GROUPS.sch, c?.SchematicMask ?? 0],
-    [GROUPS.rel, c?.RelicMask ?? 0],
-  ];
-  srcs.forEach(([g, v]) => addGroup(out, f.Loot, g, v));
+  addGroup(out, f.Loot, GROUPS.lamp, [c?.Headlamps ?? 0]);
+  addGroup(out, f.Loot, GROUPS.hook, [c?.Hooks ?? 0]);
+  addGroup(out, f.Loot, GROUPS.key, [c?.Keycards ?? 0]);
+  addGroup(out, f.Loot, GROUPS.belt, c?.BeltStock);
+  addGroup(out, f.Loot, GROUPS.ammo, c?.AmmoStock);
+  addGroup(out, f.Loot, GROUPS.mat, c?.MatBank);
+  addGroup(out, f.Loot, GROUPS.sch, c?.SchematicMask ?? 0);
+  addGroup(out, f.Loot, GROUPS.rel, c?.RelicMask ?? 0);
   return out;
 }
 

@@ -7,6 +7,7 @@ import {
   usingHook,
 } from "./loadout";
 import { realDeployFields, syncDropForOverflow } from "./loadout_ui";
+import { secondMissionField } from "./mission_dual";
 import { needed, onlineCatalog, type Recipe } from "./rank";
 import { prizeDetail } from "./events";
 import { changeWorld, summary } from "./mission_brief";
@@ -22,6 +23,7 @@ export const selection = {
   Rules: 0,
   Mode: 0,
   Mission: 0,
+  SecondMission: 0,
   Gear: 0,
   Suit: 0,
   SectorID: "",
@@ -33,38 +35,40 @@ export function joinFields(
   gadget: object,
   assist: boolean,
 ) {
-  const { Rules, SectorID, ...loadout } = selection;
+  const { Rules, SectorID, SecondMission, ...loadout } = selection;
   const real = Rules === 1;
   return {
     ...loadout,
+    ...gadget,
+    ...(usingHook(real) ? { Grapple: true } : {}),
+    ...(server ? realDeployFields(latest, real) : {}),
+    ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
+    ...secondMissionField(latest, real, loadout.Mission, SecondMission),
     Join: true,
     Posting: real ? undefined : latest?.Board?.Current.ID,
     Real: real,
-    ...(usingHook(real) ? { Grapple: true } : {}),
-    ...gadget,
-    ...(server ? realDeployFields(latest, real) : {}),
-    ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
     Armor: server ? armor : [0, 0, 0],
     Assist: assist,
   };
 }
 const weapons = [0, 0];
-function wrapGearCard(
-  label: HTMLLabelElement,
-  entry: string[],
-  stash: number[] | undefined,
-  i: number,
-) {
+function wrapGearCard(l: HTMLLabelElement, e: string[], s?: number[], i = 0) {
   const card = document.createElement("div");
   card.className = "gear-card";
-  if (stash && i >= 4) {
+  if (s && i >= 4) {
     card.dataset.find = "yes";
-    card.style.setProperty("--tier", entry[3]);
+    card.style.setProperty("--tier", e[3]);
   }
-  card.append(label);
+  card.append(l);
   return card;
 }
-
+function shouldSkip(i: number, stash?: number[]) {
+  if (!stash) {
+    return false;
+  }
+  const handgun = document.body.classList.contains("handgun");
+  return (selection.Rules === 1 && i === 1 && handgun) || (i >= 2 && !stash[i]);
+}
 function group(
   key: "Rules" | "Mode" | "Mission" | "Gear" | "Suit",
   entries: string[][],
@@ -76,16 +80,7 @@ function group(
   }
   box.replaceChildren();
   entries.forEach((entry, i) => {
-    const [name, detail, badge] = entry;
-    if (
-      stash &&
-      selection.Rules === 1 &&
-      i === 1 &&
-      document.body.classList.contains("handgun")
-    ) {
-      return;
-    }
-    if (stash && i >= 2 && !stash[i]) {
+    if (shouldSkip(i, stash)) {
       return;
     }
     const label = document.createElement("label");
@@ -97,8 +92,10 @@ function group(
     input.type = "radio";
     input.name = key;
     input.checked = selection[key] === i;
-    input.disabled = Boolean(
-      stash && i >= 2 && (!stash[i] || entry[4] === "locked"),
+    input.disabled = !!(
+      stash &&
+      i >= 2 &&
+      (!stash[i] || entry[4] === "locked")
     );
     input.onchange = () => {
       selection[key] = i;
@@ -106,13 +103,11 @@ function group(
         weapons[selection.Rules] = i;
       }
     };
-    const title = document.createElement("strong");
-    title.textContent = name;
-    const hint = document.createElement("span");
-    hint.textContent = detail;
-    const tag = document.createElement("b");
-    tag.textContent = badge;
-    label.append(input, title, hint, tag);
+    const [t, h, b] = ["strong", "span", "b"].map((g) =>
+      document.createElement(g),
+    );
+    [t.textContent, h.textContent, b.textContent] = entry;
+    label.append(input, t, h, b);
     box.append(key === "Gear" ? wrapGearCard(label, entry, stash, i) : label);
   });
 }

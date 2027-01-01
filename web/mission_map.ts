@@ -1,6 +1,6 @@
 // Interactive Lobby Mission Map driven strictly by server catalog.Sectors.
-// Keep CSS imports outside this module so Node unit tests can import helpers directly.
-import type { SectorDef } from "./catalog";
+// Keep runtime imports empty so Node unit tests can import helpers directly.
+import type { AnomalyView, SectorDef } from "./catalog";
 import type { Frame } from "./scene";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -8,88 +8,62 @@ let previewId = "";
 let lastActiveId = "";
 let lastP2P: boolean | undefined;
 
-type MapCtx = { box: HTMLElement; f: Frame; isP2P: boolean; level: number };
+export type MapHooks = {
+  lockFor: (sec: SectorDef) => string;
+  anomalyFor: (id: string) => AnomalyView | undefined;
+  anomalyBox?: (id: string) => HTMLElement | null;
+};
+type MapCtx = { box: HTMLElement; f: Frame; isP2P: boolean; hooks: MapHooks };
 
-export function sectorLockedReason(s: SectorDef, level: number, p2p: boolean) {
-  return p2p || level >= s.MinLevel ? "" : "Requires Real Level " + s.MinLevel;
-}
-
-export function formatPopBand(band?: string) {
-  return band === "Active" || band === "Contested" ? band : "Quiet";
-}
+export const sectorLockedReason = (s: SectorDef, lv: number, p2p: boolean) =>
+  p2p || lv >= s.MinLevel ? "" : "Requires Real Level " + s.MinLevel;
+export const formatPopBand = (b?: string) =>
+  b === "Active" || b === "Contested" ? b : "Quiet";
 
 export function resolveSectorSelection(
-  sectors: SectorDef[],
-  curId: string,
+  s: SectorDef[],
+  id: string,
   lv: number,
   p2p: boolean,
 ) {
-  if (!sectors.length) {
-    return "";
-  }
-  const cur = sectors.find((s) => s.ID === curId);
-  if (cur && !sectorLockedReason(cur, lv, p2p)) {
-    return cur.ID;
-  }
-  const open = sectors.find((s) => !sectorLockedReason(s, lv, p2p));
-  return open?.ID ?? sectors[0].ID;
+  const cur = s.find((x) => x.ID === id);
+  return cur && !sectorLockedReason(cur, lv, p2p)
+    ? cur.ID
+    : (s.find((x) => !sectorLockedReason(x, lv, p2p))?.ID ?? s[0]?.ID ?? "");
 }
-
 export function resolvePreviewSector(
-  sectors: SectorDef[],
+  s: SectorDef[],
   prev: string,
-  activeId: string,
+  active: string,
   lv: number,
   p2p: boolean,
   reset: boolean,
 ) {
-  const cur = reset ? undefined : sectors.find((s) => s.ID === prev);
-  if (!sectors.length) {
-    return "";
-  }
-  if (!cur || (cur.ID !== activeId && !sectorLockedReason(cur, lv, p2p))) {
-    return activeId;
-  }
-  return cur.ID;
+  const cur = reset ? undefined : s.find((x) => x.ID === prev);
+  return !s.length
+    ? ""
+    : !cur || (cur.ID !== active && !sectorLockedReason(cur, lv, p2p))
+      ? active
+      : cur.ID;
 }
-
-function careerLevel(f: Frame): number {
-  const th = f.Workshop?.Thresholds;
-  return th?.length && f.Career
-    ? th.filter((xp) => xp <= f.Career.RealXP).length || 1
-    : 1;
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
+  t: K,
   cls?: string,
-  text?: string,
+  txt?: string,
 ) {
-  const node = document.createElement(tag);
-  if (cls) {
-    node.className = cls;
+  const n = document.createElement(t);
+  n.className = cls ?? "";
+  if (txt !== undefined) {
+    n.textContent = txt;
   }
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-  return node;
+  return n;
 }
-
 function svgEl(tag: string, attrs: Record<string, string>) {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    node.setAttribute(k, v);
-  }
-  return node;
+  const n = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+  return n;
 }
-
-function addPip(btn: HTMLElement, cls: string) {
-  const dot = el("span", cls);
-  dot.setAttribute("aria-hidden", "true");
-  btn.append(dot);
-}
-
-function buildTrails(sectors: SectorDef[], lv: number, p2p: boolean) {
+function buildTrails(sectors: SectorDef[], lockFor: MapHooks["lockFor"]) {
   const svg = svgEl("svg", {
     class: "sector-trails",
     viewBox: "0 0 100 100",
@@ -98,19 +72,32 @@ function buildTrails(sectors: SectorDef[], lv: number, p2p: boolean) {
   });
   sectors.slice(1).forEach((b, i) => {
     const a = sectors[i];
-    const cls = !sectorLockedReason(b, lv, p2p) ? "trail-open" : "trail-locked";
-    const [x1, y1, x2, y2] = [a.MapX, a.MapY, b.MapX, b.MapY].map(String);
-    svg.append(svgEl("line", { x1, y1, x2, y2, class: cls }));
+    svg.append(
+      svgEl("line", {
+        x1: "" + a.MapX,
+        y1: "" + a.MapY,
+        x2: "" + b.MapX,
+        y2: "" + b.MapY,
+        class: lockFor(b) ? "trail-locked" : "trail-open",
+      }),
+    );
   });
   return svg;
 }
-
+function addFlag(parent: HTMLElement, on: boolean, cls: string) {
+  if (on) {
+    const d = el("span", cls);
+    d.setAttribute("aria-hidden", "true");
+    parent.append(d);
+  }
+}
 function buildNode(
   sec: SectorDef,
   idx: number,
   activeId: string,
   shownId: string,
   locked: string,
+  an: AnomalyView | undefined,
   onPick: () => void,
 ) {
   const code = String(idx + 1).padStart(2, "0");
@@ -119,37 +106,35 @@ function buildNode(
   btn.type = "button";
   Object.assign(btn.dataset, {
     sector: sec.ID,
-    locked: String(!!locked),
-    selected: String(sec.ID === activeId),
-    preview: String(shown),
+    locked: "" + !!locked,
+    selected: "" + (sec.ID === activeId),
+    preview: "" + shown,
+    anomaly: "" + !!an,
   });
   Object.assign(btn.style, { left: sec.MapX + "%", top: sec.MapY + "%" });
-  btn.setAttribute("aria-pressed", String(shown));
-  const st = locked ? "Locked, " + locked : "Unlocked";
+  btn.setAttribute("aria-pressed", "" + shown);
   btn.setAttribute(
     "aria-label",
-    `${code} ${sec.Name} — CH ${sec.Chapter}, ${sec.Threat}, ${st}`,
+    `${code} ${sec.Name} — CH ${sec.Chapter}, ${sec.Threat}, ${locked ? "Locked, " + locked : "Unlocked"}${an ? `, ANOMALY +${an.YieldPct}% YIELD` : ""}`,
   );
-  if (sec.HasMagma) {
-    addPip(btn, "pip-magma");
+  if (an) {
+    btn.append(el("span", "node-anomaly", `ANOMALY · +${an.YieldPct}% YIELD`));
   }
-  if (sec.HasGuardian) {
-    addPip(btn, "pip-guardian");
-  }
+  addFlag(btn, sec.HasMagma, "pip-magma");
+  addFlag(btn, sec.HasGuardian, "pip-guardian");
   btn.onclick = onPick;
   return btn;
 }
-
 function buildIntel(
   sec: SectorDef,
   active: SectorDef,
   locked: string,
   band: string,
+  extra: HTMLElement | null,
   onReturn: () => void,
 ) {
   const card = el("article", "sector-intel");
-  card.dataset.previewLocked = String(Boolean(locked));
-  card.dataset.sector = sec.ID;
+  Object.assign(card.dataset, { previewLocked: "" + !!locked, sector: sec.ID });
   const head = el("header", "intel-head");
   head.append(
     el("h3", "", sec.Name),
@@ -158,7 +143,7 @@ function buildIntel(
   const meta = el("div", "intel-meta");
   const pop = el("span", "intel-pop", band);
   pop.dataset.band = band;
-  meta.append(
+  const tags = [
     el(
       "span",
       locked ? "intel-lock" : "intel-ready",
@@ -166,16 +151,14 @@ function buildIntel(
     ),
     pop,
     el("span", "intel-biome", sec.Biome.toUpperCase()),
-  );
-  if (sec.HasMagma) {
-    meta.append(el("span", "intel-tag magma", "Magma"));
-  }
-  if (sec.HasGuardian) {
-    meta.append(el("span", "intel-tag guardian", "Guardian"));
-  }
+    ...(sec.HasMagma ? [el("span", "intel-tag magma", "Magma")] : []),
+    ...(sec.HasGuardian ? [el("span", "intel-tag guardian", "Guardian")] : []),
+  ];
+  meta.append(...tags);
+  card.append(head, meta, ...(extra ? [extra] : []));
   const chips = el("div", "sector-chips");
-  sec.Materials.forEach((m) => chips.append(el("span", "sector-chip", m)));
-  card.append(head, meta, el("p", "intel-detail", sec.Detail), chips);
+  chips.append(...sec.Materials.map((m) => el("span", "sector-chip", m)));
+  card.append(el("p", "intel-detail", sec.Detail), chips);
   if (sec.ID !== active.ID) {
     const foot = el("footer", "intel-foot");
     const back = el("button", "sector-return", `Select ${active.Name}`);
@@ -190,78 +173,109 @@ function buildIntel(
 function buildLegend() {
   const legend = el("div", "sector-legend");
   legend.setAttribute("aria-hidden", "true");
-  const items: [string, string][] = [
-    ["leg-open", "Unlocked"],
-    ["leg-lock", "Locked"],
-    ["leg-magma", "Magma"],
-    ["leg-guard", "Guardian"],
-  ];
-  for (const [cls, text] of items) {
+  const list = "open:Unlocked,lock:Locked,magma:Magma,guard:Guardian";
+  for (const spec of list.split(",")) {
+    const [k, txt] = spec.split(":");
     const item = el("span", "leg-item");
-    item.append(el("i", cls), document.createTextNode(text));
+    item.append(el("i", "leg-" + k), txt);
     legend.append(item);
   }
   return legend;
 }
-
 function restoreFocus(box: HTMLElement, wasRet: boolean, shownId: string) {
   const ret = wasRet
     ? box.querySelector<HTMLButtonElement>(".sector-return")
     : null;
-  const node = Array.from(
+  const nd = Array.from(
     box.querySelectorAll<HTMLButtonElement>(".sector-node"),
-  ).find((btn) => btn.dataset.sector === shownId);
-  (ret ?? node)?.focus({ preventScroll: true });
+  ).find((b) => b.dataset.sector === shownId);
+  (ret ?? nd)?.focus({ preventScroll: true });
 }
-
+function pickMapState(
+  sectors: SectorDef[],
+  selected: string,
+  hooks: MapHooks,
+  isP2P: boolean,
+) {
+  const cur = sectors.find((s) => s.ID === selected);
+  const activeId =
+    cur && !hooks.lockFor(cur)
+      ? cur.ID
+      : (sectors.find((s) => !hooks.lockFor(s))?.ID ?? sectors[0].ID);
+  const prevSec =
+    activeId !== lastActiveId || isP2P !== lastP2P
+      ? undefined
+      : sectors.find((s) => s.ID === previewId);
+  previewId =
+    !prevSec || (prevSec.ID !== activeId && !hooks.lockFor(prevSec))
+      ? activeId
+      : prevSec.ID;
+  lastActiveId = activeId;
+  lastP2P = isP2P;
+  return activeId;
+}
 function paintMap(
   ctx: MapCtx,
   activeId: string,
   onSelect: (id: string) => void,
 ) {
-  const { box, f, isP2P, level } = ctx;
+  const { box, f, isP2P, hooks } = ctx;
   const sectors = f.Sectors ?? [];
   const active = sectors.find((s) => s.ID === activeId) ?? sectors[0];
   const shown = sectors.find((s) => s.ID === previewId) ?? active;
-  const prev = document.activeElement;
-  const hadFocus = box.contains(prev);
-  const wasRet = prev instanceof HTMLElement && prev.matches(".sector-return");
+  const hadFocus = box.contains(document.activeElement);
+  const wasRet =
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement.matches(".sector-return");
   const vp = el("div", "sector-viewport");
   vp.setAttribute("role", "group");
   vp.setAttribute("aria-label", "Sector mission map");
-  vp.append(buildTrails(sectors, level, isP2P));
+  vp.append(buildTrails(sectors, hooks.lockFor));
   sectors.forEach((sec, i) => {
-    const locked = sectorLockedReason(sec, level, isP2P);
+    const locked = hooks.lockFor(sec);
     vp.append(
-      buildNode(sec, i, active.ID, shown.ID, locked, () => {
-        previewId = sec.ID;
-        if (!locked) {
-          lastActiveId = sec.ID;
-          lastP2P = isP2P;
-          onSelect(sec.ID);
-          return;
-        }
-        paintMap(ctx, active.ID, onSelect);
-      }),
+      buildNode(
+        sec,
+        i,
+        active.ID,
+        shown.ID,
+        locked,
+        hooks.anomalyFor(sec.ID),
+        () => {
+          previewId = sec.ID;
+          if (!locked) {
+            lastActiveId = sec.ID;
+            lastP2P = isP2P;
+            onSelect(sec.ID);
+            return;
+          }
+          paintMap(ctx, active.ID, onSelect);
+        },
+      ),
     );
   });
-  const band = formatPopBand(f.SectorPop?.[shown.ID]);
-  const lock = sectorLockedReason(shown, level, isP2P);
-  const intel = buildIntel(shown, active, lock, band, () => {
-    previewId = active.ID;
-    paintMap(ctx, active.ID, onSelect);
-  });
+  const intel = buildIntel(
+    shown,
+    active,
+    hooks.lockFor(shown),
+    formatPopBand(f.SectorPop?.[shown.ID]),
+    hooks.anomalyBox?.(shown.ID) ?? null,
+    () => {
+      previewId = active.ID;
+      paintMap(ctx, active.ID, onSelect);
+    },
+  );
   box.replaceChildren(vp, buildLegend(), intel);
   if (hadFocus) {
     restoreFocus(box, wasRet, shown.ID);
   }
 }
-
 export function renderMissionMap(
   f: Frame,
   isP2P: boolean,
   selected: string,
   onSelect: (id: string) => void,
+  custom?: MapHooks,
 ): string {
   const box = document.getElementById("sector-map");
   const sectors = f.Sectors ?? [];
@@ -271,20 +285,14 @@ export function renderMissionMap(
     }
     return "";
   }
-  const lv = careerLevel(f);
-  const activeId = resolveSectorSelection(sectors, selected, lv, isP2P);
-  const reset = activeId !== lastActiveId || isP2P !== lastP2P;
-  previewId = resolvePreviewSector(
-    sectors,
-    previewId,
-    activeId,
-    lv,
-    isP2P,
-    reset,
-  );
-  lastActiveId = activeId;
-  lastP2P = isP2P;
+  const lv =
+    f.Workshop?.Thresholds.filter((x) => x <= f.Career.RealXP).length || 1;
+  const hooks = custom ?? {
+    lockFor: (s: SectorDef) => sectorLockedReason(s, lv, isP2P),
+    anomalyFor: () => undefined,
+  };
+  const activeId = pickMapState(sectors, selected, hooks, isP2P);
   box.hidden = false;
-  paintMap({ box, f, isP2P, level: lv }, activeId, onSelect);
+  paintMap({ box, f, isP2P, hooks }, activeId, onSelect);
   return activeId;
 }

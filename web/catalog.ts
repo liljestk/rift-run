@@ -3,6 +3,7 @@ export type SectorDef = {
   Name: string;
   Chapter: number;
   MinLevel: number;
+  MinSurveyLv?: number;
   Tier: number;
   Biome: string;
   SecondaryBiome: string;
@@ -79,6 +80,9 @@ export type PackView = {
   Secure: PackItem[];
   Belt: PackItem[];
   Headlamp: boolean;
+  LowLightOptic?: boolean;
+  WeaponMods?: string[];
+  ArmorLinings?: string[];
   CutterTier: number;
   StowTicks: number;
   MedTicks: number;
@@ -111,6 +115,95 @@ export type M2Frame = {
   Containers?: ContainerView[];
   Flares?: FlareView[];
   Smokes?: SmokeView[];
+};
+
+export type StationLevelDef = {
+  Level: number;
+  MinRank: number;
+  Amber: number;
+  Cores: number;
+  SchematicsReq: number;
+  StashCap?: number;
+  MatCost: number[];
+  Unlock: string;
+};
+
+export type StationDef = {
+  ID: string;
+  Name: string;
+  Detail: string;
+  Levels: StationLevelDef[];
+};
+
+export type CraftDef = {
+  ID: string;
+  Name: string;
+  Kind: string;
+  DefID: string;
+  Tier: number;
+  Station: number;
+  StationLv: number;
+  MinRank: number;
+  Amber: number;
+  Cores: number;
+  Mats: number[];
+  Detail: string;
+};
+
+export type ModDef = {
+  ID: string;
+  Name: string;
+  Slot: number;
+  ArmoryLv: number;
+  Amber: number;
+  Mats: number[];
+  Detail: string;
+};
+
+export type LiningDef = {
+  ID: string;
+  Name: string;
+  FabLv: number;
+  Amber: number;
+  Mats: number[];
+  Detail: string;
+};
+
+export type HideoutCatalog = {
+  Version: number;
+  Stations: StationDef[];
+  Crafts: CraftDef[];
+  Mods: ModDef[];
+  Linings: LiningDef[];
+};
+
+export type ChapterMission = {
+  ID: string;
+  Chapter: number;
+  Step: number;
+  Name: string;
+  SectorID: string;
+  Objective: string;
+  Target: number;
+  Goal: string;
+  RewardAmber: number;
+  RewardXP: number;
+  Unlock: string;
+};
+
+export type AnomalyView = {
+  ID: string;
+  Name: string;
+  Detail: string;
+  YieldPct: number;
+  EndsUnix: number;
+};
+
+export type M3Frame = {
+  Hideout?: HideoutCatalog;
+  Chapters?: ChapterMission[];
+  Anomalies?: Record<string, AnomalyView>;
+  Anomaly?: AnomalyView;
 };
 
 type Item = {

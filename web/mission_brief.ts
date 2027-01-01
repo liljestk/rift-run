@@ -1,5 +1,6 @@
 import { usingHook } from "./loadout";
 import { renderRigStats } from "./loadout_rig";
+import { m3MapHooks, syncSecondMission } from "./mission_dual";
 import { renderMissionMap } from "./mission_map";
 import { rankCard, rank } from "./rank";
 import { total } from "./armor";
@@ -170,10 +171,16 @@ function syncSectorMap(
   offline: boolean,
 ) {
   if (real && choice.Mode === 0 && f.Sectors?.length) {
-    choice.SectorID = renderMissionMap(f, offline, choice.SectorID, (id) => {
-      choice.SectorID = id;
-      summary(f, choice);
-    });
+    choice.SectorID = renderMissionMap(
+      f,
+      offline,
+      choice.SectorID,
+      (id) => {
+        choice.SectorID = id;
+        summary(f, choice);
+      },
+      m3MapHooks(f, offline),
+    );
     return;
   }
   const map = document.getElementById("sector-map");
@@ -185,6 +192,7 @@ function syncSectorMap(
 export function summary(f: Frame, selection: Choices) {
   const real = selection.Rules === 1;
   availableJobs(f, selection, real);
+  syncSecondMission(f, selection, real);
   document.body.classList.toggle("real", real);
   routeBrief(f, selection, real && f.RealStarter !== undefined);
   const offline = document.body.classList.contains("p2p");

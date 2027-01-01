@@ -44,6 +44,12 @@ export type Career = Parts & {
   Keycards?: number;
   ModCopies?: ModdedCopy[];
   Overflow?: PackItem[];
+  Stations?: number[];
+  DecodedMask?: number;
+  ChapterStage?: number;
+  SectorsVisited?: number;
+  CodexClaims?: number;
+  SecondMission?: number;
 };
 export type Recipe = Parts & {
   Kind: "weapon" | "armor" | "hook" | "gadget";
@@ -68,7 +74,7 @@ export function needed(f: Frame, key: string) {
   if (key.startsWith("w")) {
     const id = Number(key.slice(1));
     if (id >= 343 && f.Career) {
-      return rank(f) < 10 ? "Lv 10" : "";
+      return rank(f) < 40 ? "Lv 40" : "";
     }
   }
   const rec = f.Workshop?.Recipes[key];

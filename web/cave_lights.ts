@@ -24,10 +24,15 @@ function lights(f: Frame, light: DepthLighting) {
   const out: [Point, number][] = [];
   for (const [id, p] of Object.entries(f.Players)) {
     if (p.Status === "live") {
-      const range =
-        id === f.ID && f.Pack?.Headlamp
-          ? light.PilotLight * 1.45
-          : light.PilotLight;
+      let range = light.PilotLight;
+      if (id === f.ID) {
+        if (f.Pack?.Headlamp) {
+          range *= 1.45;
+        }
+        if (f.Pack?.LowLightOptic) {
+          range *= 1.2;
+        }
+      }
       out.push([p, range]);
     }
   }

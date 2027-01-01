@@ -259,5 +259,8 @@ export function renderJournal(f: Frame) {
     buildCodexTabs(() => renderJournal(f)),
   );
   appendCodexSections(frag, f);
+  const existingCodex = panel.querySelector("#codex-room");
+  const codex = existingCodex ?? Object.assign(el("div"), { id: "codex-room" });
+  frag.append(codex);
   panel.replaceChildren(frag);
 }

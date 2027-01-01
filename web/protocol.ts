@@ -21,6 +21,8 @@ export type GameCatalog = Pick<
   | "Named"
   | "Sectors"
   | "Loot"
+  | "Hideout"
+  | "Chapters"
 > & { V: number; Type: "catalog" };
 type Profile = Pick<
   Frame,
@@ -69,6 +71,7 @@ type Packet = {
   Layers?: Frame["Layers"];
   Board?: Frame["Board"];
   SectorPop?: Frame["SectorPop"];
+  Anomalies?: Frame["Anomalies"];
   Error?: string;
   ID?: string;
   Players?: Partial<Frame["Players"]>;
@@ -127,6 +130,7 @@ type FeedState = {
   layers: Frame["Layers"];
   board: Frame["Board"];
   sectorPop: Frame["SectorPop"];
+  anomalies: Frame["Anomalies"];
   lastError?: string;
   revision: number;
   seq: number;
@@ -155,6 +159,7 @@ function applyMetaPacket(
       st.layers = packet.Layers;
       st.board = packet.Board ?? st.board;
       st.sectorPop = packet.SectorPop ?? st.sectorPop;
+      st.anomalies = packet.Anomalies ?? st.anomalies;
       st.receipt = packet.Death ?? st.receipt;
       break;
   }
@@ -170,6 +175,7 @@ export function createFeed(
     layers: undefined,
     board: undefined,
     sectorPop: undefined,
+    anomalies: undefined,
     revision: 0,
     seq: 0,
   };
@@ -191,6 +197,7 @@ export function createFeed(
     frame.Layers = st.layers;
     frame.Board = st.board;
     frame.SectorPop = st.sectorPop;
+    frame.Anomalies = st.anomalies;
     frame.WorkError = st.lastError;
     st.lastError = undefined;
     const me = frame.Players[frame.ID];

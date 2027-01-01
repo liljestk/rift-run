@@ -1,0 +1,157 @@
+/* Codex Trophy Room inside #journal-panel — chapter tracker, sectors, relics & milestones. */
+@layer screens {
+  #codex-room {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .codex-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .codex-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #board .codex-head h2 {
+    margin: 0;
+    color: var(--ice);
+    font: 700 var(--fs-xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.12em;
+  }
+
+  .codex-count {
+    color: var(--gold);
+    font: 700 var(--fs-xs) / 1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .codex-chapter-card,
+  .codex-tile,
+  .codex-relic,
+  .codex-milestone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    min-inline-size: 0;
+  }
+
+  .codex-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .codex-card-top strong,
+  .codex-tile strong {
+    color: var(--text-1);
+    font: 700 var(--fs-sm) / 1.2 var(--font-sans);
+  }
+
+  .codex-tag {
+    padding: 3px 6px;
+    border-radius: var(--r-xs);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font: 700 var(--fs-xs) / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .codex-detail,
+  .codex-active-meta {
+    margin: 0;
+    color: var(--text-2);
+    font: 500 var(--fs-sm) / 1.35 var(--font-sans);
+  }
+
+  .codex-reward {
+    color: var(--gold-hi);
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+  }
+
+  .codex-sector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+
+  .codex-tile {
+    opacity: 0.65;
+  }
+
+  .codex-tile span {
+    color: var(--text-3);
+    font: 600 var(--fs-xs) / 1.2 var(--font-mono);
+  }
+
+  .codex-tile.discovered {
+    opacity: 1;
+    border-color: var(--mint);
+    background: linear-gradient(145deg, #0f2928, var(--surface-1));
+  }
+
+  .codex-tile.discovered span {
+    color: var(--mint);
+  }
+
+  .codex-relic-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+  }
+
+  .codex-relic {
+    opacity: 0.52;
+    filter: grayscale(0.8);
+    border-style: dashed;
+  }
+
+  .codex-relic.discovered {
+    opacity: 1;
+    filter: none;
+    border-style: solid;
+    border-color: var(--relic-color, var(--gold));
+    box-shadow: 0 0 14px rgba(255, 200, 77, 0.22);
+    background: linear-gradient(145deg, #1b2232, var(--surface-1));
+  }
+
+  .codex-relic.discovered .codex-tag {
+    color: var(--relic-color, var(--gold-hi));
+  }
+
+  .codex-milestone-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+
+  .codex-milestone.ready {
+    border-color: var(--gold);
+    background: linear-gradient(145deg, #272116, var(--surface-1));
+  }
+
+  .codex-milestone.claimed {
+    border-color: var(--mint);
+    opacity: 0.85;
+  }
+
+  .codex-milestone button {
+    margin-top: auto;
+    width: 100%;
+  }
+}
