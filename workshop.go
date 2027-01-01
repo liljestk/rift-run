@@ -80,13 +80,15 @@ func (p *Profile) craft(in Input) bool {
 	switch in.Work {
 	case "loadout":
 		return hookApplyLoadout(p, in)
-	case "fav", "skill":
-		return hookApplyWorkExtra(p, in)
+	case "fav":
+		return hookApplyInventory(p, in)
+	case "skill":
+		return hookApplySkill(p, in)
 	case "buy":
 		return p.buyStock(in.Target)
 	case "sell":
 		if in.Target != "core" {
-			return hookApplyWorkExtra(p, in)
+			return hookApplyInventory(p, in)
 		}
 		if c.Cores <= 0 {
 			return false
@@ -98,17 +100,22 @@ func (p *Profile) craft(in Input) bool {
 		c.Pinned = in.Target
 		return true
 	case "research":
-		index := workshop.Recipes[in.Target].Project
-		project := workshop.Projects[index]
-		if c.Research[index] || c.level() < project.Level || c.Cores < project.Cores {
-			return false
-		}
-		c.Cores -= project.Cores
-		c.Research[index] = true
-		return true
+		return p.researchProject(in.Target)
 	default:
 		return c.eligible(in.Target) && p.build(workshop.Recipes[in.Target])
 	}
+}
+
+func (p *Profile) researchProject(target string) bool {
+	c := &p.Career
+	index := workshop.Recipes[target].Project
+	project := workshop.Projects[index]
+	if c.Research[index] || c.level() < project.Level || c.Cores < project.Cores {
+		return false
+	}
+	c.Cores -= project.Cores
+	c.Research[index] = true
+	return true
 }
 
 func (p *Profile) build(r recipe) bool {

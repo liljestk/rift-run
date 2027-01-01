@@ -276,7 +276,8 @@ var (
 	hookSkillBlastMitigation = func(_ *Pilot, dmg int) int { return dmg }
 	hookSkillDemolition      = func(*Pilot) float64 { return 1 }
 	hookSkillWeakPoint       = func(*Pilot) float64 { return 1 }
-	hookApplyWorkExtra       = func(*Profile, Input) bool { return false }
+	hookApplyInventory       = func(*Profile, Input) bool { return false }
+	hookApplySkill           = func(*Profile, Input) bool { return false }
 	hookApplyLoadout         = func(*Profile, Input) bool { return false }
 	hookRecordEnemyKill      = func(*Pilot, string) {}
 	hookRecordWeaponSeen     = func(*Pilot, int) {}
