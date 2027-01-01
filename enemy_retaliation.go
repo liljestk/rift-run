@@ -26,7 +26,7 @@ func (r *Raid) canRetaliate(b *Drone, p *Pilot) bool {
 	if p.Status != "live" || p.HP <= 0 || b.distance(p.Point) > trackingRange {
 		return false
 	}
-	if b.Kind == leviathan && !r.Compact && p.distance(b.home) > bossLeash {
+	if isGuardian(b.Kind) && !r.Compact && p.distance(b.home) > bossLeash {
 		return false
 	}
 	// A disconnected pilot can still have live status. Rejoining creates a new deployment.
@@ -62,7 +62,7 @@ func (b *Drone) combatSpec(dist float64, real bool) enemySpec {
 			}
 		default:
 			s.AttackRange = retaliationRange
-			if dist > s.AttackRange && b.Kind != leviathan {
+			if dist > s.AttackRange && !isGuardian(b.Kind) {
 				s.Speed = chase
 				s.Accel = .12
 			}

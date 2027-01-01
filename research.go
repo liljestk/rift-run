@@ -8,12 +8,13 @@ import (
 )
 
 const (
-	armorProject = 20
-	hookProject  = armorProject + armorGrades
-	projects     = hookProject + 1
-	pulseCopy    = handgunID + 1
-	storageSize  = pulseCopy + 2
-	maxLevel     = 10
+	armorProject  = 20
+	hookProject   = armorProject + armorGrades
+	gadgetProject = hookProject + 1
+	projects      = gadgetProject + gadgetSlots
+	pulseCopy     = handgunID + 1
+	storageSize   = namedStart + 3
+	maxLevel      = 10
 )
 
 type parts struct {
@@ -26,8 +27,14 @@ type career struct {
 	RealXP, ActiveTicks int
 	Cores, Hooks        int
 	parts
-	Research [projects]bool
-	Pinned   string
+	Research  [projects]bool
+	Pinned    string
+	Skills    [skillCount]uint8
+	Gadgets   [gadgetSlots]int
+	Favorites [storageSize]bool
+	ArmorFav  [armorSlots * armorGrades]bool
+	Loadouts  [loadoutSlots]savedKit
+	Journal   journalRecord
 }
 
 type project struct {
@@ -70,6 +77,7 @@ func workshopDefinitions() workshopCatalog {
 	}
 	w.Projects[hookProject] = project{"hook", "Grappling hook", 4, 2}
 	w.Recipes["hook"] = recipe{hookProject, 4, "hook", 0, 6, parts{2, 1, 0}}
+	w.addGadgets()
 	w.addWeapons()
 	for i, plate := range armorShop {
 		grade := i % armorGrades
@@ -86,9 +94,26 @@ func workshopDefinitions() workshopCatalog {
 	return w
 }
 
+func (w *workshopCatalog) addGadgets() {
+	defs := []struct {
+		id, name string
+		lv, amb  int
+		cost     parts
+	}{
+		{"med_injector", "Medical Injector", 1, 4, parts{Scrap: 1}},
+		{"survey_pulse", "Survey Pulse", 2, 5, parts{Scrap: 1, Circuits: 1}},
+		{"remote_charge", "Remote Charge", 3, 6, parts{Scrap: 2, Circuits: 1}},
+	}
+	for i, d := range defs {
+		idx := gadgetProject + i
+		w.Projects[idx] = project{d.id, d.name, d.lv, 1}
+		w.Recipes[gadgetKey(i+1)] = recipe{idx, d.lv, "gadget", i + 1, d.amb, d.cost}
+	}
+}
+
 func (w workshopCatalog) addWeapons() {
 	for id, t := range tools {
-		if !physicalWeapon(id) {
+		if !physicalWeapon(id) || id >= namedStart {
 			continue
 		}
 		index := t.Base
@@ -114,7 +139,7 @@ func (w workshopCatalog) validate() {
 		}
 		ids[p.ID] = true
 	}
-	if len(w.Recipes) != inventorySize+len(armorShop)+1 {
+	if len(w.Recipes) != inventorySize+len(armorShop)+1+gadgetSlots {
 		panic("incomplete workshop catalog")
 	}
 	for key, r := range w.Recipes {
@@ -138,6 +163,11 @@ func (c career) level() int {
 }
 
 func (c career) eligible(key string) bool {
+	if len(key) > 1 && key[0] == 'w' {
+		if id, err := strconv.Atoi(key[1:]); err == nil && id >= namedStart && id < storageSize {
+			return c.level() >= maxLevel
+		}
+	}
 	r, ok := workshop.Recipes[key]
 	return ok && c.level() >= r.Level && c.Research[r.Project]
 }

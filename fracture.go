@@ -70,6 +70,11 @@ func (r *Raid) breakTrees(p Point, radius int) {
 	}
 }
 func (r *Raid) demolishBy(p Point, radius int, owner *Pilot) {
+	r.demolishScaled(p, radius, owner, 1)
+}
+
+func (r *Raid) demolishScaled(p Point, radius int, owner *Pilot, structScale float64) {
+	eff := float64(radius) * max(1.0, structScale)
 	r.Sites = slices.DeleteFunc(r.Sites, func(s Site) bool {
 		span, h, threshold := 15, 12, 5
 		if s.Base {
@@ -85,7 +90,7 @@ func (r *Raid) demolishBy(p Point, radius int, owner *Pilot) {
 				supports++
 			}
 		}
-		if radius < threshold && supports >= span {
+		if eff < float64(threshold) && supports >= span {
 			return false
 		}
 		for j := y - h; j <= y; j++ {
@@ -156,6 +161,10 @@ func (r *Raid) digBy(p Point, owner *Pilot) {
 func (r *Raid) fracture(p Point, radius int) { r.fractureBy(p, radius, nil) }
 
 func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
+	r.fractureScaled(p, radius, owner, 1)
+}
+
+func (r *Raid) fractureScaled(p Point, radius int, owner *Pilot, structScale float64) {
 	r.cutStations(p, radius)
 	if radius >= 3 && len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{p, float64(radius + 5)})
@@ -163,7 +172,7 @@ func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
 	r.detachBy(p, r.biomeFractureRadius(p, radius), owner)
 	r.breach(p, radius)
 	r.breakTrees(p, radius)
-	r.demolishBy(p, radius, owner)
+	r.demolishScaled(p, radius, owner, structScale)
 }
 func (r *Raid) rock(c cell) bool {
 	return c.x >= 0 && c.x < r.W && c.y >= 0 && c.y < r.H && r.Rows[c.y][c.x] == '#'

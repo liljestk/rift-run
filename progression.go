@@ -51,7 +51,7 @@ func (h *hub) settleRun(s *session, p *Pilot) {
 			return
 		}
 		s.pending = &outcome{Report: *p.Report, Finds: p.Finds, Mission: p.Mission, Moves: p.transfers(),
-			MissionID: contracts[p.Mission].ID, Stage: p.Stage, StageDone: p.StageDone}
+			MissionID: contracts[p.Mission].ID, Stage: p.Stage, StageDone: p.StageDone, Journal: p.runJournal}
 		if p.Status == "secured" {
 			p.Status = "saving"
 			p.Report = nil

@@ -1,3 +1,4 @@
+import { runLobbyTabs } from "./rc_hooks";
 import {
   tracker,
   objective,
@@ -49,6 +50,25 @@ export function label(selector: string, value: string) {
   }
 }
 
+function syncP2PTabs(isP2P: boolean) {
+  for (const tab of ["shop", "skills"]) {
+    const btn = document.querySelector<HTMLButtonElement>(
+      `#tabs button[value="${tab}"]`,
+    );
+    if (btn) {
+      btn.disabled = isP2P;
+      btn.title = isP2P ? "Disabled in Offline P2P mode" : "";
+    }
+  }
+  const board = document.getElementById("board");
+  if (
+    isP2P &&
+    (board?.dataset.tab === "shop" || board?.dataset.tab === "skills")
+  ) {
+    board.dataset.tab = "raid";
+  }
+}
+
 export function syncP2PChrome(
   mode: "server" | "p2p-host" | "p2p-peer" | "offline",
 ) {
@@ -73,17 +93,7 @@ export function syncP2PChrome(
       hint.textContent = "No server needed · Play solo or pair via QR";
     }
   }
-  const shopTab = document.querySelector<HTMLButtonElement>(
-    '#tabs button[value="shop"]',
-  );
-  if (shopTab) {
-    shopTab.disabled = isP2P;
-    shopTab.title = isP2P ? "Shop is disabled in Offline P2P mode" : "";
-  }
-  const board = document.getElementById("board");
-  if (isP2P && board?.dataset.tab === "shop") {
-    board.dataset.tab = "raid";
-  }
+  syncP2PTabs(isP2P);
   element("#p2p-open").textContent = isHost
     ? "Invite / Room"
     : isP2P
@@ -141,6 +151,7 @@ function updateStore(
   }
   prepare(f);
   workshop(f, transport);
+  runLobbyTabs(f, transport);
   st.stock = nextStock;
 }
 

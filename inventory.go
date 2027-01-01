@@ -23,7 +23,10 @@ const (
 
 type Cache struct {
 	Parts           parts
-	Cores           int `json:",omitempty"`
+	Cores           int  `json:",omitempty"`
+	Gadget          int  `json:",omitempty"`
+	GadgetCharges   int  `json:",omitempty"`
+	Recorder        bool `json:",omitempty"`
 	ref             copyRef
 	Armor, Strength int
 	Remaining       *Magazine
@@ -64,7 +67,7 @@ func physicalCatalog() []Tool {
 		physical[pulseCopy+i].Name += " Mk I"
 		physical[pulseCopy+i].Price = 0
 	}
-	return physical
+	return append(physical, namedWeapons()...)
 }
 
 func catalog() []Tool {
@@ -104,6 +107,7 @@ func (r *Raid) drop(p *Pilot) {
 	start := len(r.Caches)
 	r.shed(p)
 	r.dropSupplies(p)
+	hookDropGadget(r, p)
 	for i, item := range p.Bag {
 		ref := p.dropCopy("weapon", i, item, len(r.Caches) < maxDrops)
 		if len(r.Caches) >= maxDrops {
@@ -134,26 +138,8 @@ func (r *Raid) drop(p *Pilot) {
 
 func (r *Raid) pickup(p *Pilot) {
 	for i, c := range r.Caches {
-		if c.release != nil && !*c.release {
+		if !r.canPickCache(p, c) || !r.takeCacheGear(p, c) {
 			continue
-		}
-		if p.distance(c.Point) > pickupRadius || r.solid(c.X, c.Y) {
-			continue
-		}
-		if c.Armor > 0 && !p.recoverPlate(c) {
-			continue
-		}
-		if c.Gear >= 0 {
-			if p.packSize() >= bagLimit {
-				continue
-			}
-			slot, gear := p.Slot, p.Gear
-			p.takeWeapon(c)
-			// Only auto-equip the first find, and never interrupt a shot.
-			if p.input.Assist && !p.input.Pick && (p.input.Fire || len(p.Bag) > 1) {
-				p.Slot, p.Gear = slot, gear
-			}
-			p.Finds++
 		}
 		p.collectSupplies(c)
 		p.Cargo += c.Amber
@@ -161,6 +147,37 @@ func (r *Raid) pickup(p *Pilot) {
 		r.Caches = slices.Delete(r.Caches, i, i+1)
 		return
 	}
+}
+
+func (r *Raid) canPickCache(p *Pilot, c Cache) bool {
+	if c.release != nil && !*c.release {
+		return false
+	}
+	return p.distance(c.Point) <= pickupRadius && !r.solid(c.X, c.Y)
+}
+
+func (r *Raid) takeCacheGear(p *Pilot, c Cache) bool {
+	if c.Armor > 0 && !p.recoverPlate(c) {
+		return false
+	}
+	if c.Gadget > 0 && !hookPickupGadget(r, p, c) {
+		return false
+	}
+	if c.Gear < 0 {
+		return true
+	}
+	if p.packSize() >= bagLimit {
+		return false
+	}
+	slot, gear := p.Slot, p.Gear
+	p.takeWeapon(c)
+	hookRecordWeaponSeen(p, c.Gear)
+	// Only auto-equip the first find, and never interrupt a shot.
+	if p.input.Assist && !p.input.Pick && (p.input.Fire || len(p.Bag) > 1) {
+		p.Slot, p.Gear = slot, gear
+	}
+	p.Finds++
+	return true
 }
 
 func (r *Raid) onKill(p *Pilot, pos Point) {
@@ -183,12 +200,13 @@ func (r *Raid) killEffect(p *Pilot, pos Point, effect string) {
 		// re-triggering arc or instantly deleting high-HP heavy units.
 		r.chainLightning(p, pos)
 	}
+	hookNamedKill(r, p, pos)
 }
 
 func (r *Raid) chainLightning(p *Pilot, pos Point) {
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		d := &r.Drones[i]
-		if d.Neutral || d.Kind == leviathan || pos.distance(d.Point) > arcRadius {
+		if d.Neutral || isGuardian(d.Kind) || pos.distance(d.Point) > arcRadius {
 			continue
 		}
 		dmg := arcDamage

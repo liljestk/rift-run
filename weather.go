@@ -142,7 +142,7 @@ func (r *Raid) disturb(at Point) {
 func (r *Raid) tremorEffects(at Point) {
 	for i := range r.Drones {
 		d := &r.Drones[i]
-		if d.Kind != leviathan && !d.Neutral && d.distance(at) <= 32 {
+		if !isGuardian(d.Kind) && !d.Neutral && d.distance(at) <= 32 {
 			d.cool = max(d.cool, 18)
 		}
 	}

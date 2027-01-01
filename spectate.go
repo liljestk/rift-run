@@ -12,6 +12,8 @@ type RunReport struct {
 	Parts         parts
 	PackedArmor   []int
 	Real, Grapple bool
+	Gadget        int `json:",omitempty"`
+	GadgetCharges int `json:",omitempty"`
 	StartLevel    int
 	XP            int
 	Outcome       string
@@ -60,7 +62,8 @@ func (r *Raid) pilotID(target *Pilot) string {
 
 func (p *Pilot) extraction() RunReport {
 	return RunReport{
-		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, Parts: p.Parts,
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple,
+		Gadget: p.Gadget, GadgetCharges: p.GadgetCharges, Parts: p.Parts,
 		Outcome: "extracted",
 		Amber:   p.Cargo,
 		Bonus:   p.Bonus,
@@ -99,7 +102,8 @@ func (r *Raid) recordLoss(p *Pilot, cause string) {
 	}
 	p.Report = &RunReport{
 		Broken:      slices.Clone(p.broken),
-		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, Parts: p.Parts, PackedArmor: slices.Clone(p.PackedArmor),
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple,
+		Gadget: p.Gadget, GadgetCharges: p.GadgetCharges, Parts: p.Parts, PackedArmor: slices.Clone(p.PackedArmor),
 		Outcome:    "lost",
 		Cause:      cause,
 		KillerID:   killerID,

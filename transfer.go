@@ -23,7 +23,7 @@ func reserveCopies(tx *sql.Tx, id string, items reservation) error {
 	if !items.Real {
 		return nil
 	}
-	book := startBook(id, items.Gear, items.Armor)
+	book := startBookFull(id, items.Gear, items.Armor, items.Gadget)
 	if items.Gear >= loanerWeapons {
 		move := itemMove{copyRef{book.weapons[0].Token, "stash"}, "weapon", items.Gear, "checkout"}
 		if err := writeMove(tx, id, move); err != nil {
@@ -35,6 +35,12 @@ func reserveCopies(tx *sql.Tx, id string, items reservation) error {
 			continue
 		}
 		move := itemMove{copyRef{book.armor[i].Token, "stash"}, "armor", armor, "checkout"}
+		if err := writeMove(tx, id, move); err != nil {
+			return err
+		}
+	}
+	if items.Gadget > 0 && items.Gadget <= gadgetSlots {
+		move := itemMove{copyRef{book.gadget.Token, "stash"}, "gadget", items.Gadget, "checkout"}
 		if err := writeMove(tx, id, move); err != nil {
 			return err
 		}
@@ -146,8 +152,10 @@ func validateHaul(result outcome) error {
 		}
 		if m.Kind == "weapon" {
 			banked.Stash[m.Item]++
-		} else {
+		} else if m.Kind == "armor" {
 			banked.Locker[m.Item-1]++
+		} else if m.Kind == "gadget" {
+			banked.Career.Gadgets[m.Item-1]++
 		}
 	}
 	if result.Report.Outcome == "extracted" {
@@ -157,6 +165,9 @@ func validateHaul(result outcome) error {
 		expected.restore(result.Report.Weapons, result.Report.Armor)
 		for _, id := range result.Report.PackedArmor {
 			expected.Locker[id-1]++
+		}
+		if result.Report.Gadget > 0 && result.Report.GadgetCharges > 0 && result.Report.Gadget <= gadgetSlots {
+			expected.Career.Gadgets[result.Report.Gadget-1]++
 		}
 	}
 	if expected != banked {
@@ -191,17 +202,22 @@ func checkEquipment(rep RunReport) error {
 const maxTokenBytes = 128
 
 func (m itemMove) valid() bool {
-	if m.Token == "" || len(m.Token) > maxTokenBytes {
+	if m.Token == "" || len(m.Token) > maxTokenBytes || !m.validAction() {
 		return false
 	}
+	return m.Kind == "weapon" && physicalWeapon(m.Item) ||
+		m.Kind == "armor" && m.Item >= 1 && m.Item <= len(armorShop) ||
+		m.Kind == "gadget" && m.Item >= 1 && m.Item <= gadgetSlots
+}
+
+func (m itemMove) validAction() bool {
 	switch m.Action {
 	case "banked", "dropped", "discarded":
+		return true
 	case "broken", "replaced":
-		if m.Kind != "armor" {
-			return false
-		}
-	default:
-		return false
+		return m.Kind == "armor"
+	case "consumed":
+		return m.Kind == "gadget"
 	}
-	return m.Kind == "weapon" && physicalWeapon(m.Item) || m.Kind == "armor" && m.Item >= 1 && m.Item <= len(armorShop)
+	return false
 }

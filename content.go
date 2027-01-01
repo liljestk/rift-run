@@ -87,7 +87,7 @@ func (c gameContent) validate() error {
 	if c.Version != 1 || c.Missions.Version != 1 || c.Enemies.Version != 1 || c.Families.Version != 1 {
 		return errors.New("unsupported content version")
 	}
-	if c.ID != "frostline" || c.Tier != 1 || c.MinLevel != 1 || c.MaxLevel < c.MinLevel || c.Guardian != leviathan {
+	if c.ID != "frostline" || c.Tier != 1 || c.MinLevel != 1 || c.MaxLevel < c.MinLevel || !isGuardian(c.Guardian) {
 		return errors.New("invalid Frostline configuration")
 	}
 	sites := siteIDs(c.Districts.Entries)
@@ -188,7 +188,7 @@ func (f family) valid() bool {
 }
 
 func validateEnemies(enemies []enemyDefinition) error {
-	kinds := strings.Fields("mite scout leaper walker digger sentry striker sniper turret colossus drifter leviathan")
+	kinds := strings.Fields("mite scout leaper walker digger sentry striker sniper turret colossus drifter leviathan shield_carrier repair_drone warden")
 	if len(enemies) != len(kinds) {
 		return errors.New("missing enemy definitions")
 	}

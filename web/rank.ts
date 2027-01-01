@@ -1,6 +1,23 @@
 import type { Frame } from "./scene";
 
 export type Parts = { Scrap?: number; Circuits?: number; Alloy?: number };
+export type SavedKit = {
+  Name: string;
+  Gear: number;
+  Armor: number[];
+  Suit: number;
+  Grapple: boolean;
+  Gadget: number;
+};
+export type JournalRecord = {
+  Enemies: number;
+  Landmarks: number;
+  Events: number;
+  WeaponsSeen: number[];
+  BestAmber: number;
+  BestKills: number;
+  BossKills: number;
+};
 export type Career = Parts & {
   RealXP: number;
   ActiveTicks: number;
@@ -8,9 +25,15 @@ export type Career = Parts & {
   Hooks: number;
   Pinned: string;
   Research: boolean[];
+  Skills?: number[];
+  Gadgets?: number[];
+  Favorites?: boolean[];
+  ArmorFav?: boolean[];
+  Loadouts?: SavedKit[];
+  Journal?: JournalRecord;
 };
 export type Recipe = Parts & {
-  Kind: "weapon" | "armor" | "hook";
+  Kind: "weapon" | "armor" | "hook" | "gadget";
   Item: number;
   Level: number;
   Project: number;
@@ -29,6 +52,12 @@ export function rank(f: Frame) {
   return f.Workshop?.Thresholds.filter((x) => x <= f.Career.RealXP).length ?? 1;
 }
 export function needed(f: Frame, key: string) {
+  if (key.startsWith("w")) {
+    const id = Number(key.slice(1));
+    if (id >= 343 && f.Career) {
+      return rank(f) < 10 ? "Lv 10" : "";
+    }
+  }
   const rec = f.Workshop?.Recipes[key];
   if (!rec || !f.Career) {
     return "";
@@ -63,6 +92,8 @@ export function owned(f: Frame, r: Recipe) {
       return f.Locker[r.Item - 1];
     case "weapon":
       return f.Stash[r.Item];
+    case "gadget":
+      return f.Career.Gadgets?.[r.Item - 1] ?? 0;
     default:
       return f.Career.Hooks;
   }
@@ -70,6 +101,9 @@ export function owned(f: Frame, r: Recipe) {
 export function itemName(f: Frame, r: Recipe) {
   if (r.Kind === "hook") {
     return "Grappling hook";
+  }
+  if (r.Kind === "gadget") {
+    return f.Gadgets?.[r.Item - 1]?.Name ?? "Utility";
   }
   const item = r.Kind === "weapon" ? f.Tools[r.Item] : f.ArmorShop[r.Item - 1];
   return item.Grade + " " + item.Name;

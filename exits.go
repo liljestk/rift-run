@@ -59,7 +59,7 @@ func (r *Raid) alertLiftCall(at Point) {
 	reach := liftAlertRadius * r.biomeEchoScale(at)
 	for i := range r.Drones {
 		d := &r.Drones[i]
-		if d.Neutral || d.zone == "approach" || d.Kind == leviathan || d.distance(at) > reach {
+		if d.Neutral || d.zone == "approach" || isGuardian(d.Kind) || d.distance(at) > reach {
 			continue
 		}
 		d.lastSeen = at

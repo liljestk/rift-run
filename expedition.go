@@ -17,11 +17,15 @@ const (
 	xpExtractBonus = 1
 )
 
+// Server-only hook registered by journal.go in WP5.
+var hookApplyJournal = func(*Profile, reservation, outcome) {}
+
 type reservation struct {
 	Real    bool
 	Gear    int
 	Armor   outfit
 	Grapple bool
+	Gadget  int `json:",omitempty"`
 }
 
 type outcome struct {
@@ -31,6 +35,7 @@ type outcome struct {
 	MissionID      string
 	Stage          int
 	StageDone      bool
+	Journal        journalDelta `json:",omitempty"`
 }
 
 func (p Profile) checkout(items reservation) (Profile, error) {
@@ -38,11 +43,8 @@ func (p Profile) checkout(items reservation) (Profile, error) {
 		return p, nil
 	}
 	next := p
-	if items.Grapple {
-		if p.Career.Hooks < 1 || !p.Career.eligible("hook") {
-			return p, errors.New("hook unavailable")
-		}
-		next.Career.Hooks--
+	if err := next.checkoutUtilities(items); err != nil {
+		return p, err
 	}
 	if items.Gear != 0 {
 		if !p.Career.eligible(weaponKey(items.Gear)) || p.Stash[items.Gear] <= 0 {
@@ -60,6 +62,22 @@ func (p Profile) checkout(items reservation) (Profile, error) {
 		next.Locker[id-1]--
 	}
 	return next, nil
+}
+
+func (p *Profile) checkoutUtilities(items reservation) error {
+	if items.Grapple {
+		if p.Career.Hooks < 1 || !p.Career.eligible("hook") {
+			return errors.New("hook unavailable")
+		}
+		p.Career.Hooks--
+	}
+	if items.Gadget > 0 {
+		if items.Gadget > gadgetSlots || p.Career.Gadgets[items.Gadget-1] < 1 || !p.Career.eligible(gadgetKey(items.Gadget)) {
+			return errors.New("gadget unavailable")
+		}
+		p.Career.Gadgets[items.Gadget-1]--
+	}
+	return nil
 }
 
 func (l *ledger) begin(key, id string, expected Profile, items reservation) (Profile, error) {
@@ -120,6 +138,9 @@ func (p *Profile) apply(items reservation, result outcome) RunReport {
 			if items.Grapple {
 				p.Career.Hooks++
 			}
+			if items.Gadget > 0 && items.Gadget <= gadgetSlots {
+				p.Career.Gadgets[items.Gadget-1]++
+			}
 		}
 	case rep.Cause == "disconnect":
 		// Voluntary disconnect forfeits the loadout and grants no XP.
@@ -132,6 +153,7 @@ func (p *Profile) apply(items reservation, result outcome) RunReport {
 	default:
 		p.applyReal(&rep, items, result)
 	}
+	hookApplyJournal(p, items, result)
 	p.advanceCampaign(result.Stage, result.StageDone, rep.Outcome == "extracted" && rep.Cause != "disconnect")
 	return rep
 }

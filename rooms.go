@@ -110,7 +110,7 @@ func (h *hub) deploy(s *session, p *Pilot, in Input) {
 		pilot.Mastery = (1 + before.XP/10) / 5
 	}
 	id := rand.Text()
-	items := reservation{in.Real, pilot.primary(), pilot.Armor, pilot.Grapple}
+	items := reservation{in.Real, pilot.primary(), pilot.Armor, pilot.Grapple, pilot.Gadget}
 	h.submit(s, func() func() {
 		next, err := h.store.begin(s.key, id, before, items)
 		return func() {

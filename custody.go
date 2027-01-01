@@ -20,10 +20,15 @@ type copyBook struct {
 	weapons [bagLimit]copyRef
 	packed  [bagLimit]copyRef
 	armor   [armorSlots]copyRef
+	gadget  copyRef
 	retired []itemMove
 }
 
 func startBook(run string, gear int, armor outfit) *copyBook {
+	return startBookFull(run, gear, armor, 0)
+}
+
+func startBookFull(run string, gear int, armor outfit, gadget int) *copyBook {
 	b := &copyBook{run: run}
 	if gear >= loanerWeapons {
 		b.weapons[0] = copyRef{run + "/weapon", "checkout"}
@@ -33,13 +38,16 @@ func startBook(run string, gear int, armor outfit) *copyBook {
 			b.armor[slot] = copyRef{run + "/armor/" + strconv.Itoa(slot), "checkout"}
 		}
 	}
+	if gadget > 0 && gadget <= gadgetSlots {
+		b.gadget = copyRef{run + "/gadget", "checkout"}
+	}
 	return b
 }
 
 // The first expedition supplies a unique namespace without putting randomness
 // into seeded terrain generation or the offline simulation.
 func (r *Raid) track(p *Pilot, run string) {
-	p.copies = startBook(run, p.primary(), p.Armor)
+	p.copies = startBookFull(run, p.primary(), p.Armor, p.Gadget)
 	if r.copyPrefix != "" {
 		return
 	}
@@ -97,6 +105,17 @@ func (p *Pilot) dropCopy(kind string, slot, id int, space bool) copyRef {
 	return copyRef{ref.Token, "drop/" + b.run}
 }
 
+func (p *Pilot) retireGadget(action string) copyRef {
+	if p.copies == nil || p.Gadget <= 0 || p.copies.gadget.Token == "" {
+		return copyRef{}
+	}
+	b := p.copies
+	ref := b.gadget
+	b.retired = append(b.retired, itemMove{ref, "gadget", p.Gadget, action})
+	b.gadget = copyRef{}
+	return copyRef{ref.Token, "drop/" + b.run}
+}
+
 func (p *Pilot) transfers() []itemMove {
 	b := p.copies
 	if b == nil {
@@ -113,6 +132,9 @@ func (p *Pilot) transfers() []itemMove {
 		if id != 0 {
 			out = append(out, itemMove{b.armor[i], "armor", id, "banked"})
 		}
+	}
+	if p.Gadget > 0 && p.GadgetCharges > 0 && b.gadget.Token != "" {
+		out = append(out, itemMove{b.gadget, "gadget", p.Gadget, "banked"})
 	}
 	return out
 }

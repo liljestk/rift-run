@@ -25,8 +25,10 @@ func (r *Raid) detonate(s *Shot) {
 	}
 	r.extinguishTorches(s.Point, float64(radius)+1)
 	r.triggerSourcesBy(s.Point, radius, s.owner)
-	r.craterBy(s.Point, radius, s.owner)
-	r.splash(s, float64(radius)+2, t)
+	structScale := hookNamedStructScale(s.Gear) * hookSkillDemolition(s.owner)
+	r.craterScaled(s.Point, radius, s.owner, structScale)
+	r.splashScaled(s, float64(radius)+2, t, structScale)
+	hookNamedImpact(r, s)
 }
 
 func (r *Raid) crater(at Point, radius int) {
@@ -34,18 +36,32 @@ func (r *Raid) crater(at Point, radius int) {
 }
 
 func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
+	r.craterScaled(at, radius, owner, hookSkillDemolition(owner))
+}
+
+func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale float64) {
 	removed := 0
 	rSq := float64(radius * radius)
+	masonR := radius
+	if structScale > 1 {
+		masonR = int(math.Round(float64(radius) * min(1.5, structScale)))
+	}
+	mSq := float64(masonR * masonR)
 	wakeR := r.biomeWakeRadius(at, radius)
-	for y := max(0, int(at.Y)-radius); y <= min(r.H-1, int(at.Y)+radius); y++ {
+	for y := max(0, int(at.Y)-masonR); y <= min(r.H-1, int(at.Y)+masonR); y++ {
 		dy := float64(y) + .5 - at.Y
 		dy2 := dy * dy
-		for x := max(0, int(at.X)-radius); x <= min(r.W-1, int(at.X)+radius); x++ {
+		for x := max(0, int(at.X)-masonR); x <= min(r.W-1, int(at.X)+masonR); x++ {
 			dx := float64(x) + .5 - at.X
-			if r.Rows[y][x] == '.' || dx*dx+dy2 > rSq {
+			cell := r.Rows[y][x]
+			if cell == '.' {
 				continue
 			}
-			if r.Rows[y][x] == '#' {
+			d2 := dx*dx + dy2
+			if d2 > rSq && (cell != 'b' || d2 > mSq) {
+				continue
+			}
+			if cell == '#' {
 				removed++
 			}
 			r.Rows[y][x] = '.'
@@ -54,7 +70,7 @@ func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 			}
 		}
 	}
-	r.fractureBy(at, radius, owner)
+	r.fractureScaled(at, radius, owner, structScale)
 	if radius >= 4 && removed >= 6 {
 		r.ejectBy(at, radius, owner)
 	}
@@ -99,7 +115,7 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 		if !s.Mini && t.Blast >= gateMinCraterR {
 			dmg += enemyArmor(kind) / 2
 		}
-		if r.damageDroneImpulse(i, dmg, ix, iy, s.owner, false) && !specFor(kind).Neutral && kind != leviathan {
+		if r.damageDroneImpulse(i, dmg, ix, iy, s.owner, false) && !specFor(kind).Neutral && !isGuardian(kind) {
 			kills++
 		}
 	}
@@ -107,6 +123,10 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 }
 
 func (r *Raid) splash(s *Shot, radius float64, t Tool) {
+	r.splashScaled(s, radius, t, 1)
+}
+
+func (r *Raid) splashScaled(s *Shot, radius float64, t Tool, structScale float64) {
 	kills := r.splashDrones(s, radius, t)
 	rSq := radius * radius
 	for _, p := range r.Players {
@@ -137,9 +157,10 @@ func (r *Raid) splash(s *Shot, radius float64, t Tool) {
 		} else if s.bounced && t.Pattern == 1 {
 			factor *= ricochetBonus
 		}
-		r.inflict(p, int(float64(t.Damage)*factor), math.Cos(angle)*factor*2.6, math.Sin(angle)*factor*2.6, "pilot", r.pilotID(s.owner), s.Gear)
+		dmg := hookSkillBlastMitigation(p, int(float64(t.Damage)*factor))
+		r.inflict(p, dmg, math.Cos(angle)*factor*2.6, math.Sin(angle)*factor*2.6, "pilot", r.pilotID(s.owner), s.Gear)
 	}
-	r.blastGates(s.Point, radius, t.Damage, t.Blast >= gateMinCraterR)
+	r.blastGatesScaled(s.Point, radius, t.Damage, t.Blast >= gateMinCraterR, structScale)
 	for range kills {
 		r.killEffect(s.owner, s.Point, t.Effect)
 	}

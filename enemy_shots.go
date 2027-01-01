@@ -68,7 +68,7 @@ func (r *Raid) flash(at Point, rad int) {
 func (r *Raid) hostileSplash(at Point, s *Shot) {
 	r.crater(at, s.blast)
 	reach := float64(s.blast) + 2.4
-	if s.cause == leviathan {
+	if isGuardian(s.cause) {
 		r.blastGates(at, reach, s.damage, s.blast >= gateMinCraterR)
 	}
 	if s.Style == "slam" {
@@ -90,7 +90,8 @@ func (r *Raid) hostileSplash(at Point, s *Shot) {
 			p.vy += (math.Sin(a)*3.8 - 1) * poise
 			factor = 1
 		}
-		r.inflict(p, int(float64(s.damage)*factor), math.Cos(a)*2.2, math.Sin(a)*2.2-0.5, s.cause, "", 0)
+		dmg := hookSkillBlastMitigation(p, int(float64(s.damage)*factor))
+		r.inflict(p, dmg, math.Cos(a)*2.2, math.Sin(a)*2.2-0.5, s.cause, "", 0)
 	}
 }
 

@@ -1,3 +1,4 @@
+import { runOverlayHud, runOverlayWorld } from "./rc_hooks";
 import { casePing } from "./materials";
 import { drawGamepadReticle, isGamepadMode, padGlyphs } from "./gamepad_hud";
 import { cargo, cores, forGoal } from "./rank";
@@ -221,6 +222,7 @@ function drawWorldLayers(
   drawGatesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
   drawCachesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
   drawActorsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now);
+  runOverlayWorld(ctx, f, v, now);
   if (live && isGamepadMode()) {
     drawGamepadReticle(ctx, f, v.eye, v.kick, v.sx, v.sy, aim);
   }
@@ -276,6 +278,7 @@ export function createMarkers(view: HTMLCanvasElement) {
         stationPrompt(ctx, f.Action, w, h, touch);
       }
       casePing(ctx, f, layer);
+      runOverlayHud(ctx, f, w, h, touch, now);
       const inset = touch && h < 390 ? 105 : 0;
       ctx.save();
       ctx.translate(inset, 0);

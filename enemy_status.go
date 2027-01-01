@@ -102,7 +102,7 @@ func (r *Raid) tickEnemyHazard(i int) {
 	d.burnSource = src
 	if d.Heat > 0 {
 		dmg := enemyLavaDamage
-		if d.Kind == leviathan {
+		if isGuardian(d.Kind) {
 			dmg = enemyBossLavaDmg
 		}
 		r.damageDroneDirect(i, dmg, 0, 0, src, true, true)
@@ -135,7 +135,7 @@ func visibleDrones(drones []Drone, x, y int) []Drone {
 	out := make([]Drone, 0, 20)
 	for _, d := range drones {
 		margin := 6.
-		if d.Kind == leviathan {
+		if isGuardian(d.Kind) {
 			margin = 12
 		}
 		if math.Abs(d.X-float64(x+viewWidth/2)) < viewWidth/2+margin && math.Abs(d.Y-float64(y+viewHeight/2)) < viewHeight/2+margin {

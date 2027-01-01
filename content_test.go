@@ -7,9 +7,13 @@ import (
 	"testing"
 )
 
-// Pin stable catalog IDs, weapon pattern tuning, armor shop and enemy specs.
+// Pin stable catalog IDs, weapon pattern tuning, armor shop and base 12 enemy specs.
 func TestContentParity(t *testing.T) {
-	raw, err := json.Marshal([]any{tools[:inventorySize], armorShop, enemySpecs})
+	baseEnemies := make(map[string]enemySpec, 12)
+	for _, k := range []string{"mite", "scout", "leaper", "walker", "digger", "sentry", "striker", "sniper", "turret", "colossus", "drifter", "leviathan"} {
+		baseEnemies[k] = enemySpecs[k]
+	}
+	raw, err := json.Marshal([]any{tools[:inventorySize], armorShop, baseEnemies})
 	if err != nil {
 		t.Fatal(err)
 	}

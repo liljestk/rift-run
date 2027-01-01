@@ -26,12 +26,13 @@ type repository interface {
 
 type ledger struct{ db *sql.DB }
 
-// Schema 5 adds unique room claims to the existing expedition journal.
+// Schema 6 adds Frostline RC skills, gadgets, favorites, loadouts and journal backfill.
 const (
-	schemaVersion       = 5
-	missionRecordSchema = 3
-	ledgerFile          = "rift.db"
-	ledgerDirMode       = 0o700
+	schemaVersion         = 6
+	missionRecordSchema   = 3
+	journalBackfillSchema = 6
+	ledgerFile            = "rift.db"
+	ledgerDirMode         = 0o700
 )
 
 const schema = `
@@ -70,38 +71,88 @@ func openLedger(dir string) (*ledger, error) {
 	l := &ledger{db}
 	if _, err = db.Exec(schema); err == nil {
 		err = l.transact(func(tx *sql.Tx) error {
-			var version int
-			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
-				return err
-			}
-			if version > schemaVersion {
-				return errors.New("profile schema is newer than this server")
-			}
-			if version == 0 {
-				if err := importProfiles(tx, dir); err != nil {
-					return err
-				}
-			}
-			// Convert legacy bitmasks before recovery settles runs against those profiles.
-			if version < missionRecordSchema {
-				if err := migrateMissionRecords(tx); err != nil {
-					return err
-				}
-			}
-			if err := recoverActive(tx); err != nil {
-				return err
-			}
-			if version < schemaVersion {
-				_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion))
-				return err
-			}
-			return nil
+			return initLedgerSchema(tx, dir)
 		})
 	}
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
 	return l, nil
+}
+
+func initLedgerSchema(tx *sql.Tx, dir string) error {
+	var version int
+	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > schemaVersion {
+		return errors.New("profile schema is newer than this server")
+	}
+	if version == 0 {
+		if err := importProfiles(tx, dir); err != nil {
+			return err
+		}
+	}
+	// Convert legacy bitmasks before recovery settles runs against those profiles.
+	if version < missionRecordSchema {
+		if err := migrateMissionRecords(tx); err != nil {
+			return err
+		}
+	}
+	if version > 0 && version < journalBackfillSchema {
+		if err := migrateJournalWeapons(tx); err != nil {
+			return err
+		}
+	}
+	if err := recoverActive(tx); err != nil {
+		return err
+	}
+	if version < schemaVersion {
+		_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion))
+		return err
+	}
+	return nil
+}
+
+// Backfill Journal.WeaponsSeen from existing owned stash items on v5 -> v6 upgrade.
+func migrateJournalWeapons(tx *sql.Tx) error {
+	rows, err := tx.Query("SELECT id, body FROM profiles")
+	if err != nil {
+		return err
+	}
+	type entry struct {
+		id string
+		p  Profile
+	}
+	var list []entry
+	for rows.Next() {
+		var id string
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		var p Profile
+		if err := json.Unmarshal(raw, &p); err != nil {
+			rows.Close()
+			return err
+		}
+		for w := loanerWeapons; w < storageSize; w++ {
+			if physicalWeapon(w) && p.Stash[w] > 0 {
+				p.Career.Journal.markWeapon(w)
+			}
+		}
+		list = append(list, entry{id, p})
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, e := range list {
+		if err := saveProfile(tx, e.id, e.p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (l *ledger) transact(apply func(*sql.Tx) error) error {

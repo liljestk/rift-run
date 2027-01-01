@@ -15,18 +15,12 @@ const (
 type Input struct {
 	Posting                                                         string
 	Element                                                         int
-	Work, Target, Request                                           string
-	Grapple                                                         bool
-	Real                                                            bool
+	Work, Target, Request, KitName                                  string
+	KitSlot, Gadget, Signal                                         int
+	UseGadget, Grapple, Real                                        bool
 	Armor                                                           outfit
-	BuyArmor                                                        int
-	Watch                                                           int
-	Leave                                                           bool
-	Reload                                                          bool
-	Select                                                          int
-	Mode, Buy                                                       int
-	Mission, Gear, Suit                                             int
-	Pick, Assist, Climb, Dig                                        bool
+	BuyArmor, Watch, Mode, Buy, Mission, Gear, Suit, Select         int
+	Leave, Reload, Pick, Assist, Climb, Dig                         bool
 	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join bool
 	Aim                                                             Point
 }
@@ -41,6 +35,7 @@ type Pilot struct {
 	fieldProgress
 	exposureState
 	deathState
+	pilotRC
 	Name string
 	home Point
 	Point
@@ -65,6 +60,7 @@ type Raid struct {
 	dynamics
 	ballistics
 	goreState
+	raidRC
 	droneGrid droneIndex
 	World
 	Players   map[string]*Pilot
@@ -102,6 +98,9 @@ func (r *Raid) step() {
 	r.markDronesDirty()
 	r.stepExits()
 	r.stepMissions()
+	hookStepDirector(r)
+	hookStepEvents(r)
+	hookStepSignals(r)
 	for _, id := range r.liveIDs() {
 		r.stepPilot(r.Players[id])
 	}
@@ -161,8 +160,10 @@ func (r *Raid) stepPilot(p *Pilot) {
 		return
 	}
 	r.fire(p)
+	hookStepGadgets(r, p)
 	r.collect(p)
 	r.observeReal(p, from, fired)
+	hookObserveFastLandmarks(r, p)
 	hpBefore = p.HP
 	p.pursue(r.W)
 	if p.HP < hpBefore && p.HP > 0 {
@@ -249,7 +250,7 @@ func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 		d := max(0.5, math.Sqrt(dx*dx+dy*dy))
 		at, kind := bot.Point, bot.Kind
 		killed := r.damageDroneImpulse(hitIdx, tools[gear].Damage, dx/d*0.9, dy/d*0.9-0.25, source, false)
-		if killed && kind != leviathan && !specFor(kind).Neutral {
+		if killed && !isGuardian(kind) && !specFor(kind).Neutral {
 			r.killEffect(source, at, tools[gear].Effect)
 		}
 		return true

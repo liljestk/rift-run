@@ -153,7 +153,7 @@ func (w *World) tuneGuards() {
 		if d.zone == "approach" || d.Neutral || d.Elite != "" {
 			return false
 		}
-		if d.Kind == leviathan {
+		if isGuardian(d.Kind) {
 			return true
 		}
 		group := int(d.X) / district

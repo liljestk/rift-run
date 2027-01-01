@@ -21,11 +21,15 @@ type frame struct {
 	Sources []emitter `json:",omitempty"`
 	weatherView
 	stationState
-	Action *stationAction `json:",omitempty"`
-	Power  *powerCell     `json:",omitempty"`
-	Boss   *BossHUD
-	Pines  []Pine
-	Chunks []Chunk
+	Action    *stationAction `json:",omitempty"`
+	Power     *powerCell     `json:",omitempty"`
+	Boss      *BossHUD
+	Signals   []SignalPing       `json:",omitempty"`
+	Events    []DynamicEventView `json:",omitempty"`
+	Charges   []RemoteChargeView `json:",omitempty"`
+	ScanUntil int                `json:",omitempty"`
+	Pines     []Pine
+	Chunks    []Chunk
 
 	Shots   []Shot
 	Blasts  []Blast
@@ -101,10 +105,12 @@ func (r *Raid) snapshot(id string) frame {
 	shots, blasts := r.visibleShots(focus)
 	return frame{Case: r.caseMarker(), Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
 		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
-		Boss: r.bossHUD(), Pines: r.forest(x, y), Chunks: r.localChunks(focus),
+		Boss: hookGuardianHUD(r), Signals: hookVisibleSignals(r, focus), Events: hookVisibleEvents(r),
+		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),
+		Pines: r.forest(x, y), Chunks: r.localChunks(focus),
 		Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),
 		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes,
-		Caches: r.nearbyCaches(x, y), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
+		Caches: hookNearbyCaches(r, x, y, me), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
 		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
 		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.knownExits(), CanExtract: r.atGate(me),
 		Cores: visible(r.Cores, x, y), Torches: visible(r.Torches, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,

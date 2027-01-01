@@ -1,3 +1,22 @@
+import {
+  runWorldDraw,
+  type BossHUD,
+  type DynamicEventView,
+  type GadgetDef,
+  type NamedDef,
+  type RemoteChargeView,
+  type SignalPing,
+  type SkillDef,
+} from "./rc_hooks";
+export type {
+  BossHUD,
+  DynamicEventView,
+  GadgetDef,
+  NamedDef,
+  RemoteChargeView,
+  SignalPing,
+  SkillDef,
+} from "./rc_hooks";
 import { preview } from "./rope_preview";
 // Orthographic Three.js layers. Static textures update only on world changes.
 import { collapse, createShake, type Fractures } from "./collapse";
@@ -52,6 +71,8 @@ export type RunReport = {
   ActiveTicks: number;
   StartLevel: number;
   Grapple: boolean;
+  Gadget?: number;
+  GadgetCharges?: number;
   XP: number;
   Outcome: string;
   Cause: string;
@@ -82,6 +103,8 @@ type Pilot = Point &
     Facing: number;
     Bag: number[] | null;
     Grapple?: boolean;
+    Gadget?: number;
+    GadgetCharges?: number;
     Parts: Parts;
     PackedArmor?: number[];
     HP: number;
@@ -114,12 +137,22 @@ export type Frame = RegionState &
     Caches: (Point & {
       Parts: Parts;
       Cores?: number;
+      Gadget?: number;
+      GadgetCharges?: number;
+      Recorder?: boolean;
       Armor: number;
       Strength: number;
       Gear: number;
       Amber: number;
       Drop: boolean;
     })[];
+    Skills?: SkillDef[];
+    Gadgets?: GadgetDef[];
+    Named?: NamedDef[];
+    Signals?: SignalPing[] | null;
+    Events?: DynamicEventView[] | null;
+    Charges?: RemoteChargeView[] | null;
+    ScanUntil?: number;
     XP: number;
     Real: boolean;
     Reach: number;
@@ -131,9 +164,7 @@ export type Frame = RegionState &
     Players: Record<string, Pilot>;
     ID: string;
     Drones: Drone[];
-    Boss:
-      | (Point & { HP: number; MaxHP: number; Phase: number; State: string })
-      | null;
+    Boss: BossHUD | null;
     Ore: Point[];
     Exit: Gate;
     CanExtract?: boolean;
@@ -235,6 +266,7 @@ function draw(
   debris(c, f, now);
   drawGates(c, f.Gates, eye, f.Real);
   encounters(c, f, now);
+  runWorldDraw(c, f, eye, now);
   drawActors(c, f, now);
   gore.world(c, f, now);
   effects(c, f, now);

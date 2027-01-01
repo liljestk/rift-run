@@ -37,7 +37,7 @@ func validateElites(names []string) error {
 
 // durable enemies cannot be removed instantly by debris, gates or chain kills.
 func (d Drone) durable() bool {
-	return d.Kind == leviathan || d.Elite != ""
+	return isGuardian(d.Kind) || d.Elite != ""
 }
 
 // crownElite picks the first non-turret garrison enemy without consuming the
@@ -48,7 +48,7 @@ func (w *World) crownElite() {
 	}
 	for i := range w.Drones {
 		d := &w.Drones[i]
-		if d.zone == "base" && d.Kind != "turret" && d.Kind != leviathan {
+		if d.zone == "base" && d.Kind != "turret" && !isGuardian(d.Kind) {
 			d.Elite = content.Elites[w.Seed%uint64(len(content.Elites))]
 			d.HP *= eliteHealth
 			d.MaxHP *= eliteHealth
@@ -68,7 +68,7 @@ func (w World) eliteAlive() bool {
 
 func (w World) guardianAlive() bool {
 	for _, d := range w.Drones {
-		if d.Kind == leviathan {
+		if isGuardian(d.Kind) {
 			return true
 		}
 	}

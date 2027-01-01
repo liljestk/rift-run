@@ -210,7 +210,7 @@ func (r *Raid) touches(s *Shot) bool {
 		if math.Abs(d.X-s.X) >= rad || math.Abs(d.Y-s.Y) >= rad {
 			return true
 		}
-		if d.Kind == leviathan && d.distSq(s.Point) > rad*rad {
+		if isGuardian(d.Kind) && d.distSq(s.Point) > rad*rad {
 			return true
 		}
 		hitDrone = true

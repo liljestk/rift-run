@@ -26,7 +26,7 @@ func (w *World) populateEnemies(rng *rand.Rand) {
 			w.addEnemy(Point{float64(i*district + exitX + scoutOffset), roadY - 3}, "scout", "approach")
 		}
 	}
-	w.spawnBoss()
+	hookSpawnGuardian(w)
 }
 
 func (w *World) nearSpawn(p Point) bool {

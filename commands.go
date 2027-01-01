@@ -37,6 +37,10 @@ func decodeCommand(raw []byte) (Input, error) {
 	if cmd.V != protocolVersion || !validAim(cmd.Aim) || !cmd.Input.validCommand(cmd.Type, len(raw)) {
 		return Input{}, invalidCommand
 	}
+	if cmd.Type == "loadout" {
+		cmd.Input.Work = "loadout"
+		cmd.Input.Target = "kit" + string(rune('0'+cmd.Input.KitSlot))
+	}
 	return cmd.Input, nil
 }
 
@@ -50,21 +54,29 @@ func (in Input) validCommand(kind string, size int) bool {
 	case "move":
 		return in.movementOnly()
 	case "join":
-		return size <= maxJoinBytes && in.Join && len(in.Posting) <= 24 && in == Input{Join: true, Posting: in.Posting,
-			Real: in.Real, Mode: in.Mode, Armor: in.Armor,
-			Gear: in.Gear, Mission: in.Mission, Suit: in.Suit, Assist: in.Assist, Grapple: in.Grapple}
+		return in.validJoin(size)
 	case "shop":
 		return size <= maxShopBytes && ((in.Buy > 0 && in == Input{Buy: in.Buy}) || (in.BuyArmor > 0 && in == Input{BuyArmor: in.BuyArmor}))
 	case "workshop":
 		return size <= maxJoinBytes && in.validWorkshop()
+	case "loadout":
+		in.Work = "loadout"
+		return size <= maxJoinBytes && in.validLoadout()
 	case "watch":
 		return size <= maxWatchBytes && in.validWatch()
 	}
 	return false
 }
 
+func (in Input) validJoin(size int) bool {
+	return size <= maxJoinBytes && in.Join && len(in.Posting) <= 24 && in.Gadget >= 0 && in.Gadget <= gadgetSlots &&
+		in == Input{Join: true, Posting: in.Posting, Real: in.Real, Mode: in.Mode, Armor: in.Armor,
+			Gear: in.Gear, Mission: in.Mission, Suit: in.Suit, Assist: in.Assist, Grapple: in.Grapple, Gadget: in.Gadget}
+}
+
 func (in Input) movementOnly() bool {
-	return in.Element >= 0 && in.Element <= gust && in == Input{Element: in.Element,
+	return in.Element >= 0 && in.Element <= gust && in.Signal >= 0 && in.Signal <= maxSignalKind && in == Input{
+		Element: in.Element, UseGadget: in.UseGadget, Signal: in.Signal,
 		Left: in.Left, Right: in.Right, Up: in.Up, Down: in.Down, Boost: in.Boost, Hook: in.Hook,
 		Jump: in.Jump, Dash: in.Dash, Fire: in.Fire, Use: in.Use, Aim: in.Aim, Assist: in.Assist, Climb: in.Climb, Dig: in.Dig,
 		Pick: in.Pick, Reload: in.Reload, Select: in.Select}
@@ -78,7 +90,15 @@ func (in Input) validWatch() bool {
 }
 
 func dropsPulse(prev, next Input) bool {
+	return dropsMovePulse(prev, next) || dropsCombatPulse(prev, next)
+}
+
+func dropsMovePulse(prev, next Input) bool {
 	return (prev.Jump && !next.Jump) || (prev.Dash && !next.Dash) ||
-		(prev.Pick && !next.Pick) || (prev.Reload && !next.Reload) ||
+		(prev.UseGadget && !next.UseGadget) || (prev.Signal > 0 && next.Signal != prev.Signal)
+}
+
+func dropsCombatPulse(prev, next Input) bool {
+	return (prev.Pick && !next.Pick) || (prev.Reload && !next.Reload) ||
 		(prev.Fire && !next.Fire) || (prev.Dig && !next.Dig) || (prev.Select > 0 && next.Select != prev.Select)
 }

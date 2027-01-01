@@ -23,6 +23,9 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	if rep.Grapple {
 		c.Hooks++
 	}
+	if rep.Gadget > 0 && rep.Gadget <= gadgetSlots && rep.GadgetCharges > 0 {
+		c.Gadgets[rep.Gadget-1]++
+	}
 	for _, id := range rep.PackedArmor {
 		p.Locker[id-1]++
 	}

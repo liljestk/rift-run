@@ -214,6 +214,11 @@ func (r *Raid) damageGateAt(g *Gate, rawDamage int, heavy bool) {
 }
 
 func (r *Raid) blastGates(at Point, radius float64, rawDamage int, heavy bool) {
+	r.blastGatesScaled(at, radius, rawDamage, heavy, 1)
+}
+
+func (r *Raid) blastGatesScaled(at Point, radius float64, rawDamage int, heavy bool, structScale float64) {
+	scale := max(1.0, structScale)
 	for i := len(r.Gates) - 1; i >= 0; i-- {
 		g := &r.Gates[i]
 		dist := g.distance(at)
@@ -221,7 +226,7 @@ func (r *Raid) blastGates(at Point, radius float64, rawDamage int, heavy bool) {
 			continue
 		}
 		factor := 1 - 0.5*dist/(radius+gateHalfW)
-		r.damageGateAt(g, int(float64(rawDamage)*factor), heavy)
+		r.damageGateAt(g, int(math.Round(float64(rawDamage)*factor*scale)), heavy)
 		if g.HP <= 0 && len(r.Gates) > 1 {
 			r.destroyGate(i)
 		}

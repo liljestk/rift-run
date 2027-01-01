@@ -18,6 +18,9 @@
       <header>
         <div><b class="mark">///</b> FROSTLINE <small id="sector"></small></div>
         <div id="sound"></div>
+        <button id="settings-open" type="button" aria-label="Settings">
+          ⚙
+        </button>
         <div id="clock"></div>
         <div id="profile"></div>
       </header>
@@ -51,7 +54,9 @@
           <nav id="tabs">
             <button value="raid" aria-pressed="true">Deploy</button
             ><button value="gear">Loadout</button
-            ><button value="shop">Workshop</button>
+            ><button value="shop">Workshop</button
+            ><button value="skills">Skills</button
+            ><button value="journal">Journal</button>
           </nav>
           <article id="raid">
             <h2>MODE <span id="stakes"></span></h2>
@@ -74,9 +79,11 @@
             <div id="outfit"></div>
           </article>
           <article id="armory">
+            <div id="loadout-kits"></div>
             <h2>SUIT</h2>
             <div id="Suit"></div>
             <div id="utility"></div>
+            <div id="gadget-slot"></div>
             <h2>ARMOR <span id="armor-note">CHOOSE A SET</span></h2>
             <div id="slots"></div>
             <h2>WEAPON <span>FREE STARTER &amp; STASH</span></h2>
@@ -97,6 +104,12 @@
               <div id="market"></div>
             </details>
           </article>
+          <article id="skills-tab">
+            <div id="skills-panel"></div>
+          </article>
+          <article id="journal-tab">
+            <div id="journal-panel"></div>
+          </article>
         </div>
       </section>
       <div id="tracker"></div>
@@ -108,6 +121,7 @@
         hidden
       ></div>
       <div id="pack"></div>
+      <div id="gadget-hud" hidden></div>
       <div id="discovery"></div>
       <div id="warning"></div>
       <div id="condition" role="status"></div>
@@ -138,7 +152,8 @@
         ><span class="fast-only"><kbd>RMB</kbd> Grapple</span>
         <span class="real-only"><kbd>RMB</kbd> Rope</span>
         <span><kbd>W S</kbd> Reel / climb</span><span><kbd>LMB</kbd> Fire</span>
-        <span><kbd>E</kbd> Extract</span><span><kbd>M</kbd> Map</span>
+        <span><kbd>E</kbd> Extract</span><span><kbd>G</kbd> Utility</span
+        ><span><kbd>H–L</kbd> Ping</span><span><kbd>M</kbd> Map</span>
       </footer>
       <button
         id="kit"
@@ -252,6 +267,7 @@
           </div>
         </div>
       </dialog>
+      <dialog id="settings-dialog" aria-labelledby="settings-title"></dialog>
     </main>
     <div
       id="startup-retry"

@@ -4,12 +4,19 @@ func (in Input) validWorkshop() bool {
 	if in.Request == "" || len(in.Request) > 48 || len(in.Target) > 24 {
 		return false
 	}
+	if in.Work == "loadout" {
+		return in.validLoadout()
+	}
 	if in != (Input{Work: in.Work, Target: in.Target, Request: in.Request}) {
 		return false
 	}
 	switch in.Work {
 	case "sell":
-		return in.Target == "core"
+		return validSellTarget(in.Target)
+	case "fav":
+		return validFavTarget(in.Target)
+	case "skill":
+		return validSkillTarget(in.Target)
 	case "pin":
 		return in.Target == "" || workshop.Recipes[in.Target].Level > 0
 	case "buy":
@@ -20,15 +27,67 @@ func (in Input) validWorkshop() bool {
 	return false
 }
 
+func validSellTarget(t string) bool {
+	return t == "core" || t == "dupes" || validItemTarget(t)
+}
+
+func validSkillTarget(t string) bool {
+	return t == "reset" || (len(t) == 1 && t[0] >= '0' && t[0] < '0'+skillCount)
+}
+
+func validItemTarget(t string) bool {
+	if len(t) < 2 {
+		return false
+	}
+	switch t[0] {
+	case 'w', 'a', 'g':
+		return validFavTarget(t) || (t[0] == 'g' && len(t) == 2 && t[1] >= '1' && t[1] <= '0'+gadgetSlots)
+	}
+	return false
+}
+
+func validFavTarget(t string) bool {
+	if len(t) < 2 || len(t) > 5 {
+		return false
+	}
+	for _, b := range t[1:] {
+		if b < '0' || b > '9' {
+			return false
+		}
+	}
+	return t[0] == 'w' || t[0] == 'a'
+}
+
+func (in Input) validLoadout() bool {
+	if in.Request == "" || len(in.Request) > 48 || in.KitSlot < 0 || in.KitSlot >= loadoutSlots || len(in.KitName) > maxCallsign {
+		return false
+	}
+	if in.Gadget < 0 || in.Gadget > gadgetSlots {
+		return false
+	}
+	return in == Input{
+		Work: "loadout", Request: in.Request, Target: in.Target,
+		KitSlot: in.KitSlot, KitName: in.KitName,
+		Gear: in.Gear, Armor: in.Armor, Suit: in.Suit, Grapple: in.Grapple, Gadget: in.Gadget,
+	}
+}
+
 func (p *Profile) craft(in Input) bool {
 	if !in.validWorkshop() {
 		return false
 	}
 	c := &p.Career
 	switch in.Work {
+	case "loadout":
+		return hookApplyLoadout(p, in)
+	case "fav", "skill":
+		return hookApplyWorkExtra(p, in)
 	case "buy":
 		return p.buyStock(in.Target)
 	case "sell":
+		if in.Target != "core" {
+			return hookApplyWorkExtra(p, in)
+		}
 		if c.Cores <= 0 {
 			return false
 		}
@@ -64,10 +123,13 @@ func (p *Profile) build(r recipe) bool {
 	switch r.Kind {
 	case "weapon":
 		p.Stash[r.Item]++
+		c.Journal.markWeapon(r.Item)
 	case "armor":
 		p.Locker[r.Item-1]++
 	case "hook":
 		c.Hooks++
+	case "gadget":
+		c.Gadgets[r.Item-1]++
 	}
 	return true
 }

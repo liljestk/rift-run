@@ -148,6 +148,9 @@ func (h *p2pHub) deployPeer(s *p2pPeer, in Input) {
 		in.Gear = 0
 	}
 	in.Armor = outfit{}
+	if in.Real {
+		in.Gadget = 0
+	}
 	pilot := deploy(in, Profile{Name: s.profile.Name})
 	pilot.Stage = len(campaign)
 	pilot.Name = s.profile.Name

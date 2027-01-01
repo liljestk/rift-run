@@ -28,6 +28,8 @@ import "./phone.css";
 import "./field.css";
 import "./exits.css";
 import "./events.css";
+import "./rc_boot";
+import { gadgetJoinField, initRCSettings } from "./rc_hooks";
 import { armed, elementKey } from "./element_bar";
 
 const canvas = element<HTMLCanvasElement>("canvas");
@@ -49,6 +51,7 @@ let prevButtons = "";
 let lastMoveSent = 0;
 
 initTabs();
+initRCSettings();
 spectate.init((raw) => transport?.send(raw));
 initTouch({
   canvas,
@@ -177,6 +180,7 @@ function send(Join = false) {
         Posting: Rules === 0 ? latest?.Board?.Current.ID : undefined,
         Real: Rules === 1,
         ...(usingHook(Rules === 1) ? { Grapple: true } : {}),
+        ...gadgetJoinField(Rules === 1),
         Armor: transport.mode === "server" ? armor : [0, 0, 0],
         Assist: isTouchAssist(),
       }),

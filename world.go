@@ -36,6 +36,7 @@ type Site struct {
 type World struct {
 	Tier int
 	*matterField
+	worldRC
 	exits      []Gate
 	power      *powerCell
 	Torches    []Point
@@ -116,6 +117,8 @@ func regionLayout(seed uint64, compact, real bool, districts, tier int) World {
 	if !compact {
 		w.crownElite()
 		w.placePower()
+		hookPlaceNamedCaches(&w)
+		hookPlaceRecorder(&w)
 	}
 	if real {
 		w.tuneGuards()

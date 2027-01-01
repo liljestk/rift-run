@@ -34,6 +34,7 @@ type Drone struct {
 	retaliation int
 	phase       int
 	enemyStatus
+	droneRC
 }
 
 func spawnDrone(p Point, kind string) Drone {
@@ -70,10 +71,14 @@ func (r *Raid) damageDroneImpulse(i, dmg int, ix, iy float64, source *Pilot, awa
 func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awardKill, pierce bool) bool {
 	d := &r.Drones[i]
 	spec := specFor(d.Kind)
+	var blocked bool
+	if dmg, blocked = r.applyRCDroneDamage(i, d, dmg, source, pierce); blocked {
+		return false
+	}
 	if !pierce && dmg > 0 {
 		dmg = max(1, dmg-enemyArmor(d.Kind))
 	}
-	if d.Kind == leviathan {
+	if isGuardian(d.Kind) {
 		r.creditBoss(source, min(d.HP, dmg))
 	}
 	d.HP -= dmg
@@ -81,17 +86,7 @@ func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awar
 		d.VX += ix / spec.Mass
 		d.VY += iy / spec.Mass
 	}
-	if source != nil {
-		d.lastSeen = source.Point
-		d.memory = spec.MemoryTicks
-		if d.Neutral {
-			d.provoked = 180
-		} else {
-			d.attacker = source
-			d.retaliation = retaliationTicks
-			r.alertNearby(d.Point, source.Point, spec.AlertRadius)
-		}
-	}
+	r.provokeDrone(d, spec, source)
 	if d.HP > 0 {
 		return false
 	}
@@ -106,15 +101,31 @@ func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awar
 	if !awardKill {
 		source = nil
 	}
+	if source != nil {
+		hookRecordEnemyKill(source, kind)
+	}
 	r.onEnemyDestroyed(pos, kind, source)
 	return true
+}
+
+func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
+	if source == nil {
+		return
+	}
+	d.lastSeen, d.memory = source.Point, spec.MemoryTicks
+	if d.Neutral {
+		d.provoked = 180
+		return
+	}
+	d.attacker, d.retaliation = source, retaliationTicks
+	r.alertNearby(d.Point, source.Point, spec.AlertRadius)
 }
 
 // oreDropSpacing separates amber dropped by one wreck, in tiles.
 const oreDropSpacing = 1.4
 
 func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot) {
-	if kind == leviathan {
+	if isGuardian(kind) {
 		r.bossWreck(pos)
 		return
 	}
@@ -188,8 +199,8 @@ func (r *Raid) hunt() {
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		b := &r.Drones[i]
 		r.updateAttacker(b)
-		if b.Kind == leviathan {
-			r.stepBoss(b)
+		if isGuardian(b.Kind) {
+			hookStepGuardian(r, b)
 			continue
 		}
 		b.Lock = nil
@@ -226,6 +237,9 @@ func (r *Raid) hunt() {
 }
 
 func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {
+	if hookStepSupportEnemy(r, b, target, dist) {
+		return
+	}
 	switch b.Kind {
 	case "mite":
 		r.miteStep(b, target, dist)
@@ -237,7 +251,7 @@ func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {
 		r.diggerStep(b, target, dist)
 	case "striker":
 		r.strikerStep(b, target, dist)
-	case "sentry":
+	case "sentry", "shield_carrier", "repair_drone":
 		r.sentryStep(b, target, dist)
 	case "sniper":
 		r.sniperStep(b, target, dist)
@@ -276,15 +290,4 @@ func (r *Raid) acquire(b *Drone) (*Pilot, float64) {
 		}
 	}
 	return best, bestDist
-}
-
-func (w *World) clearLine(a, b Point) bool {
-	steps := int(math.Ceil(a.distance(b) * 1.5))
-	for i := 1; i < steps; i++ {
-		t := float64(i) / float64(steps)
-		if w.solid(a.X+(b.X-a.X)*t, a.Y+(b.Y-a.Y)*t) {
-			return false
-		}
-	}
-	return true
 }

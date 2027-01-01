@@ -48,7 +48,15 @@ func deploy(in Input, profile Profile) Pilot {
 	p := Pilot{Point: Point{spawnX, spawnY}, HP: baseHP, Status: "live"}
 	if in.Real {
 		p.permit = &profile.Career
+		p.skills = profile.Career.Skills
 		p.Grapple = in.Grapple && profile.Career.Hooks > 0 && p.canUse("hook")
+		if in.Gadget > 0 && in.Gadget <= gadgetSlots && profile.Career.Gadgets[in.Gadget-1] > 0 && p.canUse(gadgetKey(in.Gadget)) {
+			p.Gadget = in.Gadget
+			p.GadgetCharges = gadgetMaxCharges(in.Gadget)
+		}
+	} else if in.Gadget > 0 && in.Gadget <= gadgetSlots {
+		p.Gadget = in.Gadget
+		p.GadgetCharges = gadgetMaxCharges(in.Gadget)
 	}
 	p.equipStarter(in, profile)
 	if in.Mission >= 0 && in.Mission < len(contracts) {

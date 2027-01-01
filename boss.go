@@ -12,6 +12,10 @@ const (
 
 type BossHUD struct {
 	Point
+	Kind             string `json:",omitempty"`
+	Name             string `json:",omitempty"`
+	WeakPoint        *Point `json:",omitempty"`
+	WeakKind         string `json:",omitempty"`
 	HP, MaxHP, Phase int
 	State            string
 }
@@ -42,7 +46,7 @@ func (r *Raid) bossHUD() *BossHUD {
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		b := &r.Drones[i]
 		if b.Kind == leviathan {
-			return &BossHUD{b.Point, b.HP, b.MaxHP, b.bossPhase(), b.State}
+			return &BossHUD{Point: b.Point, Kind: leviathan, Name: "Leviathan", HP: b.HP, MaxHP: b.MaxHP, Phase: b.bossPhase(), State: b.State}
 		}
 	}
 	return nil

@@ -36,7 +36,9 @@
 }
 #board[data-tab="raid"] #raid,
 #board[data-tab="gear"] #armory,
-#board[data-tab="shop"] #shop {
+#board[data-tab="shop"] #shop,
+#board[data-tab="skills"] #skills-tab,
+#board[data-tab="journal"] #journal-tab {
   display: block;
 }
 #board #Mode {

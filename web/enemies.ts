@@ -1,4 +1,5 @@
 // High-DPI NPC renderer dispatch, world-space soft glow, laser locks and status bars.
+import { runEnemyDraw } from "./rc_hooks";
 import { drawBoss } from "./boss";
 import { scale } from "./art";
 import { ratio } from "./constants";
@@ -42,6 +43,10 @@ export type Drone = {
   Wet?: number;
   Chill?: number;
   Heat?: number;
+  ShieldHP?: number;
+  ShieldMax?: number;
+  ShieldAngle?: number;
+  RepairTarget?: number;
 };
 
 type Paint = CanvasRenderingContext2D;
@@ -143,6 +148,40 @@ export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
   }
 }
 
+function drawEnemyBody(c: Paint, bot: Drone, pose: EnemyPose, now: number) {
+  switch (bot.Kind) {
+    case "mite":
+      drawMiteHD(c, bot, now);
+      return;
+    case "striker":
+      drawStrikerHD(c, bot, now);
+      return;
+    case "sentry":
+      drawSentryHD(c, bot, now);
+      return;
+    case "walker":
+      drawWalkerHD(c, pose);
+      return;
+    case "leaper":
+      drawLeaperHD(c, bot, pose);
+      return;
+    case "sniper":
+      drawSniperHD(c, pose);
+      return;
+    case "colossus":
+      drawColossusHD(c, bot, pose);
+      return;
+    case "turret":
+      drawTurretHD(c, bot, pose);
+      return;
+    case "drifter":
+      drawDrifterHD(c, bot, now);
+      return;
+    default:
+      drawScoutHD(c, bot, now);
+  }
+}
+
 export function drawEnemyHD(
   c: Paint,
   bot: Drone,
@@ -157,6 +196,12 @@ export function drawEnemyHD(
     drawBoss(c, bot, now);
     return;
   }
+  if (runEnemyDraw(c, bot, pose, now)) {
+    if (bot.Kind !== "warden") {
+      drawStatusBar(c, bot, x, y, sz);
+    }
+    return;
+  }
   if (bot.Kind === "digger") {
     drawDiggerWorld(c, bot, pose, now);
     drawStatusBar(c, bot, x, y, sz);
@@ -168,38 +213,7 @@ export function drawEnemyHD(
   c.save();
   c.translate(x, y);
   c.scale(sz, sz);
-  switch (bot.Kind) {
-    case "mite":
-      drawMiteHD(c, bot, now);
-      break;
-    case "striker":
-      drawStrikerHD(c, bot, now);
-      break;
-    case "sentry":
-      drawSentryHD(c, bot, now);
-      break;
-    case "walker":
-      drawWalkerHD(c, pose);
-      break;
-    case "leaper":
-      drawLeaperHD(c, bot, pose);
-      break;
-    case "sniper":
-      drawSniperHD(c, pose);
-      break;
-    case "colossus":
-      drawColossusHD(c, bot, pose);
-      break;
-    case "turret":
-      drawTurretHD(c, bot, pose);
-      break;
-    case "drifter":
-      drawDrifterHD(c, bot, now);
-      break;
-    default:
-      drawScoutHD(c, bot, now);
-      break;
-  }
+  drawEnemyBody(c, bot, pose, now);
   c.restore();
   drawStatusBar(c, bot, x, y, sz);
 }

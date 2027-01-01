@@ -21,11 +21,15 @@ type catalogMessage struct {
 	Regions     []tierInfo
 	Elements    elementConfig
 	RouteXP     routeRates
+	Skills      []skillDef
+	Gadgets     []gadgetDef
+	Named       []namedDef
 }
 
 func gameCatalog() catalogMessage {
 	return catalogMessage{protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		content.Formats, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates()}
+		content.Formats, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
+		catalogSkills(), catalogGadgets(), catalogNamed()}
 }
 
 // Explicit projection keeps IP, legacy migration flags and custody data private.

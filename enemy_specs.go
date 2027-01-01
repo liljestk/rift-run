@@ -20,18 +20,21 @@ type enemySpec struct {
 var enemySpecs = loadEnemySpecs()
 
 var (
-	specMite      = enemySpecs["mite"]
-	specScout     = enemySpecs["scout"]
-	specLeaper    = enemySpecs["leaper"]
-	specWalker    = enemySpecs["walker"]
-	specDigger    = enemySpecs["digger"]
-	specSentry    = enemySpecs["sentry"]
-	specStriker   = enemySpecs["striker"]
-	specSniper    = enemySpecs["sniper"]
-	specTurret    = enemySpecs["turret"]
-	specColossus  = enemySpecs["colossus"]
-	specDrifter   = enemySpecs["drifter"]
-	specLeviathan = enemySpecs["leviathan"]
+	specMite          = enemySpecs["mite"]
+	specScout         = enemySpecs["scout"]
+	specLeaper        = enemySpecs["leaper"]
+	specWalker        = enemySpecs["walker"]
+	specDigger        = enemySpecs["digger"]
+	specSentry        = enemySpecs["sentry"]
+	specStriker       = enemySpecs["striker"]
+	specSniper        = enemySpecs["sniper"]
+	specTurret        = enemySpecs["turret"]
+	specColossus      = enemySpecs["colossus"]
+	specDrifter       = enemySpecs["drifter"]
+	specLeviathan     = enemySpecs["leviathan"]
+	specShieldCarrier = enemySpecs["shield_carrier"]
+	specRepairDrone   = enemySpecs["repair_drone"]
+	specWarden        = enemySpecs["warden"]
 )
 
 func loadEnemySpecs() map[string]enemySpec {
@@ -43,32 +46,6 @@ func loadEnemySpecs() map[string]enemySpec {
 }
 
 func specFor(kind string) enemySpec {
-	switch kind {
-	case "mite":
-		return specMite
-	case "scout":
-		return specScout
-	case "leaper":
-		return specLeaper
-	case "walker":
-		return specWalker
-	case "digger":
-		return specDigger
-	case "sentry":
-		return specSentry
-	case "striker":
-		return specStriker
-	case "sniper":
-		return specSniper
-	case "turret":
-		return specTurret
-	case "colossus":
-		return specColossus
-	case "drifter":
-		return specDrifter
-	case "leviathan":
-		return specLeviathan
-	}
 	if s, ok := enemySpecs[kind]; ok {
 		return s
 	}
