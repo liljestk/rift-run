@@ -117,8 +117,8 @@ func (r *Raid) snapshot(id string) frame {
 		}
 	}
 	shots, blasts := r.visibleShots(focus)
-	return frame{Case: r.caseMarker(), SectorID: r.SectorID, Entryways: r.Entryways, Surge: hookSurgeSnapshot(r), Anomaly: hookRaidAnomaly(r), DigHint: me.DigHint,
-		Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
+	return frame{Case: r.caseMarker(), SectorID: r.SectorID, Entryways: r.Entryways, Surge: hookSurgeSnapshot(r),
+		Anomaly: hookRaidAnomaly(r), DigHint: me.DigHint, Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
 		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
 		Boss: hookGuardianHUD(r), Signals: visibleSignalsFor(r, id, focus), Events: hookVisibleEvents(r),
 		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),
