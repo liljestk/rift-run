@@ -2,7 +2,9 @@
 import type { Point } from "./scene";
 
 export {
+  eligibleWeaponSlots,
   pickSpatialTarget,
+  readNavDirection,
   reticlePoint,
   stepSelectIndex,
   type Dir,
@@ -153,19 +155,10 @@ export function resetPadTracker(tracker: PadTracker) {
   tracker.squareUsed = false;
 }
 
-export function eligibleWeaponSlots(
-  backup: number,
-  bag: readonly number[] | null | undefined,
-  isLocked: (weaponId: number) => boolean,
-): number[] {
-  const slots = [0];
-  void backup;
-  (bag ?? []).forEach((id, i) => {
-    if (!isLocked(id)) {
-      slots.push(i + 1);
-    }
-  });
-  return slots;
+export function seedPadButtons(tracker: PadTracker, pad: PadLike) {
+  tracker.prevButtons = pad.buttons.map((_, i) => btnDown(pad, i));
+  tracker.squareDownAt = -1;
+  tracker.squareUsed = false;
 }
 
 function cycleSlot(slots: readonly number[], cur: number, delta: -1 | 1) {

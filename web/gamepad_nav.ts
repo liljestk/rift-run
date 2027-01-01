@@ -15,6 +15,7 @@ import {
 } from "./gamepad_dom";
 import {
   pickSpatialTarget,
+  readNavDirection,
   triggerThreshold,
   type Dir,
   type PadLike,
@@ -25,6 +26,7 @@ export type NavDeps = { onDrop: () => void; onMute: () => void };
 export type PadNav = {
   pollLobby: (pad: PadLike, now: number) => void;
   pollSpectate: (pad: PadLike) => void;
+  seedButtons: (pad: PadLike) => void;
   reset: () => void;
 };
 
@@ -38,27 +40,10 @@ type NavState = {
 
 const initialRepeatMs = 380;
 const repeatCadenceMs = 140;
-const navStickThreshold = 0.5;
 
 function btn(pad: PadLike, idx: number): boolean {
   const b = pad.buttons[idx];
   return Boolean(b && (b.pressed || b.value > triggerThreshold));
-}
-
-function readDirection(pad: PadLike): Dir | null {
-  if (btn(pad, 12) || (pad.axes[1] ?? 0) < -navStickThreshold) {
-    return "up";
-  }
-  if (btn(pad, 13) || (pad.axes[1] ?? 0) > navStickThreshold) {
-    return "down";
-  }
-  if (btn(pad, 14) || (pad.axes[0] ?? 0) < -navStickThreshold) {
-    return "left";
-  }
-  if (btn(pad, 15) || (pad.axes[0] ?? 0) > navStickThreshold) {
-    return "right";
-  }
-  return null;
 }
 
 function stopEdit(st: NavState) {
@@ -192,7 +177,7 @@ function stepDirection(
   scope: HTMLElement,
   list: HTMLElement[],
 ) {
-  const dir = readDirection(pad);
+  const dir = readNavDirection(pad, triggerThreshold);
   if (!dir) {
     st.lastDir = null;
     return;
@@ -235,6 +220,49 @@ function handleLobbyButtons(
   }
 }
 
+function pollSpectateState(st: NavState, pad: PadLike, onMute: () => void) {
+  const rising = (i: number) => btn(pad, i) && !st.prev[i];
+  if (rising(4) || rising(14)) {
+    watchStep(-1);
+  } else if (rising(5) || rising(15)) {
+    watchStep(1);
+  }
+  if (rising(0)) {
+    skipKillcam();
+  }
+  if (rising(1) || rising(9)) {
+    leaveRaid();
+  }
+  if (rising(8)) {
+    onMute();
+  }
+  st.prev = pad.buttons.map((_, i) => btn(pad, i));
+}
+
+function pollLobbyState(
+  st: NavState,
+  pad: PadLike,
+  now: number,
+  deps: NavDeps,
+) {
+  const rising = (i: number) => btn(pad, i) && !st.prev[i];
+  const scope = activeScope();
+  if (scope) {
+    const list = focusables(scope);
+    restoreFocus(st);
+    if (st.editing && !document.contains(st.editing)) {
+      stopEdit(st);
+    }
+    stepDirection(st, pad, now, scope, list);
+    handleLobbyButtons(st, rising, deps, scope, focusables(scope));
+    scrollLobbyPanel(pad.axes[3] ?? 0, scope.id === "p2p-dialog");
+  }
+  if (rising(8)) {
+    deps.onMute();
+  }
+  st.prev = pad.buttons.map((_, i) => btn(pad, i));
+}
+
 export function createPadNav(deps: NavDeps): PadNav {
   const st: NavState = {
     prev: [],
@@ -244,41 +272,15 @@ export function createPadNav(deps: NavDeps): PadNav {
     anchor: null,
   };
   return {
-    pollSpectate(pad: PadLike) {
-      const rising = (i: number) => btn(pad, i) && !st.prev[i];
-      if (rising(4) || rising(14)) {
-        watchStep(-1);
-      } else if (rising(5) || rising(15)) {
-        watchStep(1);
-      }
-      if (rising(0)) {
-        skipKillcam();
-      }
-      if (rising(1) || rising(9)) {
-        leaveRaid();
-      }
-      if (rising(8)) {
-        deps.onMute();
-      }
+    pollSpectate: (pad) => pollSpectateState(st, pad, deps.onMute),
+    pollLobby: (pad, now) => pollLobbyState(st, pad, now, deps),
+    seedButtons(pad: PadLike) {
       st.prev = pad.buttons.map((_, i) => btn(pad, i));
-    },
-    pollLobby(pad: PadLike, now: number) {
-      const rising = (i: number) => btn(pad, i) && !st.prev[i];
+      st.lastDir = readNavDirection(pad, triggerThreshold);
       const scope = activeScope();
       if (scope) {
-        const list = focusables(scope);
-        restoreFocus(st);
-        if (st.editing && !document.contains(st.editing)) {
-          stopEdit(st);
-        }
-        stepDirection(st, pad, now, scope, list);
-        handleLobbyButtons(st, rising, deps, scope, list);
-        scrollLobbyPanel(pad.axes[3] ?? 0, scope.id === "p2p-dialog");
+        currentFocus(st, scope, focusables(scope));
       }
-      if (rising(8)) {
-        deps.onMute();
-      }
-      st.prev = pad.buttons.map((_, i) => btn(pad, i));
     },
     reset() {
       stopEdit(st);

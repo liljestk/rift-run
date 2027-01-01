@@ -1,5 +1,5 @@
 // DOM focus discovery, anchor preservation across rebuilds, and <select> stepping for gamepad menus.
-import { stepSelectIndex, type Rect } from "./gamepad_map";
+import { isStandardPad, stepSelectIndex, type Rect } from "./gamepad_map";
 
 export type FocusAnchor = {
   id: string;
@@ -7,6 +7,7 @@ export type FocusAnchor = {
   radioIndex: number;
   ariaLabel: string;
   containerId: string;
+  containerIndex: number;
   index: number;
 };
 
@@ -79,20 +80,29 @@ export function captureAnchor(
   const radioName =
     el instanceof HTMLInputElement && el.type === "radio" ? el.name : "";
   const radioIndex = radioName
-    ? Array.from(
-        document.querySelectorAll<HTMLInputElement>(
-          `input[type="radio"][name="${radioName}"]`,
-        ),
-      ).indexOf(el as HTMLInputElement)
+    ? list
+        .filter(
+          (n): n is HTMLInputElement =>
+            n instanceof HTMLInputElement &&
+            n.type === "radio" &&
+            n.name === radioName,
+        )
+        .indexOf(el as HTMLInputElement)
     : -1;
   const holder = el.closest<HTMLElement>("[id]");
   const containerId = holder && holder !== el ? holder.id : "";
+  const containerIndex = containerId
+    ? list
+        .filter((n) => n.closest<HTMLElement>("[id]")?.id === containerId)
+        .indexOf(el)
+    : -1;
   return {
     id: el.id,
     radioName,
     radioIndex,
     ariaLabel: el.getAttribute("aria-label") ?? "",
     containerId,
+    containerIndex,
     index: list.indexOf(el),
   };
 }
@@ -131,7 +141,11 @@ export function findAnchorMatch(
       (el) => el.closest<HTMLElement>("[id]")?.id === anchor.containerId,
     );
     if (sameBox.length) {
-      return sameBox[0];
+      const ci = Math.max(
+        0,
+        Math.min(anchor.containerIndex, sameBox.length - 1),
+      );
+      return sameBox[ci];
     }
   }
   return list[Math.max(0, Math.min(anchor.index, list.length - 1))];
@@ -193,11 +207,24 @@ export function closeBackView(dialogOpen: boolean) {
   }
 }
 
+export function isTextInput(el: Element | null): boolean {
+  if (!el) {
+    return false;
+  }
+  if (el.tagName === "TEXTAREA") {
+    return true;
+  }
+  if (el.tagName === "INPUT") {
+    const t = (el as HTMLInputElement).type;
+    return !["radio", "checkbox", "button", "submit"].includes(t);
+  }
+  return false;
+}
+
 export function wirePadHandoff(isActive: () => boolean, onExit: () => void) {
   let anchor: { x: number; y: number } | null = null;
   window.addEventListener("keydown", (e) => {
-    const tag = document.activeElement?.tagName;
-    if (!e.repeat && tag !== "INPUT" && tag !== "TEXTAREA") {
+    if (!e.repeat && !isTextInput(document.activeElement)) {
       anchor = null;
       onExit();
     }
@@ -215,9 +242,42 @@ export function wirePadHandoff(isActive: () => boolean, onExit: () => void) {
     }
   });
   window.addEventListener("pointerdown", (e) => {
+    anchor = null;
     if (e.pointerType === "touch") {
-      anchor = null;
+      onExit();
+      document.body.classList.add("touch");
+    } else if (isActive()) {
       onExit();
     }
   });
+}
+
+export function readPads(): readonly (Gamepad | null)[] {
+  return typeof navigator !== "undefined" && navigator.getGamepads
+    ? (navigator.getGamepads() ?? [])
+    : [];
+}
+
+export function hasStandardPad(): boolean {
+  return Array.from(readPads()).some((p) => isStandardPad(p));
+}
+
+export function wirePadLifecycle(hooks: {
+  onConnect: (pad: Gamepad) => void;
+  onDisconnect: (pad: Gamepad) => void;
+  onBlur: () => void;
+  onFocus: () => void;
+  onVisibility: (hidden: boolean) => void;
+}) {
+  window.addEventListener("gamepadconnected", (e) =>
+    hooks.onConnect(e.gamepad),
+  );
+  window.addEventListener("gamepaddisconnected", (e) =>
+    hooks.onDisconnect(e.gamepad),
+  );
+  window.addEventListener("blur", hooks.onBlur);
+  window.addEventListener("focus", hooks.onFocus);
+  document.addEventListener("visibilitychange", () =>
+    hooks.onVisibility(document.hidden),
+  );
 }

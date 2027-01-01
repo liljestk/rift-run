@@ -60,6 +60,10 @@ export function viewport(
   const focus = f.Players[me.WatchID ?? ""] ?? me;
   const touch = document.body.classList.contains("touch");
   if (!touch) {
+    if (lastTranslate.has(view)) {
+      view.style.transform = "";
+      lastTranslate.delete(view);
+    }
     return { x: 0, y: 0, sx: w / camWidth, sy: h / camHeight, touch, focus };
   }
   const box = elementSize(view);

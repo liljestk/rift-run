@@ -1,4 +1,5 @@
 import { camTilesH, camTilesW } from "./art";
+import { isTextInput } from "./gamepad_dom";
 import type { PadIntent } from "./gamepad_map";
 import type { Point } from "./scene";
 
@@ -130,8 +131,7 @@ export function wireDesktopInput(opts: {
   onBlur: () => void;
 }) {
   window.onkeydown = (e) => {
-    const tag = document.activeElement?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || e.repeat) {
+    if (isTextInput(document.activeElement) || e.repeat) {
       return;
     }
     if (opts.onKeyDown(e.code)) {

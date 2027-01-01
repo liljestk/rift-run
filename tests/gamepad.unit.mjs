@@ -27,8 +27,11 @@ const {
   pollLivePad,
   resetPadTracker,
   reticlePoint,
+  seedPadButtons,
   stepSelectIndex,
 } = await import("../web/gamepad_map.ts");
+const { createHaptics, observePadRumble } =
+  await import("../web/gamepad_haptics.ts");
 
 const { padGlyphs, padLiveVisual, setPadLiveVisual } =
   await import("../web/gamepad_hud.ts");
@@ -410,6 +413,71 @@ test("stepSelectIndex skips disabled options and wraps cleanly", () => {
     stepSelectIndex([{ disabled: false }, { disabled: true }], 0, 1),
     0,
   );
+  assert.equal(
+    stepSelectIndex([{ disabled: true }, { disabled: false }], -1, -1),
+    1,
+  );
+});
+
+test("seedPadButtons suppresses held-button rising edges across mode transitions", () => {
+  const tracker = createPadTracker();
+  const held = makePad({ pressed: { 0: 1, 3: 1, 8: 1, 9: 1 } });
+  seedPadButtons(tracker, held);
+  const res = pollLivePad(held, tracker, makeInfo(), 50);
+  assert.equal(res.actions.toggleMap, false);
+  assert.equal(res.actions.toggleMute, false);
+  assert.equal(res.actions.disarmElement, false);
+  assert.equal(res.intent.Select, 0);
+});
+
+test("observePadRumble gates fire haptics on server Fired delta and ignores non-live transitions", () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = { hidden: false, hasFocus: () => true };
+  try {
+    const calls = [];
+    const pad = {
+      vibrationActuator: {
+        playEffect: (type, params) => {
+          calls.push({ type, ...params });
+          return Promise.resolve();
+        },
+      },
+    };
+    const st = createHaptics();
+    const base = {
+      Seed: 7,
+      ID: "me",
+      CompletedSites: 0,
+      Players: {
+        me: { Status: "live", HP: 100, Fall: 0, Fired: 2, Beam: null },
+      },
+    };
+    // Holding R2 with no new Fired shot (reloading / empty / cooling) must not rumble.
+    observePadRumble(st, pad, true, base, base);
+    assert.equal(calls.length, 0);
+    // Spawning from ready -> live with a different Seed/HP must not rumble.
+    const lobby = {
+      ...base,
+      Seed: 1,
+      Players: {
+        me: { Status: "ready", HP: 135, Fall: 0, Fired: 0, Beam: null },
+      },
+    };
+    observePadRumble(st, pad, false, base, lobby);
+    assert.equal(calls.length, 0);
+    // Server-confirmed Fired increment while live & same seed triggers fire rumble.
+    const shot = {
+      ...base,
+      Players: {
+        me: { Status: "live", HP: 100, Fall: 0, Fired: 3, Beam: null },
+      },
+    };
+    observePadRumble(st, pad, true, shot, base);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].duration, 55);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
 
 test("pickSpatialTarget picks nearest target in direction cone", () => {
