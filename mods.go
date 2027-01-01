@@ -127,6 +127,18 @@ func findOrAllocModCopy(c *career, kind string, itemID, owned int) (int, bool) {
 	return -1, false
 }
 
+func findModCopyByUID(copies [maxModCopies]moddedCopy, kind string, itemID int, wantUID string) int {
+	if wantUID == "" {
+		return -1
+	}
+	for i, mc := range copies {
+		if mc.Kind == kind && mc.ItemID == itemID && mc.UID == wantUID {
+			return i
+		}
+	}
+	return -1
+}
+
 func uidInUse(copies [maxModCopies]moddedCopy, uid string) bool {
 	for _, mc := range copies {
 		if mc.Kind != "" && mc.UID == uid {

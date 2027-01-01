@@ -9,12 +9,11 @@ type arsenal struct {
 	switched     int
 }
 
-func fieldMagazine(p *Pilot, id int) Magazine {
+func baseFieldMagazine(p *Pilot, id, clip int) Magazine {
 	t := tools[id]
-	if t.Clip == 0 {
+	if clip == 0 {
 		return Magazine{}
 	}
-	clip := hookWeaponModClip(p, t.Clip)
 	if p.canUse(weaponKey(id)) {
 		return Magazine{Loaded: clip, Reserve: clip * 3}
 	}
@@ -22,6 +21,10 @@ func fieldMagazine(p *Pilot, id int) Magazine {
 		return Magazine{Loaded: clip, Reserve: clip}
 	}
 	return Magazine{Loaded: clip, Reserve: 0}
+}
+
+func fieldMagazine(p *Pilot, id int) Magazine {
+	return baseFieldMagazine(p, id, hookWeaponModClip(p, tools[id].Clip))
 }
 
 func (p *Pilot) pack(id int, remaining *Magazine) {

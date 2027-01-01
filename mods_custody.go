@@ -49,20 +49,16 @@ func peekModCopies(c career, gear int, armor outfit) (*moddedCopy, [armorSlots]m
 }
 
 func checkoutModCopies(p *Profile, wMod *moddedCopy, aLin [armorSlots]moddedCopy, gear int, armor outfit) {
-	if physicalWeapon(gear) {
-		uid := ""
-		if wMod != nil {
-			uid = wMod.UID
-		}
-		if idx := findBestModCopyIdx(p.Career.ModCopies, "weapon", gear, uid); idx >= 0 {
+	if physicalWeapon(gear) && wMod != nil && wMod.UID != "" {
+		if idx := findModCopyByUID(p.Career.ModCopies, "weapon", gear, wMod.UID); idx >= 0 {
 			p.Career.ModCopies[idx] = moddedCopy{}
 		}
 	}
 	for slot, id := range armor {
-		if id <= 0 || id > len(armorShop) {
+		if id <= 0 || id > len(armorShop) || aLin[slot].UID == "" {
 			continue
 		}
-		if idx := findBestModCopyIdx(p.Career.ModCopies, "armor", id, aLin[slot].UID); idx >= 0 {
+		if idx := findModCopyByUID(p.Career.ModCopies, "armor", id, aLin[slot].UID); idx >= 0 {
 			p.Career.ModCopies[idx] = moddedCopy{}
 		}
 	}
@@ -79,12 +75,12 @@ func restoreModCopies(p *Profile, wMod *moddedCopy, aLin [armorSlots]moddedCopy)
 	}
 }
 
-func (p *Pilot) initDeployWeaponMod(in Input, c career) {
-	if !physicalWeapon(in.Gear) || !p.canUse(weaponKey(in.Gear)) {
+func (p *Pilot) initDeployWeaponMod(in Input, profile Profile) {
+	if !physicalWeapon(in.Gear) || !p.canUse(weaponKey(in.Gear)) || profile.Stash[in.Gear] <= 0 {
 		return
 	}
-	if idx := findBestModCopyIdx(c.ModCopies, "weapon", in.Gear, ""); idx >= 0 {
-		mc := c.ModCopies[idx]
+	if idx := findBestModCopyIdx(profile.Career.ModCopies, "weapon", in.Gear, ""); idx >= 0 {
+		mc := profile.Career.ModCopies[idx]
 		p.pilotM3.bagMods[0] = mc.Mods
 		p.pilotM3.bagUIDs[0] = mc.UID
 		p.pilotM3.weaponMods = mc.Mods

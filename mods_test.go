@@ -39,6 +39,7 @@ func TestWeaponMods(t *testing.T) {
 	verifyModNoiseAndWeakPoint(t)
 	verifyModFastAndHandgunIsolation(t)
 	verifyWeaponModsCustody(t)
+	verifyWeaponModRegressions(t)
 }
 
 func verifyModInstallRules(t *testing.T) {
@@ -150,6 +151,7 @@ func TestArmorLinings(t *testing.T) {
 	verifyLiningInstallAndWire(t)
 	verifyLiningResistanceEffects(t)
 	verifyArmorLiningsCustody(t)
+	verifyArmorLiningRegressions(t)
 }
 
 func verifyLiningInstallAndWire(t *testing.T) {

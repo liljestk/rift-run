@@ -181,6 +181,7 @@ func (r *Raid) takeCacheGear(p *Pilot, c Cache) bool {
 	// Only auto-equip the first find, and never interrupt a shot.
 	if p.input.Assist && !p.input.Pick && (p.input.Fire || len(p.Bag) > 1) {
 		p.Slot, p.Gear = slot, gear
+		p.syncActiveWeaponMods()
 	}
 	p.Finds++
 	return true

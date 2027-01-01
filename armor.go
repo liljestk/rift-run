@@ -193,6 +193,9 @@ func (p *Pilot) recoverPlate(c Cache) bool {
 		}
 		p.retirePlate(slot, "replaced")
 		p.copies.armor[slot] = c.ref
+	} else {
+		p.pilotM3.armorLinings[slot] = ""
+		p.pilotM3.armorUIDs[slot] = ""
 	}
 	p.Armor[slot] = c.Armor
 	p.Plates[slot] = c.Strength

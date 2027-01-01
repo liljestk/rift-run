@@ -118,7 +118,7 @@ func hasDeployAmmoFor(in Input, c career, gear int) bool {
 }
 
 func storeFieldWeaponInPack(r *Raid, p *Pilot, c Cache) bool {
-	mag := fieldMagazine(p, c.Gear)
+	mag := baseFieldMagazine(p, c.Gear, tools[c.Gear].Clip)
 	if c.Remaining != nil {
 		mag = *c.Remaining
 	}

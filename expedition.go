@@ -120,7 +120,6 @@ func (l *ledger) begin(key, id string, expected Profile, items reservation) (Pro
 	if err != nil {
 		return expected, err
 	}
-	checkoutModCopies(&next, items.WeaponMod, items.ArmorLinings, items.Gear, items.Armor)
 	return next, nil
 }
 

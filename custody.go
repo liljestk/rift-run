@@ -76,6 +76,8 @@ func (p *Pilot) takeWeapon(c Cache) {
 }
 
 func (p *Pilot) retirePlate(slot int, reason string) {
+	p.pilotM3.armorLinings[slot] = ""
+	p.pilotM3.armorUIDs[slot] = ""
 	if p.copies == nil || p.Armor[slot] == 0 {
 		return
 	}

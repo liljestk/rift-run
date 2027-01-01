@@ -53,7 +53,7 @@ func deploy(in Input, profile Profile) Pilot {
 		p.GadgetCharges = gadgetMaxCharges(in.Gadget)
 	}
 	if in.Real {
-		p.initDeployWeaponMod(in, profile.Career)
+		p.initDeployWeaponMod(in, profile)
 	}
 	p.equipStarter(in, profile)
 	if in.Mission >= 0 && in.Mission < len(contracts) {
