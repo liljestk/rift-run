@@ -1,0 +1,50 @@
+/* Quick alliance signal & dynamic event HUD accents. */
+#signal-hud {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 13%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+body:not(.live) #signal-hud {
+  display: none !important;
+}
+
+.signal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(7, 22, 34, 0.9);
+  border: 1px solid #6ef6ff;
+  color: #f2fbff;
+  font:
+    700 12px "Space Grotesk",
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.signal-chip[data-kind="danger"] {
+  border-color: #ff4f7b;
+}
+
+.signal-chip[data-kind="help"] {
+  border-color: #ffd166;
+}
+
+.signal-chip[data-kind="extract"] {
+  border-color: #7dffcb;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-chip {
+    transition: none;
+  }
+}

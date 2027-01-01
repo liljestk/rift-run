@@ -1,0 +1,233 @@
+// Budgeted encounter director: site cost caps, 96-hostile Frontier limit and deferred replenishment.
+package main
+
+import (
+	"math"
+	"slices"
+)
+
+const (
+	standardEncounterBudget = 10
+	fortifiedSiteBudget     = 24
+	maxOrdinaryHostiles     = 96
+	directorDrainBatch      = 4
+	directorPilotSafeRadius = 18.0
+)
+
+var enemyCosts = map[string]int{
+	"mite":           1,
+	"scout":          2,
+	"walker":         3,
+	"leaper":         3,
+	"digger":         4,
+	"sentry":         4,
+	"sniper":         5,
+	"repair_drone":   5,
+	"turret":         5,
+	"striker":        6,
+	"shield_carrier": 6,
+	"colossus":       12,
+}
+
+func init() {
+	hookStepDirector = stepDirector
+}
+
+func enemyBudgetCost(kind string, elite bool) int {
+	cost := enemyCosts[kind]
+	if elite {
+		return cost * 2
+	}
+	return cost
+}
+
+func isOrdinaryKind(kind string) bool {
+	return !specFor(kind).Neutral && !isGuardian(kind)
+}
+
+func isOrdinaryHostile(d Drone) bool {
+	return !d.Neutral && !isGuardian(d.Kind)
+}
+
+func ordinaryHostileCount(drones []Drone) int {
+	total := 0
+	for _, d := range drones {
+		if isOrdinaryHostile(d) {
+			total++
+		}
+	}
+	return total
+}
+
+func tierAllowsKind(real bool, tier int, kind string) bool {
+	if !real || tier >= depths {
+		return !isGuardian(kind)
+	}
+	switch kind {
+	case "mite", "scout", "walker", "leaper", "digger", "drifter":
+		return true
+	case "sentry", "shield_carrier", "repair_drone":
+		return tier >= mines
+	default:
+		return false
+	}
+}
+
+func (w *World) nextDroneID() int {
+	best := 0
+	for _, d := range w.Drones {
+		if d.ID > best {
+			best = d.ID
+		}
+	}
+	return best + 1
+}
+
+func (w *World) prepareEnemy(p Point, kind, zone string) (Drone, bool) {
+	if zone != "approach" && w.quietRoad(p) {
+		return Drone{}, false
+	}
+	if p.X < 4 || p.X >= float64(w.W-4) || p.Y < 4 || p.Y >= float64(w.H-4) {
+		return Drone{}, false
+	}
+	if kind != "digger" && w.solid(p.X, p.Y) {
+		return Drone{}, false
+	}
+	d := spawnDrone(p, kind)
+	if kind == "shield_carrier" {
+		h := hullFor(&d)
+		d.Y = math.Floor(d.Y) + 1 - h.sole
+		d.Grounded = true
+		if !w.clearEnemy(&d, h) {
+			return Drone{}, false
+		}
+	}
+	if !w.placeEnemy(&d) || (!w.Compact && w.nearSpawn(d.Point)) {
+		return Drone{}, false
+	}
+	d.zone = zone
+	return d, true
+}
+
+func (w *World) trySpawnBudgeted(p Point, kind, zone string, budget *int) bool {
+	cost := enemyBudgetCost(kind, false)
+	if budget != nil && cost > *budget {
+		return false
+	}
+	d, ok := w.prepareEnemy(p, kind, zone)
+	if !ok {
+		return false
+	}
+	if isOrdinaryKind(kind) && ordinaryHostileCount(w.Drones) >= maxOrdinaryHostiles {
+		w.deferred = append(w.deferred, queuedEncounter{at: d.Point, kind: kind, zone: zone, budget: cost})
+		if budget != nil {
+			*budget -= cost
+		}
+		return true
+	}
+	d.ID = w.nextDroneID()
+	w.Drones = append(w.Drones, d)
+	if budget != nil {
+		*budget -= cost
+	}
+	return true
+}
+
+func (r *Raid) nearLivePilot(at Point, radius float64) bool {
+	for _, p := range r.Players {
+		if p.Status == "live" && p.HP > 0 && p.distance(at) < radius {
+			return true
+		}
+	}
+	return false
+}
+
+func stepDirector(r *Raid) {
+	if len(r.deferred) == 0 {
+		return
+	}
+	active := ordinaryHostileCount(r.Drones)
+	if active >= maxOrdinaryHostiles {
+		return
+	}
+	drained := 0
+	keep := r.deferred[:0]
+	for idx, q := range r.deferred {
+		if active >= maxOrdinaryHostiles || drained >= directorDrainBatch {
+			keep = append(keep, r.deferred[idx:]...)
+			break
+		}
+		if (q.zone != "approach" && r.quietRoad(q.at)) || (!r.Compact && r.nearSpawn(q.at)) || !tierAllowsKind(r.Real, r.Tier, q.kind) {
+			continue
+		}
+		if r.nearLivePilot(q.at, directorPilotSafeRadius) {
+			keep = append(keep, q)
+			continue
+		}
+		d, ok := r.prepareEnemy(q.at, q.kind, q.zone)
+		if !ok {
+			continue
+		}
+		d.ID = r.nextDroneID()
+		r.Drones = append(r.Drones, d)
+		active++
+		drained++
+	}
+	r.deferred = keep
+}
+
+type squadEntry struct {
+	dx, dy float64
+	kind   string
+	ground bool
+}
+
+func (r *Raid) spawnDirectorSquad(center Point, entries []squadEntry, zone string, budget int) int {
+	rem := budget
+	placed := 0
+	for _, e := range entries {
+		if !tierAllowsKind(r.Real, r.Tier, e.kind) {
+			continue
+		}
+		pt := Point{center.X + e.dx, center.Y + e.dy}
+		if e.ground {
+			spot, ok := r.groundSpot(pt.X, pt.Y)
+			if !ok {
+				continue
+			}
+			pt = spot
+		}
+		if r.trySpawnBudgeted(pt, e.kind, zone, &rem) {
+			placed++
+		}
+	}
+	return placed
+}
+
+func filterDeferredTier(deferred []queuedEncounter, real bool, tier int) []queuedEncounter {
+	if !real || tier >= depths {
+		return deferred
+	}
+	if tier == foothills {
+		return nil
+	}
+	return slices.DeleteFunc(deferred, func(q queuedEncounter) bool {
+		return !tierAllowsKind(real, tier, q.kind)
+	})
+}
+
+func eventEscortEntries(kind string, real bool, tier int) []squadEntry {
+	if kind == eventExposedVault {
+		if real && tier == foothills {
+			return []squadEntry{{-4, 0, "digger", false}, {4, 0, "digger", false}}
+		}
+		return []squadEntry{{-4, 0, "digger", false}, {3, -2, "sentry", false}, {0, -2, "scout", false}}
+	}
+	if real && tier == foothills {
+		return []squadEntry{{-4, -1, "walker", true}, {4, -1, "leaper", true}, {-3, -8, "scout", false}, {3, -8, "scout", false}}
+	}
+	if real && tier == mines {
+		return []squadEntry{{-3, -1, "shield_carrier", true}, {4, -9, "sentry", false}}
+	}
+	return []squadEntry{{-4, -9, "striker", false}, {4, -8, "sentry", false}}
+}

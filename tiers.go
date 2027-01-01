@@ -141,37 +141,49 @@ func (w World) rewardGrade(grade int) int {
 	return min(grade, (w.Tier-1)*2)
 }
 
-// Foothills has a single light guard per site. Mines keeps base pairs plus
-// underground gallery/buried guards. The named bounty stays even when its squad drops.
+// Foothills has a single light guard per site and excludes support units.
+// Mines keeps base pairs (with Shield Carrier and Repair Drone) plus underground
+// gallery/buried guards. The named bounty stays even when its squad drops.
 func (w *World) tuneGuards() {
 	if w.Tier == depths {
 		return
 	}
+	w.deferred = filterDeferredTier(w.deferred, w.Real, w.Tier)
 	count := map[int]int{}
 	deep := map[int]int{}
 	w.Drones = slices.DeleteFunc(w.Drones, func(d Drone) bool {
-		if d.zone == "approach" || d.Neutral || d.Elite != "" {
-			return false
-		}
-		if isGuardian(d.Kind) {
-			return true
-		}
-		group := int(d.X) / district
-		if w.Tier == mines && !w.wet(d.Point) && (d.zone == "buried" || (d.zone == "loot" && d.Y > roadY+40)) && deep[group] < 2 {
-			deep[group]++
-			return false
-		}
-		if d.zone != "base" || count[group] >= (w.Tier-1)*2 {
-			return true
-		}
-		count[group]++
-		return false
+		return w.dropTierGuard(d, count, deep)
 	})
 	w.lightGuards()
+}
+
+func (w *World) dropTierGuard(d Drone, count, deep map[int]int) bool {
+	if d.zone == "approach" || d.Neutral || d.Elite != "" {
+		return false
+	}
+	if isGuardian(d.Kind) || w.Tier == foothills {
+		return true
+	}
+	group := int(d.X) / district
+	if !w.wet(d.Point) && (d.zone == "buried" || (d.zone == "loot" && d.Y > roadY+40)) && deep[group] < 2 {
+		deep[group]++
+		return false
+	}
+	if d.zone != "base" {
+		return true
+	}
+	if d.Kind != "shield_carrier" && d.Kind != "repair_drone" && count[group] >= 2 {
+		return true
+	}
+	count[group]++
+	return false
 }
 func (w *World) lightGuards() {
 	for i, d := range w.Drones {
 		if d.Neutral || d.zone == "approach" {
+			continue
+		}
+		if w.Tier == mines && d.Elite == "" && (d.Kind == "shield_carrier" || d.Kind == "repair_drone") {
 			continue
 		}
 		kind := "walker"
@@ -193,4 +205,52 @@ func (w *World) lightGuards() {
 	if w.Compact && len(w.Drones) < 2 {
 		w.addEnemy(Point{172, 90}, "scout", "vault")
 	}
+}
+
+func (w World) eventCacheGrade(rng *rand.Rand, kind string) int {
+	if w.Real && w.Tier == foothills {
+		return 0
+	}
+	if w.Real && w.Tier == mines {
+		if rng.IntN(100) < 30 {
+			return 2
+		}
+		return 1
+	}
+	if kind == eventExposedVault {
+		if rng.IntN(100) < 25 {
+			return 4
+		}
+		return 3
+	}
+	if rng.IntN(100) < 40 {
+		return 3
+	}
+	return 2
+}
+
+func (w World) eventCacheParts(kind string) parts {
+	if w.Real && w.Tier == foothills {
+		return parts{Scrap: 1}
+	}
+	if kind == eventExposedVault {
+		if !w.Real || w.Tier >= depths {
+			return parts{Alloy: 1}
+		}
+		return parts{Circuits: 1}
+	}
+	return parts{Scrap: 1, Circuits: 1}
+}
+
+func (w World) escapedEliteKind(rng *rand.Rand) string {
+	if w.Real && w.Tier == foothills {
+		return "walker"
+	}
+	if w.Real && w.Tier == mines {
+		return "sentry"
+	}
+	if rng.IntN(2) == 0 {
+		return "colossus"
+	}
+	return "striker"
 }

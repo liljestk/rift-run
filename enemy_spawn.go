@@ -1,4 +1,4 @@
-// Deterministic zoned enemy and NPC placement: quiet expanses, packs, snipers, colossi and drifters.
+// Deterministic zoned enemy and NPC placement: budgeted garrisons, packs, snipers, colossi and drifters.
 package main
 
 import (
@@ -14,18 +14,22 @@ const (
 
 func (w *World) populateEnemies(rng *rand.Rand) {
 	w.Drones = nil
-	for _, s := range w.Sites {
-		if s.Base {
-			w.spawnBaseGarrison(rng, s)
-		}
-	}
-	w.spawnLootGuards(rng)
-	w.spawnWanderers(rng)
+	w.deferred = nil
 	if w.Real && !w.Compact {
 		for i := range w.Chart {
 			w.addEnemy(Point{float64(i*district + exitX + scoutOffset), roadY - 3}, "scout", "approach")
 		}
 	}
+	startTpl := rng.IntN(3)
+	baseIdx := 0
+	for _, s := range w.Sites {
+		if s.Base {
+			w.spawnBaseGarrison(s, (startTpl+baseIdx)%3)
+			baseIdx++
+		}
+	}
+	w.spawnLootGuards(rng)
+	w.spawnWanderers(rng)
 	hookSpawnGuardian(w)
 }
 
@@ -58,57 +62,54 @@ func (w *World) groundSpot(cx, cy float64) (Point, bool) {
 }
 
 func (w *World) addEnemy(p Point, kind, zone string) {
-	if zone != "approach" && w.quietRoad(p) {
-		return
-	}
-	if p.X < 4 || p.X >= float64(w.W-4) || p.Y < 4 || p.Y >= float64(w.H-4) {
-		return
-	}
-	if kind != "digger" && w.solid(p.X, p.Y) {
-		return
-	}
-	d := spawnDrone(p, kind)
-	if !w.placeEnemy(&d) || (!w.Compact && w.nearSpawn(d.Point)) {
-		return
-	}
-	d.ID = len(w.Drones) + 1
-	d.zone = zone
-	w.Drones = append(w.Drones, d)
+	w.trySpawnBudgeted(p, kind, zone, nil)
 }
 
-func (w *World) spawnMitePack(rng *rand.Rand, center Point, zone string) {
+func (w *World) spawnMitePack(rng *rand.Rand, center Point, zone string, budget *int) {
 	count := 2 + rng.IntN(2)
 	for i := range count {
 		off := Point{center.X + float64(i-1)*2.4, center.Y - float64(i%2)*1.5}
 		if w.nearSpawn(off) {
 			continue
 		}
-		w.addEnemy(off, "mite", zone)
+		w.trySpawnBudgeted(off, "mite", zone, budget)
 	}
 }
 
-func (w *World) spawnBaseGarrison(rng *rand.Rand, s Site) {
-	for _, dx := range []float64{-20, 20} {
-		if spot, ok := w.groundSpot(s.X+dx, s.Y-2); ok {
-			w.addEnemy(spot, "turret", "base")
-		}
+func (w *World) spawnBaseGarrison(s Site, template int) {
+	budget := fortifiedSiteBudget
+	switch template {
+	case 0:
+		w.spawnGroundUnit(s.X+9, s.Y-2, "colossus", "base", &budget)
+		w.spawnGroundUnit(s.X-20, s.Y-2, "turret", "base", &budget)
+		w.trySpawnBudgeted(Point{s.X + 5, s.Y - 12}, "repair_drone", "base", &budget)
+		w.trySpawnBudgeted(Point{s.X - 12, s.Y - 12}, "scout", "base", &budget)
+	case 1:
+		w.spawnGroundUnit(s.X+9, s.Y-2, "walker", "base", &budget)
+		w.spawnGroundUnit(s.X-6, s.Y-2, "shield_carrier", "base", &budget)
+		w.trySpawnBudgeted(Point{s.X + 4, s.Y - 11}, "repair_drone", "base", &budget)
+		w.spawnGroundUnit(s.X+20, s.Y-2, "turret", "base", &budget)
+		w.spawnRoofSniper(s, &budget)
+	default:
+		w.trySpawnBudgeted(Point{s.X - 12, s.Y - 12}, "striker", "base", &budget)
+		w.trySpawnBudgeted(Point{s.X + 12, s.Y - 11}, "sentry", "base", &budget)
+		w.spawnGroundUnit(s.X-6, s.Y-2, "shield_carrier", "base", &budget)
+		w.spawnRoofSniper(s, &budget)
+		w.spawnGroundUnit(s.X+9, s.Y-2, "leaper", "base", &budget)
 	}
-	w.addEnemy(Point{s.X - 12, s.Y - 12}, "striker", "base")
-	w.addEnemy(Point{s.X + 12, s.Y - 11}, "sentry", "base")
-	if spot, ok := w.groundSpot(s.X-6, s.Y-2); ok {
-		w.addEnemy(spot, "walker", "base")
+}
+
+func (w *World) spawnGroundUnit(x, y float64, kind, zone string, budget *int) {
+	if spot, ok := w.groundSpot(x, y); ok {
+		w.trySpawnBudgeted(spot, kind, zone, budget)
 	}
-	if spot, ok := w.groundSpot(s.X+9, s.Y-2); ok {
-		kind := "leaper"
-		if rng.IntN(2) == 0 {
-			kind = "colossus"
-		}
-		w.addEnemy(spot, kind, "base")
-	}
+}
+
+func (w *World) spawnRoofSniper(s Site, budget *int) {
 	if spot, ok := w.groundSpot(s.X-14, s.Y-21); ok {
-		w.addEnemy(spot, "sniper", "base")
+		w.trySpawnBudgeted(spot, "sniper", "base", budget)
 	} else if spot, ok := w.groundSpot(s.X+15, s.Y-21); ok {
-		w.addEnemy(spot, "sniper", "base")
+		w.trySpawnBudgeted(spot, "sniper", "base", budget)
 	}
 }
 
@@ -119,7 +120,8 @@ func (w *World) spawnLootGuards(rng *rand.Rand) {
 		}
 		if w.solid(c.X, c.Y) {
 			if !w.nearDrone(c.Point, 24) {
-				w.addEnemy(Point{c.X + float64(rng.IntN(9)-4), c.Y + 3}, "digger", "buried")
+				budget := standardEncounterBudget
+				w.trySpawnBudgeted(Point{c.X + float64(rng.IntN(9)-4), c.Y + 3}, "digger", "buried", &budget)
 			}
 			continue
 		}
@@ -131,6 +133,7 @@ func (w *World) spawnLootGuards(rng *rand.Rand) {
 }
 
 func (w *World) spawnCacheSquad(rng *rand.Rand, at Point) {
+	budget := standardEncounterBudget
 	if spot, ok := w.groundSpot(at.X-4, at.Y-1); ok {
 		roll := rng.IntN(4)
 		kind := "walker"
@@ -139,23 +142,26 @@ func (w *World) spawnCacheSquad(rng *rand.Rand, at Point) {
 		} else if roll == 1 {
 			kind = "sniper"
 		}
-		w.addEnemy(spot, kind, "loot")
+		w.trySpawnBudgeted(spot, kind, "loot", &budget)
 	}
 	if rng.IntN(3) == 0 {
 		if spot, ok := w.groundSpot(at.X+5, at.Y-1); ok {
-			w.addEnemy(spot, "turret", "loot")
-			return
+			if w.trySpawnBudgeted(spot, "turret", "loot", &budget) {
+				return
+			}
 		}
 	}
 	if rng.IntN(4) == 0 {
-		w.spawnMitePack(rng, Point{at.X + 3, at.Y - 7}, "loot")
+		w.spawnMitePack(rng, Point{at.X + 3, at.Y - 7}, "loot", &budget)
 		return
 	}
 	flyer := "scout"
-	if rng.IntN(3) == 0 {
+	if rng.IntN(3) == 0 && budget >= enemyBudgetCost("striker", false) {
 		flyer = "striker"
+	} else if rng.IntN(2) == 0 && budget >= enemyBudgetCost("sentry", false) {
+		flyer = "sentry"
 	}
-	w.addEnemy(Point{at.X + 3, at.Y - 9}, flyer, "loot")
+	w.trySpawnBudgeted(Point{at.X + 3, at.Y - 9}, flyer, "loot", &budget)
 }
 
 func (w *World) spawnWanderers(rng *rand.Rand) {
@@ -178,6 +184,7 @@ func (w *World) spawnWanderers(rng *rand.Rand) {
 }
 
 func (w *World) spawnLoneWanderer(rng *rand.Rand, pt Point) {
+	budget := standardEncounterBudget
 	if spot, ok := w.groundSpot(pt.X, pt.Y); ok && rng.IntN(2) == 0 {
 		roll := rng.IntN(5)
 		kind := "walker"
@@ -186,21 +193,21 @@ func (w *World) spawnLoneWanderer(rng *rand.Rand, pt Point) {
 		} else if roll == 2 {
 			kind = "sniper"
 		}
-		w.addEnemy(spot, kind, "wander")
+		w.trySpawnBudgeted(spot, kind, "wander", &budget)
 		return
 	}
 	if w.solid(pt.X, pt.Y) && rng.IntN(3) == 0 {
-		w.addEnemy(pt, "digger", "wander")
+		w.trySpawnBudgeted(pt, "digger", "wander", &budget)
 		return
 	}
 	if !w.solid(pt.X, pt.Y) {
 		roll := rng.IntN(4)
 		if roll == 0 {
-			w.addEnemy(pt, "drifter", "ambient")
+			w.trySpawnBudgeted(pt, "drifter", "ambient", nil)
 		} else if roll == 1 {
-			w.spawnMitePack(rng, pt, "wander")
+			w.spawnMitePack(rng, pt, "wander", &budget)
 		} else {
-			w.addEnemy(pt, "scout", "wander")
+			w.trySpawnBudgeted(pt, "scout", "wander", &budget)
 		}
 	}
 }

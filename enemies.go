@@ -44,7 +44,7 @@ func spawnDrone(p Point, kind string) Drone {
 		facing = -1.0
 	}
 	id := int(math.Abs(p.X)*31+math.Abs(p.Y)*97) + 1
-	return Drone{
+	d := Drone{
 		Point:   p,
 		ID:      id,
 		home:    p,
@@ -58,6 +58,8 @@ func spawnDrone(p Point, kind string) Drone {
 		Facing:  facing,
 		phase:   int(math.Abs(p.X)*3+math.Abs(p.Y)) % 60,
 	}
+	initSupportDrone(&d)
+	return d
 }
 
 func (r *Raid) damageDrone(i, dmg int, source *Pilot) bool {
@@ -90,10 +92,11 @@ func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awar
 	if d.HP > 0 {
 		return false
 	}
-	pos, kind, elite := d.Point, d.Kind, d.Elite != ""
+	pos, kind, zone, elite := d.Point, d.Kind, d.zone, d.Elite != ""
 	r.Drones = slices.Delete(r.Drones, i, i+1)
 	if elite {
 		r.creditElite(pos, source)
+		r.onEliteKilled(pos, zone)
 		if source != nil && source.Status == "live" && source.HP > 0 {
 			source.record.EliteKills++
 		}
