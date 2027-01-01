@@ -97,7 +97,7 @@ export function backdrop(c: Paint, f: Frame, wall: CanvasPattern) {
 }
 
 // Call inside the rock clip: deeper rock darkens, topsoil and ore glints.
-export function strata(c: Paint, f: Frame) {
+export function strata(c: Paint, f: Frame, world?: Frame) {
   const depth = f.Depth;
   if (!depth) {
     return;
@@ -115,27 +115,42 @@ export function strata(c: Paint, f: Frame) {
     c.fillStyle = tint;
     c.fillRect(0, Math.max(0, top), width, height);
   }
-  topsoil(c, f, depth, tone);
+  topsoil(c, f, depth, tone, world);
   glints(c, f, tone);
 }
 
 function isSoil(row: string, above: string, mat: string, x: number) {
-  return row[x] === "#" && above[x] === "." && mat[x] !== "a" && mat[x] !== "b";
+  return (
+    x >= 0 &&
+    x < row.length &&
+    row[x] === "#" &&
+    above[x] === "." &&
+    mat[x] !== "a" &&
+    mat[x] !== "b"
+  );
 }
 
-function soilRuns(f: Frame, limit: number) {
+function soilRuns(f: Frame, limit: number, world?: Frame, extraUp = 0) {
   const runs: [number, number, number][] = [];
-  for (let y = 1; y < limit; y++) {
-    const row = f.Rows[y];
-    const above = f.Rows[y - 1];
-    const mat = f.Materials[y];
-    for (let x = 0; x < row.length;) {
-      if (!isSoil(row, above, mat, x)) {
+  const src = world ?? f;
+  const dx = f.Origin.X - src.Origin.X;
+  const dy = f.Origin.Y - src.Origin.Y;
+  const wLen = f.Rows[0]?.length ?? 0;
+  for (let y = -extraUp; y < limit; y++) {
+    const sy = y + dy;
+    const row = src.Rows[sy];
+    const above = src.Rows[sy - 1];
+    const mat = src.Materials[sy];
+    if (!row || !above || !mat) {
+      continue;
+    }
+    for (let x = 0; x < wLen;) {
+      if (!isSoil(row, above, mat, x + dx)) {
         x++;
         continue;
       }
       const start = x;
-      while (x < row.length && isSoil(row, above, mat, x)) {
+      while (x < wLen && isSoil(row, above, mat, x + dx)) {
         x++;
       }
       runs.push([start * scale, (y + 1) * scale, (x - start) * scale]);
@@ -144,7 +159,13 @@ function soilRuns(f: Frame, limit: number) {
   return runs;
 }
 
-function topsoil(c: Paint, f: Frame, depth: DepthConfig, tone: DepthTone) {
+function topsoil(
+  c: Paint,
+  f: Frame,
+  depth: DepthConfig,
+  tone: DepthTone,
+  world?: Frame,
+) {
   const rows = depth.Lighting.SoilDepth;
   if (rows <= 0) {
     return;
@@ -154,6 +175,8 @@ function topsoil(c: Paint, f: Frame, depth: DepthConfig, tone: DepthTone) {
   const runs = soilRuns(
     f,
     Math.min(f.Rows.length, depth.CavernLine - f.Origin.Y),
+    world,
+    world ? rows : 0,
   );
   if (!runs.length) {
     return;

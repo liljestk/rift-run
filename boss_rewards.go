@@ -57,7 +57,7 @@ func (r *Raid) bossWreckKind(at Point, kind string) {
 		r.bossShare(r.Players[id], float64(r.bossDamage[id])/float64(total), id == top, rng)
 	}
 	r.bossDamage = nil
-	r.flash(at, 15)
+	r.emitBlast(at, 15, "metal")
 	wreckGear := hookGuardianWreckWeapon(r, rng)
 	if wreckGear <= 0 {
 		wreckGear = r.bossGear(4, rng)
@@ -109,6 +109,9 @@ func (r *Raid) bossShare(p *Pilot, share float64, top bool, rng *rand.Rand) {
 		grade = 4
 	} else if share >= .2 {
 		grade = 3
+	}
+	if r.Real && p.permit != nil && grade < 4 && rng.IntN(100) < pilotLevelBonus(p.permit.level(), r.Tier) {
+		grade++
 	}
 	gear := r.bossGear(grade, rng)
 	if p.packSize() < bagLimit {

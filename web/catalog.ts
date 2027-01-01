@@ -21,7 +21,7 @@ export type Catalog = {
   };
   RealTier?: number;
   Repeats?: number;
-  Formats: { Name: string; Seconds: number }[];
+  Formats: { Name: string; Seconds: number; RealSeconds?: number }[];
   Contracts: {
     Name: string;
     Goal: string;

@@ -11,13 +11,14 @@ Live pilots and spectators occupy places. Empty rooms release their worlds, and 
 
 | Format | Default length | Minimum remaining at admission | Pilots per room |
 |---|---:|---:|---:|
-| Frontier | 7 minutes | 5 minutes | 10 |
+| Frontier (Fast / Real) | 12 minutes / 25 minutes | 9 minutes / 20 minutes | 10 |
 | Vault Run | 90 seconds | 75 seconds | 6 |
 
 Shorter server overrides scale the minimum remaining time proportionally, rounded up to seconds.
-A new Frontier has 4, 6 or 8
-districts of 640 × 450 tiles for estimated populations of 1–4, 5–8 or 9–10. Use the highest
-peak among compatible active rooms and the last closed room, defaulting to four districts.
+A new Frontier has 6 or 8
+districts of 640 × 900 tiles (`3,840 × 900` default for 1–8 pilots, `5,120 × 900` for 9–10 pilots), pinning surface
+biome valley shapers (`world_shapes.go`) to `surfaceBaseline = 450` while filling solid bedrock down to `900`. Use the highest
+peak among compatible active rooms and the last closed room, defaulting to six districts.
 Active worlds never resize. Each district starts with a shelter route, a gate or lift and a base farther east.
 Overflow spawns have their own ledges and starter caches. Vault Run spans 360 × 170 tiles. Opposing spawns
 flank a central cache guarded by drones. Its two exits are at the edges.
@@ -55,7 +56,8 @@ declare a finds, kills or cores fallback. content/campaign.json, content/caves.j
   Only disturbed material enters the bounded work queue. Settling costs at most 1,400 updates per tick.
   Airborne flakes are a separate visual effect.
 - rooms.go owns deployments and simulations. The hub applies storage results between ticks. snapshot.go crops the view
-  to 160 × 90 tiles, sends nearby objects and players and reports the total active count for that room.
+  to 172 × 98 tiles (8-tile overscan margin around the 156 × 87.75 camera), sends nearby objects and players and reports the total active count for that room.
+  `main.go` allows one pipelined replaceable `"raid"` snapshot in flight before skipping frames under backpressure, avoiding 1-frame WS deflate hitches.
 - protocol.go, commands.go and web/protocol.ts share protocol v2 across native and offline hosts.
   Clients send bounded join, move, workshop, shop and watch commands (throttling aim-only movement to server cadence).
   Per-tick server input coalescing collapses bursts of movement updates while preserving discrete commands and short action pulses.
@@ -74,10 +76,15 @@ declare a finds, kills or cores fallback. content/campaign.json, content/caves.j
   recovery_exit.go rechecks starting routes every second. If none still reach a standard gate, it opens a recovery
   beacon on a safe pad and moves it if that pad is destroyed. Auxiliary exits need line of sight and never count
   toward last-gate protection. web/exits.ts only labels state. The server decides extraction range.
-- caves.go and caves_config.go generate the winding Frontier cave network from content/caves.json on an independent
-  RNG stream (106). All carving stays below `roadY + cavernOffset` and preserves buried ore and caches, so surface
-  routes and traversal validation never shift. Each district carves winding worm tunnels, pockets with wall torches,
-  tunnel-side ore and an enclosed brick cabin with amber and torches, tuned per biome (`radiusBonus`, `pocketTorches`).
+- caves.go, caves_config.go and underground_explore.go generate a four-stratum Terraria-style Frontier underground
+  from content/caves.json on independent RNG streams (below `roadY + cavernOffset = 262`, preserving buried ore, caches,
+  and all validated surface routes): Stratum 1 Surface (`0..262`, valleys pinned to `450`), Stratum 2 Upper Caves
+  (`262..490`, 6 winding worm tunnels per district, natural rock springs, ore seams, and up to 2 timber-framed cabins),
+  Stratum 3 Deep Caverns (`490..700`, vaulted cavern halls with stalactites, pillars, subterranean lakes with air-pocket
+  caches, and Deep Emergency Lifts — 1 per 2 districts at `Y ~ 566..594` with IDs `100+idx` wired into `exits.go` with
+  stratum-aware `nearest()` routing so surface pilots never route downward through rock), and Stratum 4 Abyssal / Magma
+  Core (`700..892`, natural sunken basalt lava lakes, obsidian bridges, buried Alloy/Ore seams and sealed Ancient Deep
+  Vaults in Fast and Real Depths; cool flooded chambers with Scrap/Circuits and zero lava/Alloy in Real Foothills/Mines).
   The catalog sends the resolved depth line, lighting parameters and biome palettes as `Depth`. web/depth.ts draws
   biome-tinted cave backdrop walls, deeper rock tinting, topsoil and ore glints; web/cave_lights.ts draws underground
   darkness with light holes around pilots, torches and cores before HUD markers; web/weather.ts stops snow below the
@@ -144,15 +151,21 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 
 | Tier | Entry | Encounters and loot |
 |---|---|---|
-| Foothills | Level 1 | Isolated scouts, shallow water, Common weapons, grade 1 plates and scrap |
-| Mines | Level 3 and 15 active minutes | Patrol pairs and a submerged side room. Guarded caches roll 86% Uncommon and 14% Rare, with circuits |
-| Depths | Level 6 and 45 active minutes | Lava, squads and guardian. Guarded rolls are 75% Rare, 23% Epic and 2% Legendary, with alloy |
+| Foothills | Level 1 | Isolated scouts, shallow water, salvage crates + rare Common (up to 3% Rare) field weapons, grade 1 plates and scrap |
+| Mines | Level 3 and 15 active minutes | Patrol pairs, deep flooded caverns and submerged rooms. Rare weapon drops bias Uncommon (up to 4% Epic), grade 2–3 armor and circuits |
+| Depths | Level 6 and 45 active minutes | Lava core, squads and guardian. Rare weapon drops bias Rare/Epic (up to 5% Legendary), grade 3–5 armor, alloy and sealed Ancient Vaults |
 
-- tiers.go separates rooms and grades fresh drops. Starter gear remains Common. Guarded caches also scale Amber by
-  tier (+2 in Mines, +5 in Depths). Mines retains light underground gallery and buried-cache guards alongside surface
-  base patrol pairs. Wrecks and machine depots can provide circuits from Mines onward. Depths vaults raise the minimum grade to Epic.
-- strata.go builds one to three paired shafts, with torchlit landing ledges and an upper dry route across each pool.
-  Cut through a shaft floor to descend. The map shows explored levels, hazards, depth and the return shafts.
+- tiers.go and real_loot.go separate rooms, enforce Real weapon scarcity, and grade fresh drops. Around 70–80% of
+  ordinary Real Frontier surface/ore/base/landmark weapon caches convert into grounded Supply/Salvage Crates (`Gear: -1`,
+  awarding bonus Amber and tier Scrap/Circuits/Alloy) while preserving starter route caches, Named Legendaries, Recorders,
+  Armor, Gadgets, and Vault Run central weapons. Rare weapons concentrate in buried, underground, gallery, and sealed
+  vault caches, scaled by tier, depth, family research level, and pilot-level event bonuses (Foothills mostly Common up
+  to rare 3% Rare; Mines Uncommon baseline up to rare 4% Epic; Depths Rare/Epic up to 5% Legendary), while Real armor
+  caches remain under strict tier caps (`rewardGrade`).
+- strata.go builds one to three paired shafts spanning the three underground strata (`floor = roadY + level*170`,
+  `Y ~ 388 / 558 / 728`), with torchlit landing ledges, natural organic `#`-rock water/lava basins (no mid-air sky tubs),
+  and an upper dry route across each pool. Cut through a shaft floor to descend. The survey map (`web/survey.ts`) shows
+  all four vertical strata, depth in meters, explored hazards, Deep Lifts, and return shafts.
   Water slows pilots. Hold up to swim. Nine seconds underwater exhausts breath. Lava and ignition cause ongoing damage.
 - traversal.go probes the actual nearby bunker or lift from each spawn. recovery_exit.go checks for dry routes after
   terrain and liquid updates. Vault Run uses shallower pools and keeps the central base.
@@ -176,16 +189,20 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 
 - Fast offers water, ice, fire and wind on Z, X, C and B or touch. Select again or change slots for ordinary fire.
   content/elements.json sets projectile speeds, gravity, cooldowns, source delay, radii, quantities and phase lifetimes.
-  Projectiles sweep for collisions. Tanks, vents, fuel and fans trigger the same reactions when hit directly or by blasts,
-  and real_hazards.go places shootable canisters in Real bases, landmarks, Vaults and Mines/Depths galleries (outside quiet roads).
-- matter.go keeps up to 16,000 finite cells and processes up to 1,800 queued cells per update, every second tick in Real.
-  elements.go sorts up to 64 impacts per tick. Reactions resolve in water, ice, fire and wind order.
+  Projectiles sweep for collisions. Grounded industrial cisterns, cryo tanks, red fuel drums (with floor oil slicks) and
+  pneumatic vent manifolds snap flush onto solid floor (`real_hazards.go`, `strata.go`) and trigger the same reactions
+  plus material-matched barrel rupture scrap when hit directly or by blasts. Natural sunken water ponds and lava pits
+  replace floating reservoirs.
+- matter.go keeps up to 48,000 finite cells indexed in a `32 × 32`-tile spatial bucket map (`nearbyMatter` queries only
+  visible buckets in O(visible cells)) and processes up to 1,800 queued cells per update (every second tick in Real),
+  with horizontal leveling across flat floors. elements.go sorts up to 64 impacts per tick. Reactions resolve in water, ice, fire and wind order.
   Ice supports pilots until thaw or breakage. Fire melts ice. Water extinguishes flames or forms diggable stone on lava.
   Wind spreads fire across connected fuel, fans burning enemies into an armor-piercing flare burst and stagger,
   drives a hail burst beside wet ice and lifts pilots, enemies and light shots in steam. Enemies also take elemental
   exposure (wet drag, frost chill slowing movement and fire rate with flash-freeze shatter on wet targets, burn and
   armor-piercing lava damage) in both modes, and wet enemies take bonus Static chain-lightning damage.
-- Snapshots include sorted nearby material strips and lifetimes. web/materials.ts renders the surfaces and case marker.
+- Snapshots include sorted nearby material strips and lifetimes. web/materials.ts renders depth-shaded caustic water,
+  basalt-crusted incandescent lava, grounded industrial barrels (with ruptured venting cooldown state) and the case marker.
   The HUD prioritizes air and thermal warnings. Local effects never decide support, damage, ownership or payment.
 
 ### Real rank and Workshop
@@ -210,9 +227,8 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 - Withdrawing with only checked-out gear returns surviving copies and counts active time without a win or XP.
   New equipment from world or drop custody, cargo, parts, Cores, combat, discovery or objective credit qualify as field gains.
 - research.go publishes 29 stable projects (20 weapon families, 5 armor grades, grappling hook, and 3 active utilities) and 359 recipes. Spend intact Cores once per family, armor grade, hook, or utility.
-  A copy requires both research and the higher of its family and grade levels. The grade floors are 1, 3, 5, 8 and 10.
-  The server freezes these permissions at deployment. Locked finds consume pack space, can extract and drop,
-  and cannot fire, auto-equip or protect. Locked weapons count for Salvage.
+  Deploying a weapon from Stash, buying, or crafting in the Workshop requires both research and the higher of its family and grade levels (grade floors 1, 3, 5, 8, 10; Named Legendaries require level 10).
+  The server freezes these permissions at deployment. **Field-found weapons ("found is found")** are immediately equippable and usable during the raid they are picked up in (`magazine.go`); unresearched finds spawn with scarce field ammo (loaded mag + 1 reserve clip for Common/Uncommon, loaded mag only with 0 reserve for Rare+) and are skipped by Mining Camp / Machine Depot ammo resupply (`station_resupply.go`), banking into Stash on extraction where they stay locked for future deployment/crafting until researched. Unresearched armor (`PackedArmor`) and gadgets remain inert cargo until researched.
 - Starter caches supply scrap. Recover circuits in Mines and Depths, and alloy from valuable Depths caches. Components and Cores permit extraction independently and drop on loss after commit.
   Build one physical copy with parts and amber. Eligible Common staples cost double the build amber in the supply shop.
   A recovered copy skips construction. One Core sells for five amber.
@@ -385,13 +401,18 @@ Damage is still possible. Death and timeout take precedence over extraction.
 
 ## Client and verification
 
-Three.js composites orthographic layers over per-biome parallax vistas (web/vista.ts, using frostline.png for alpine and
-procedural vistas for cavern, canyon, volcanic and ruins). Cached per-biome rock textures (web/biomes.ts, web/terrain.ts),
-biome flora/props (web/forest.ts), weather particles (web/effects.ts), rounded contours, directional shading and contact shadows
-preserve the side view. If the browser cannot create a WebGL2 context, web/compositor.ts draws the same
-layers with Canvas 2D. Web Audio starts on deployment.
+Three.js composites orthographic layers over five photorealistic painted biome parallax vistas (`web/vista.ts`, using
+`frostline.png` for alpine and `vista_cavern.jpg`, `vista_canyon.jpg`, `vista_volcanic.jpg`, `vista_ruins.jpg` with
+instant procedural fallbacks). Prebaked per-biome rock textures and seamless procedural PBR-style material patterns
+(`web/terrain_textures.ts`, `web/biomes.ts`, `web/district.ts`), world-aligned padded `32 × 32` terrain chunk caching
+with a 56-chunk LRU and staged `1032 × 588` WebGL/2D terrain plane (`web/terrain_cache.ts`, `web/terrain.ts`,
+`web/compositor.ts`), upgraded biome flora (`web/forest.ts`), realistic grounded weapon silhouettes, tactical cases,
+salvage chests, faceted ore clusters, Core containment canisters, industrial stations and poured-concrete bunkers
+(`web/weapon_silhouettes.ts`, `web/props_draw.ts`, `web/chase.ts`, `web/stations.ts`, `web/gates.ts`), and HD
+muzzle-origin decaying plasma/laser beams (`web/beam_fx.ts`, `web/actors.ts`) preserve the realistic side view. If the
+browser cannot create a WebGL2 context, `web/compositor.ts` draws the same layers with Canvas 2D. Web Audio starts on deployment.
 Snapshots interpolate at display cadence through an adaptive jitter buffer (1.15–3 ticks) across consecutive or skipped frames,
-while continuous sub-tile camera framing (156 × 87.75 tiles inside the 160 × 90 snapshot overscan) prevents integer-tile camera lurching.
+while continuous sub-tile camera framing (156 × 87.75 tiles inside the 172 × 98 snapshot overscan) prevents integer-tile camera lurching.
 Effects are bounded to 420 particles and 24 flashes. Pilot hits and kills emit bounded server gore events (`Gore` in
 gore.go, tagged with the victim's ID so only that client flashes its hit vignette) rendered in web/gore.ts, web/gibs.ts and web/splatter.ts as arterial blood spray, crimson mist clouds,
 kill shockwaves, tumbling pilot gibs (cracked helmets, limbs, bone shards, viscera), a splattered local hit vignette,
@@ -417,8 +438,11 @@ Sub-tile sweeps resolve scaled crush damage (crediting the pilot who triggered t
 shattering of heavy rock or concrete slabs on high-speed impact. Durable enemies (Elites and Leviathan) take capped impact damage without instant deletion. Shells of snow and sand use the sediment queue.
 Trees sway on the client and break on the server. Shelters fail at blast radius 5 and bases at 9,
 or when most of the foundation is gone, ejecting mixed concrete slabs, steel beams, panels, timber and a shockwave.
-Client destruction renders seeded polygonal debris, cached volumetric smoke/dust/fire sprites (capped at 150 plumes
-and 220 shards), distance-attenuated camera shake and filtered noise rumble.
+Client destruction (`debris_material.go`, `web/debris_styles.ts`, `web/destruction.ts`, `web/collapse.ts`) tags blasts
+(`Blast.Material`) and ejected chunks with the authoritative destroyed material or entity (`rock`, `snow`, `sand`,
+`brick`, `ice`, `wood`, `metal`/`scrap`, `barrel_*`), rendering biome-accurate polygonal chunks, shaped shards,
+material-specific cached plume sprites (smoke, dust, fire, snow powder, frost mist, water spray, sand cloud; capped at
+150 plumes and 220 shards), mechanical enemy wreckage on every hostile kill, distance-attenuated camera shake and filtered noise rumble.
 Crates, loose amber and cores fall, rebound and receive up to 16 local shock impulses per tick.
 Extraction gates are heavy physics bodies (600 HP, 20 flat armor) that fall, tilt and rebound when undermined
 or blasted, crush targets beneath them, and require sustained heavy explosives to shatter into structural debris.
@@ -447,7 +471,7 @@ Broken pieces are lost. Remaining pieces drop at their current durability and re
   and `sim.wasm` for offline PWA launch. Online navigation requests the current page first, falling back to
   the cached entry page offline. Relative asset paths (`./`) and optional `RIFT_TLS_CERT`/`RIFT_TLS_KEY` in
   `main.go` support both static HTTPS hosting and local LAN HTTPS.
-- Touch play fills the available viewport. web/viewport.ts follows the pilot within the 160 × 90 snapshot,
+- Touch play fills the available viewport. web/viewport.ts follows the pilot within the 172 × 98 snapshot,
   cropping at a uniform scale. Aim uses the translated playfield rectangle. The native overlay draws
   world markers in that same transform and keeps navigation, map and HUD in screen coordinates.
   The active item opens the pack, dash shows its

@@ -27,6 +27,7 @@ type regionDefinition struct {
 type raidFormat struct {
 	ID, Name                        string
 	Seconds, AdmitSeconds, Capacity int
+	RealSeconds                     int `json:",omitempty"`
 }
 
 type entries[T any] struct {

@@ -166,12 +166,44 @@ function shot(c: Paint, f: Frame, s: Shot) {
   c.restore();
 }
 
+const coolFlashes: Record<
+  string,
+  { ring: string; glow: string; power: number }
+> = {
+  snow: { ring: "#e8f7ff", glow: "#b8e6ff", power: 0.34 },
+  ice: { ring: "#b8f6ff", glow: "#7be6ff", power: 0.42 },
+  barrel_frost: { ring: "#aef4ff", glow: "#70e2ff", power: 0.48 },
+  barrel_water: { ring: "#86dcff", glow: "#4ab4ff", power: 0.46 },
+  barrel_gust: { ring: "#c8fff0", glow: "#86ffe0", power: 0.52 },
+  sand: { ring: "#e8c48e", glow: "#cfa268", power: 0.32 },
+  wood: { ring: "#cfa16d", glow: "#a87748", power: 0.24 },
+};
+
 function blast(c: Paint, b: Blast) {
   const t = Math.min(1, b.Age / 10);
   const r = b.Radius * scale;
   const fade = 1 - t;
+  const cool = b.Material ? coolFlashes[b.Material] : undefined;
   c.save();
   c.translate(b.X * scale, b.Y * scale);
+  if (cool) {
+    light(c, 0, 0, r * 1.45 + 10, cool.glow, fade * cool.power);
+    c.strokeStyle = cool.ring;
+    c.globalAlpha = fade * 0.72;
+    c.lineWidth = b.Material === "barrel_gust" ? 2.4 * fade + 0.8 : 1.6;
+    c.beginPath();
+    c.arc(0, 0, (r + 7) * Math.sqrt(t + 0.08), 0, Math.PI * 2);
+    c.stroke();
+    if (b.Material === "barrel_gust" && t < 0.75) {
+      c.globalAlpha = (0.75 - t) * 0.55;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(0, 0, (r * 1.6 + 10) * t, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+    return;
+  }
   light(c, 0, 0, r * 2.3 + 14, "#ff5816", fade * 0.92);
   light(c, 0, 0, r * 1.15 + 8, "#fff1ac", fade * fade);
   const core = (r * 0.9 + 10) * (0.45 + 0.75 * Math.sqrt(t));

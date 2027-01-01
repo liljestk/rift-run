@@ -270,7 +270,7 @@ function paintChunkSlice(
   sc.save();
   sc.clip(path);
   materials(sc, chunk);
-  strata(sc, chunk);
+  strata(sc, chunk, world);
   sc.lineJoin = "round";
   sc.lineWidth = 7;
   sc.strokeStyle = style.outline;

@@ -2,7 +2,10 @@
 // "raid" is replaceable. Everything else uses ordered delivery.
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 const protocolVersion = 2
 
@@ -27,8 +30,12 @@ type catalogMessage struct {
 }
 
 func gameCatalog() catalogMessage {
+	formats := slices.Clone(content.Formats)
+	if len(formats) > modeFrontier {
+		formats[modeFrontier].RealSeconds = formatForRule(false, true).Seconds
+	}
 	return catalogMessage{protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		content.Formats, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
+		formats, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
 		catalogSkills(), catalogGadgets(), catalogNamed()}
 }
 

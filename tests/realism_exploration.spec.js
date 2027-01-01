@@ -85,6 +85,8 @@ test("Expanded Frontier world (3840x900) and Fast 12m / Real 25m clocks", async 
   const realState = await observeRaid(realPage);
   await realPage.goto("/");
   await realPage.getByText("Real", { exact: true }).click();
+  await expect(realPage.locator("#Mode")).toContainText("25m");
+  await expect(realPage.locator("#route-brief")).toContainText("25m");
   await realPage.locator("#drop").click();
   await expect(realPage.locator("body")).toHaveClass(/live/, {
     timeout: 10000,

@@ -95,7 +95,7 @@ func TestDynamicEventsFrontierLifecycle(t *testing.T) {
 		t.Fatalf("Vault Run should have zero dynamic events: %+v", vault.events)
 	}
 	r := sizedRaid(11, false, true, 4)
-	limit := formatFor(false).Seconds * hz
+	limit := formatForRule(false, r.Real).Seconds * hz
 	r.Ticks = limit*3/4 + 2
 	r.step()
 	if len(hookVisibleEvents(r)) != 0 {

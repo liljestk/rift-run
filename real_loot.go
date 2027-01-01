@@ -4,10 +4,9 @@ package main
 import "math/rand/v2"
 
 const (
-	realLootStream = 112
-	deepStratumY   = 450.0
-	deepVaultY     = 490.0
-	abyssalVaultY  = 700.0
+	deepLootStratumY = 450.0
+	deepVaultY       = 490.0
+	abyssalVaultY    = 700.0
 )
 
 func init() {
@@ -69,32 +68,32 @@ func tuneRealLoot(w *World) {
 
 func keepRealWeapon(w World, c Cache, rng *rand.Rand) bool {
 	if isSealedVaultCache(w, c) {
-		return rng.IntN(100) < 55
+		return rng.IntN(100) < 42
 	}
 	if isDeepVaultCache(w, c) {
-		return rng.IntN(100) < 45
+		return rng.IntN(100) < 32
 	}
-	if c.buried || c.gallery || c.Y > deepStratumY {
-		odds := 35
+	if c.buried || c.gallery || c.Y > deepLootStratumY {
+		odds := 22
 		if w.Tier == mines {
-			odds = 28
+			odds = 20
 		} else if w.Tier >= depths {
-			odds = 22
+			odds = 18
 		}
 		return rng.IntN(100) < odds
 	}
-	odds := 20
+	odds := 14
 	if w.Tier == mines {
-		odds = 22
+		odds = 15
 	} else if w.Tier >= depths {
-		odds = 25
+		odds = 18
 	}
 	return rng.IntN(100) < odds
 }
 
 func convertToSalvageCrate(w *World, c *Cache, rng *rand.Rand) {
 	c.Gear = -1
-	deep := c.buried || c.gallery || c.Y > deepStratumY
+	deep := c.buried || c.gallery || c.Y > deepLootStratumY
 	switch {
 	case w.Tier <= foothills:
 		c.Amber += 1
@@ -140,7 +139,7 @@ func rollRealWeapon(w World, c Cache, rng *rand.Rand) int {
 
 func rollRealWeaponGrade(w World, c Cache, rng *rand.Rand) int {
 	roll := rng.IntN(100)
-	deep := c.buried || c.gallery || c.Y > deepStratumY
+	deep := c.buried || c.gallery || c.Y > deepLootStratumY
 	switch {
 	case w.Tier <= foothills:
 		return rollFoothillsGrade(deep, roll)

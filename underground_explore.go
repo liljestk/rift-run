@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	exploreStream    = 107
 	deepCavernBottom = 700
 	abyssalFloorPad  = 8
 	exploreFluidCap  = 1600

@@ -11,4 +11,7 @@ const (
 	retryStream     = 104 // traversal-validation layout retries
 	conditionStream = 105 // Frontier weather condition
 	caveStream      = 106 // cave carving
+	eventStream     = 107 // Frontier dynamic events
+	realLootStream  = 112 // Real weapon scarcity & tier/depth rolls
+	exploreStream   = 113 // 4-stratum Terraria underground exploration
 )

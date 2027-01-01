@@ -7,7 +7,6 @@ import (
 )
 
 const (
-	eventStream       = 107
 	eventSupplyDrop   = "supply_drop"
 	eventExposedVault = "exposed_vault"
 	eventEscapedElite = "escaped_elite"
@@ -36,7 +35,7 @@ func initEvents(r *Raid) {
 	rng := rand.New(rand.NewPCG(r.Seed, eventStream))
 	pool := []string{eventSupplyDrop, eventExposedVault, eventEscapedElite}
 	order := rng.Perm(len(pool))
-	limit := formatFor(false).Seconds * hz
+	limit := formatForRule(false, r.Real).Seconds * hz
 	triggers := [2]int{limit * 3 / 4, limit * 2 / 5}
 	dur := max(45*hz, limit/4)
 	r.events = make([]worldEvent, 0, 2)
@@ -266,12 +265,29 @@ func (r *Raid) onEliteKilled(pos Point, zone string) {
 	r.Caches = append(r.Caches, Cache{Gear: -1, Point: pos, Parts: p})
 }
 
+func (r *Raid) topLiveCareerLevel() int {
+	best := 1
+	for _, p := range r.Players {
+		if p.Status == "live" && p.permit != nil {
+			best = max(best, p.permit.level())
+		}
+	}
+	return best
+}
+
 func (r *Raid) makeEventCache(rng *rand.Rand, at Point, kind string) Cache {
 	grade := r.eventCacheGrade(rng, kind)
 	p := r.eventCacheParts(kind)
 	if rng.IntN(3) == 0 {
-		id := armorID(rng.IntN(armorSlots), grade+1)
-		return Cache{ref: r.newCopy(), Point: at, Gear: -1, Armor: id, Strength: armorShop[id-1].Strength, Amber: 2 + grade, Parts: p}
+		armorGrade := min(grade, r.rewardGrade(4))
+		id := armorID(rng.IntN(armorSlots), armorGrade+1)
+		return Cache{ref: r.newCopy(), Point: at, Gear: -1, Armor: id, Strength: armorShop[id-1].Strength, Amber: 2 + armorGrade, Parts: p}
+	}
+	if r.Real {
+		bonus := pilotLevelBonus(r.topLiveCareerLevel(), r.Tier)
+		if bonus > 0 && grade < realWeaponMaxGrade(r.Tier) && rng.IntN(100) < bonus {
+			grade++
+		}
 	}
 	gear := legacy + rng.IntN(len(families))*patterns*perks + grade*perks + rng.IntN(perks)
 	return Cache{ref: r.newCopy(), Point: at, Gear: gear, Amber: 2 + grade, Parts: p}

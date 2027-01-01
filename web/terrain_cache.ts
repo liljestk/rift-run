@@ -248,15 +248,16 @@ function blitStage(c: Paint, list: ChunkEntry[], st: Point, full: boolean) {
 export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
   const scratch = art.surface(SLICE_PX, SLICE_PX);
   const store = createChunkStore();
-  let seed = -1;
+  let worldKey = "";
   let cov = new Uint8Array();
   let st = { ok: false, X: 0, Y: 0 };
   let prev: Frame | undefined;
   return {
     scratch,
     paint(f: Frame, eye: Point) {
-      if (seed !== f.Seed) {
-        seed = f.Seed;
+      const nextKey = `${f.Seed}:${f.Size.X}x${f.Size.Y}:${f.Real ? 1 : 0}`;
+      if (worldKey !== nextKey) {
+        worldKey = nextKey;
         cov = new Uint8Array(f.Size.X * f.Size.Y);
         store.reset();
         st = { ok: false, X: 0, Y: 0 };

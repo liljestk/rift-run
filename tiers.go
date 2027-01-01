@@ -88,7 +88,10 @@ func (w *World) tuneDrops() {
 			c.Strength = armorShop[c.Armor-1].Strength
 		}
 		c.Amber += w.tierAmberBonus(guarded)
-		c.Parts = w.yieldParts(guarded)
+		p := w.yieldParts(guarded)
+		c.Parts.Scrap = max(c.Parts.Scrap, p.Scrap)
+		c.Parts.Circuits = max(c.Parts.Circuits, p.Circuits)
+		c.Parts.Alloy = max(c.Parts.Alloy, p.Alloy)
 	}
 }
 

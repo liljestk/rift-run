@@ -97,6 +97,8 @@ func (r *Raid) stampBlastMaterial(at Point, mat string) {
 func (r *Raid) ejectMaterial(at Point, radius int, kind string, owner *Pilot) {
 	if kind == "" {
 		kind = "rock"
+	} else if kind == "metal" {
+		kind = "scrap"
 	}
 	count := min(9, max(4, radius))
 	for i := range count {

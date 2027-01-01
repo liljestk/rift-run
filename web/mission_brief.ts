@@ -96,6 +96,17 @@ export function updateProfileTag(f: Frame, real: boolean, local: boolean) {
   }
 }
 
+function formatMinutes(seconds: number) {
+  return seconds >= 120 && seconds % 60 === 0
+    ? seconds / 60 + "m"
+    : seconds + "s";
+}
+
+function formatSecondsFor(f: Frame, mode: number, real: boolean) {
+  const fmt = f.Formats[mode];
+  return real && fmt.RealSeconds ? fmt.RealSeconds : fmt.Seconds;
+}
+
 function routeBrief(f: Frame, choice: Choices, real: boolean) {
   const box = document.getElementById("route-brief");
   if (!box) {
@@ -107,6 +118,7 @@ function routeBrief(f: Frame, choice: Choices, real: boolean) {
   }
   const task = f.Contracts[choice.Mission];
   const format = f.Formats[choice.Mode];
+  const sec = formatSecondsFor(f, choice.Mode, true);
   const starter = choice.Mode === 0 && task.Objective === "finds";
   const touch = document.body.classList.contains("touch");
   const pickup = touch
@@ -122,9 +134,9 @@ function routeBrief(f: Frame, choice: Choices, real: boolean) {
     " · " +
     format.Name +
     " · " +
-    Math.floor(format.Seconds / 60) +
+    Math.floor(sec / 60) +
     "m" +
-    (format.Seconds % 60 ? " " + (format.Seconds % 60) + "s" : "");
+    (sec % 60 ? " " + (sec % 60) + "s" : "");
   box.querySelector("b")!.textContent = document.body.classList.contains("p2p")
     ? "Local"
     : "+" + task.Bonus + " ◆";
@@ -165,6 +177,9 @@ export function summary(f: Frame, selection: Choices) {
       : f.Suits[0].Detail;
   }
   helpText(f, selection, real, offline);
+  document.querySelectorAll("#Mode b").forEach((tag, i) => {
+    tag.textContent = formatMinutes(formatSecondsFor(f, i, real));
+  });
   document.querySelectorAll("#Mission b").forEach((tag, i) => {
     tag.textContent =
       "+" + f.Contracts[i].Bonus + (real || offline ? " ◆" : " XP");
