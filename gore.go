@@ -65,29 +65,35 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 	if p.Status != "live" || dmg <= 0 {
 		return
 	}
-	p.markHit(cause, killerID, killerGear)
-	if killerID != "" {
-		hookOnPilotDamage(r, p, killerID, dmg)
-	}
 	spd := math.Hypot(vx, vy)
 	if spd > 4 {
 		vx = vx / spd * 4
 		vy = vy / spd * 4
 	}
 	if p.pilotM4.downedTicks > 0 {
+		if p.pilotM4.downedHP-dmg <= 0 {
+			p.markHit(cause, killerID, killerGear)
+		}
+		if killerID != "" {
+			hookOnPilotDamage(r, p, killerID, dmg)
+		}
 		applyDownedDamage(r, p, dmg, vx, vy, killerID, killerGear)
 		return
+	}
+	p.markHit(cause, killerID, killerGear)
+	if killerID != "" {
+		hookOnPilotDamage(r, p, killerID, dmg)
 	}
 	disruptReviveBy(r, p)
 	p.hurt(dmg)
 	if p.HP > 0 {
 		r.bleed(p, vx, vy, dmg, false)
 	} else {
-		if killer := r.Players[killerID]; killer != nil && killerGear == dinnerBellID {
-			hookNamedKill(r, killer, p.Point)
-		}
 		if hookTryEnterDowned(r, p, cause, killerID) {
 			return
+		}
+		if killer := r.Players[killerID]; killer != nil && killerGear == dinnerBellID {
+			hookNamedKill(r, killer, p.Point)
 		}
 		r.eliminate(p)
 	}

@@ -61,18 +61,7 @@ func deploy(in Input, profile Profile) Pilot {
 		p.initDeployWeaponMod(in, profile)
 	}
 	p.equipStarter(in, profile)
-	if in.Mission >= 0 && in.Mission < len(contracts) {
-		p.Mission = in.Mission
-	}
-	if in.Real && in.Mode != modeVault && contractStandingLock(profile.Career, p.Mission) != "" {
-		p.Mission = 0
-	}
-	if task := contracts[p.Mission]; in.Mode == modeVault && task.Fallback != "" {
-		p.useBackup(task)
-	}
-	if in.Real {
-		p.initM3Deploy(in, profile.Career)
-	}
+	p.selectDeployMission(in, profile.Career)
 	if in.Suit == vanguardSuit {
 		p.Suit = vanguardSuit
 		p.HP = maxHP(vanguardSuit)
@@ -83,6 +72,24 @@ func deploy(in Input, profile Profile) Pilot {
 	}
 	p.Stage = min(max(profile.Campaign, 0), len(campaign))
 	return p
+}
+
+func (p *Pilot) selectDeployMission(in Input, c career) {
+	if in.Mission >= 0 && in.Mission < len(contracts) {
+		p.Mission = in.Mission
+	}
+	if in.Mode == modeVault && contracts[p.Mission].TierTag != "" {
+		p.Mission = 0
+	}
+	if in.Real && in.Mode != modeVault && contractStandingLock(c, p.Mission) != "" {
+		p.Mission = 0
+	}
+	if task := contracts[p.Mission]; in.Mode == modeVault && task.Fallback != "" {
+		p.useBackup(task)
+	}
+	if in.Real {
+		p.initM3Deploy(in, c)
+	}
 }
 
 func (p *Pilot) initRealDeploy(in Input, c career) {
@@ -105,15 +112,29 @@ func (p *Pilot) initM3Deploy(in Input, c career) {
 	}
 	second := in.SecondMission
 	standby := false
-	if task := contracts[second-1]; in.Mode == modeVault && task.Fallback != "" {
-		second = backupMission(task.Fallback) + 1
-		standby = true
+	if task := contracts[second-1]; in.Mode == modeVault {
+		if task.TierTag != "" {
+			return
+		}
+		if task.Fallback != "" {
+			second = backupMission(task.Fallback) + 1
+			standby = true
+		}
 	}
 	if second-1 == p.Mission || (in.Mode != modeVault && contractStandingLock(c, second-1) != "") {
 		return
 	}
 	p.pilotM3.secondMission = second
 	p.pilotM3.secondStandby = standby
+}
+
+func sanitizeVaultContracts(in *Input) {
+	if in.Mission >= 0 && in.Mission < len(contracts) && contracts[in.Mission].TierTag != "" {
+		in.Mission = 0
+	}
+	if in.SecondMission > 0 && in.SecondMission <= len(contracts) && contracts[in.SecondMission-1].TierTag != "" {
+		in.SecondMission = 0
+	}
 }
 
 func (r *Raid) equipment(p *Pilot) {

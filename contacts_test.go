@@ -178,7 +178,7 @@ func testContactScanLOSReveal(t *testing.T) {
 	ren := standingTestPilot(&pr, Point{40, 20})
 	r.Players["me"], r.Players["t"], r.Players["r"] = me, trusted, ren
 
-	views := hookVisibleContacts(r, me)
+	views := hookVisibleContacts(r, me, me.Point)
 	if len(views) != 2 || views[0].Tier != "" || views[0].Visor != "unknown" {
 		t.Fatalf("unscanned leaked tier: %+v", views)
 	}
@@ -193,11 +193,11 @@ func testContactScanLOSReveal(t *testing.T) {
 	for range contactScanTicks - 1 {
 		stepM4Pilot(r, me)
 	}
-	if c := findContact(hookVisibleContacts(r, me), "t"); c == nil || c.Scanned || c.Tier != "" {
+	if c := findContact(hookVisibleContacts(r, me, me.Point), "t"); c == nil || c.Scanned || c.Tier != "" {
 		t.Fatalf("revealed before 45 ticks: %+v", c)
 	}
 	stepM4Pilot(r, me)
-	if c := findContact(hookVisibleContacts(r, me), "t"); c == nil || !c.Scanned || c.Tier != "trusted" || c.Visor != "trusted" {
+	if c := findContact(hookVisibleContacts(r, me, me.Point), "t"); c == nil || !c.Scanned || c.Tier != "trusted" || c.Visor != "trusted" {
 		t.Fatalf("expected trusted reveal at 45 ticks: %+v", c)
 	}
 }
@@ -210,16 +210,25 @@ func testContactScanHostileAndPact(t *testing.T) {
 	r.Players["me"], r.Players["r"] = me, ren
 
 	r.inflict(me, 5, 0, 0, "pilot", "r", 0)
-	if c := findContact(hookVisibleContacts(r, me), "r"); c == nil || !c.Hostile || c.Visor != "hostile" || c.Tier != "" {
+	if c := findContact(hookVisibleContacts(r, me, me.Point), "r"); c == nil || !c.Hostile || c.Visor != "hostile" || c.Tier != "" {
 		t.Fatalf("expected hostile flash without tier leak: %+v", c)
 	}
 	r.Ticks -= hostileFlashTicks
-	if c := findContact(hookVisibleContacts(r, me), "r"); c == nil || c.Hostile {
+	if c := findContact(hookVisibleContacts(r, me, me.Point), "r"); c == nil || c.Hostile {
 		t.Fatalf("expected hostile flash expired: %+v", c)
 	}
 	r.raidM4.pacts = map[string]int{"me": 1, "r": 1}
-	if c := findContact(hookVisibleContacts(r, me), "r"); c == nil || !c.Pact || !c.Scanned || c.Visor != "pact" || c.Tier != "renegade" {
+	if c := findContact(hookVisibleContacts(r, me, me.Point), "r"); c == nil || !c.Pact || !c.Scanned || c.Visor != "pact" || c.Tier != "renegade" {
 		t.Fatalf("expected pact contact view: %+v", c)
+	}
+	me.Status = "spectating"
+	me.Point = Point{5, 20}
+	ren.Point = Point{300, 20}
+	if len(hookVisibleContacts(r, me, me.Point)) != 0 {
+		t.Fatal("expected out-of-range contact excluded from own focus")
+	}
+	if c := findContact(hookVisibleContacts(r, me, ren.Point), "r"); c == nil || !c.Pact {
+		t.Fatalf("expected spectator focus to return far pact contact: %+v", c)
 	}
 }
 

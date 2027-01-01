@@ -123,7 +123,7 @@ func (r *Raid) snapshot(id string) frame {
 		Boss: hookGuardianHUD(r), Signals: visibleSignalsFor(r, id, focus), Events: hookVisibleEvents(r),
 		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),
 		Pack: hookPackView(me), Containers: hookVisibleContainers(r, focus), Flares: hookVisibleFlares(r, focus), Smokes: hookVisibleSmokes(r, focus),
-		Contacts: hookVisibleContacts(r, me), Pact: hookPilotPactView(r, me),
+		Contacts: hookVisibleContacts(r, me, focus), Pact: hookPilotPactView(r, me),
 		TruceOffers: hookTruceOffers(r, me), BountyZones: hookVisibleBounties(r), Downed: hookPilotDownedView(me),
 		Pines: r.forest(x, y), Chunks: r.localChunks(focus),
 		Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),

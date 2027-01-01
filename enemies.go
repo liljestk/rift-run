@@ -131,9 +131,7 @@ func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
 const oreDropSpacing = 1.4
 
 func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot) {
-	hookEnemyWreck(r, pos, kind)
-	if isGuardian(kind) {
-		r.bossWreckKind(pos, kind)
+	if r.handleSpecialWreck(pos, kind) {
 		return
 	}
 	if r.Tier >= mines && kind != "drifter" && len(r.Caches) < maxDrops {

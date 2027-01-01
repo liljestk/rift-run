@@ -236,6 +236,7 @@ function drawSingleContact(
   f: Frame,
   me: Frame["Players"][string],
   pactMembers: ReadonlySet<string>,
+  pactOpen: boolean,
   ct: ContactView,
   layer: RCLayer,
 ) {
@@ -256,6 +257,7 @@ function drawSingleContact(
     return;
   }
   const canTruce =
+    pactOpen &&
     !ct.Hostile &&
     !pactMembers.has(ct.ID) &&
     Math.hypot(p.X - me.X, p.Y - me.Y) <= TRUCE_HINT_RANGE;
@@ -269,7 +271,8 @@ export function drawStandingWorld(c: Paint, f: Frame, layer: RCLayer) {
   }
   drawPactSignalHalos(c, f, layer);
   const pactMembers = new Set(f.Pact?.Members ?? []);
+  const pactOpen = pactMembers.size < 3;
   for (const ct of f.Contacts ?? []) {
-    drawSingleContact(c, f, me, pactMembers, ct, layer);
+    drawSingleContact(c, f, me, pactMembers, pactOpen, ct, layer);
   }
 }

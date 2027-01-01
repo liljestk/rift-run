@@ -204,13 +204,14 @@ export function contractStandingLock(
   if (!c || !real || vault) {
     return "";
   }
-  if (c.TierTag === "vanguard" && standing < (c.StandingMin ?? 40)) {
+  const s = clampStanding(standing);
+  if (c.TierTag === "vanguard" && s < (c.StandingMin ?? 40)) {
     return "Requires Trusted Standing (+40)";
   }
-  if (c.TierTag === "reparation" && standing > (c.StandingMax ?? -20)) {
+  if (c.TierTag === "reparation" && s > (c.StandingMax ?? -20)) {
     return "Available at Suspicious Standing (-20 or lower)";
   }
-  if (c.TierTag === "outlaw" && standing > (c.StandingMax ?? -50)) {
+  if (c.TierTag === "outlaw" && s > (c.StandingMax ?? -50)) {
     return "Requires Renegade Standing (-50 or lower)";
   }
   return "";

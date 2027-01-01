@@ -168,10 +168,17 @@ func testOutpostTurretPeacefulAndModes(t *testing.T) {
 	if got := hookTurretTarget(r, &r.Drones[0]); got != nil {
 		t.Fatalf("fast raid turret targeted pilot: %v", got)
 	}
-	r.Real = true
-	r.Caches = nil
+	checkOutpostTurretNoRewards(t, r, neut)
+}
+
+func checkOutpostTurretNoRewards(t *testing.T, r *Raid, neut *Pilot) {
+	t.Helper()
+	r.Real, r.Tier = true, mines
+	r.Caches, r.Ore = nil, nil
+	neut.Kills, neut.Progress, neut.Dash, neut.HP, neut.Gear = 0, 0, 15, 60, 0
 	r.damageDrone(0, 500, neut)
-	if len(r.Caches) != 0 {
-		t.Fatalf("outpost turret dropped unexpected loot: %+v", r.Caches)
+	if len(r.Caches) != 0 || len(r.Ore) != 0 || neut.Kills != 0 || neut.Progress != 0 || neut.Dash != 15 || neut.HP != 60 {
+		t.Fatalf("outpost turret granted kill rewards at Mines tier: caches=%+v ore=%d kills=%d prog=%d dash=%d hp=%d",
+			r.Caches, len(r.Ore), neut.Kills, neut.Progress, neut.Dash, neut.HP)
 	}
 }

@@ -225,13 +225,10 @@ func populateStandingReport(p *Pilot, rep *RunReport) {
 	}
 	rep.BountyAmber = p.pilotM4.bountyAmber
 	rep.CoopExtract = p.pilotM4.coopAwarded
-	rep.ReparationDone = p.pilotM4.reparationDone
+	rep.ReparationDone = p.pilotM4.reparationReward > 0
 	gain := p.pilotM4.standingGain
 	if rep.Outcome == "extracted" && p.pilotM4.pvpKills == 0 {
-		gain += standingCleanExtract
-		if rep.ReparationDone {
-			gain += standingReparationReward
-		}
+		gain += standingCleanExtract + p.pilotM4.reparationReward
 	}
 	if rep.Cause == "disconnect" || !standingActivityMet(rep) {
 		gain = 0
@@ -250,6 +247,7 @@ func settleStanding(prof *Profile, rep *RunReport) {
 	isDisconnect := rep.Cause == "disconnect"
 	if !isDisconnect && rep.BountyAmber > 0 {
 		prof.Bank += rep.BountyAmber
+		prof.Earned += rep.BountyAmber
 	}
 	delta := rep.StandingDelta
 	if delta > 0 {

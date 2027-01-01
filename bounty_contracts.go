@@ -7,11 +7,10 @@ import (
 )
 
 const (
-	bountyIntervalTicks      = 45 * hz
-	bountyZoneRadius         = 40.0
-	bountyMinOffset          = 8.0
-	bountyMaxOffset          = 16.0
-	standingReparationReward = 15
+	bountyIntervalTicks = 45 * hz
+	bountyZoneRadius    = 40.0
+	bountyMinOffset     = 8.0
+	bountyMaxOffset     = 16.0
 )
 
 func init() {
@@ -206,7 +205,7 @@ func creditStandingContract(p *Pilot, rep *RunReport, idx int) {
 	}
 	task := contracts[idx]
 	if task.StandingReward > 0 && p.pilotM4.pvpKills == 0 {
-		p.pilotM4.reparationDone = true
+		p.pilotM4.reparationReward += task.StandingReward
 	}
 	if task.AlloyReward > 0 {
 		rep.AlloyBonus += task.AlloyReward

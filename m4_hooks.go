@@ -61,32 +61,32 @@ type raidM4 struct {
 }
 
 type pilotM4 struct {
-	standingDelta  int
-	standingGain   int
-	bountyAmber    int
-	pvpKills       int
-	revives        int
-	revived        map[string]bool
-	coopAwarded    bool
-	betrayedBy     string
-	betrayedExp    int
-	betrayedDowned bool
-	downedTicks    int
-	downedHP       int
-	reviveTicks    int
-	revivePct      int
-	reviverID      string
-	reviverHP      int
-	reviverFired   int
-	truceCooldown  int
-	lastTruce      bool
-	scanTicks      map[string]int
-	hostileFrom    map[string]int
-	pactDmg        map[string]int
-	pactDmgTick    map[string]int
-	reparationDone bool
-	compactRun     bool
-	burnSource     *Pilot
+	standingDelta    int
+	standingGain     int
+	bountyAmber      int
+	pvpKills         int
+	revives          int
+	revived          map[string]bool
+	coopAwarded      bool
+	betrayedBy       string
+	betrayedExp      int
+	betrayedDowned   bool
+	downedTicks      int
+	downedHP         int
+	reviveTicks      int
+	revivePct        int
+	reviverID        string
+	reviverHP        int
+	reviverFired     int
+	truceCooldown    int
+	lastTruce        bool
+	scanTicks        map[string]int
+	hostileFrom      map[string]int
+	pactDmg          map[string]int
+	pactDmgTick      map[string]int
+	reparationReward int
+	compactRun       bool
+	burnSource       *Pilot
 }
 
 var (
@@ -98,7 +98,7 @@ var (
 	hookSettleStanding      = func(*Profile, *RunReport) {}
 	hookTrustedLiftDelay    = func(_ *Pilot, base int) int { return base }
 	hookStandingPrice       = func(base, _ int) int { return base }
-	hookVisibleContacts     = func(*Raid, *Pilot) []contactView { return nil }
+	hookVisibleContacts     = func(*Raid, *Pilot, Point) []contactView { return nil }
 	hookPilotPactView       = func(*Raid, *Pilot) *pactView { return nil }
 	hookTruceOffers         = func(*Raid, *Pilot) []truceOfferView { return nil }
 	hookVisibleBounties     = func(*Raid) []bountyZoneView { return nil }

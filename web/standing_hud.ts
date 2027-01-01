@@ -6,12 +6,22 @@ import { clampStanding, standingTierInfo } from "./standing_calc";
 
 let lastHudKey = "";
 let lastBadgeKey = "";
+let truceTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearTruceTimer() {
+  if (truceTimer !== undefined) {
+    clearTimeout(truceTimer);
+    truceTimer = undefined;
+  }
+}
 
 function pulseTruceKey() {
+  clearTruceTimer();
   window.dispatchEvent(
     new KeyboardEvent("keydown", { code: "KeyT", key: "t" }),
   );
-  window.setTimeout(() => {
+  truceTimer = setTimeout(() => {
+    truceTimer = undefined;
     window.dispatchEvent(
       new KeyboardEvent("keyup", { code: "KeyT", key: "t" }),
     );
@@ -35,6 +45,7 @@ function getHudLayer(): HTMLElement | null {
 }
 
 export function hideStandingHud() {
+  clearTruceTimer();
   const layer = document.getElementById("standing-hud-layer");
   if (layer) {
     layer.hidden = true;
@@ -96,6 +107,7 @@ function setText(el: Element | null, next: string) {
 
 function patchDownedBanner(
   layer: HTMLElement,
+  f: Frame,
   downed: NonNullable<Frame["Downed"]>,
 ) {
   const box = layer.querySelector<HTMLElement>(".downed-banner");
@@ -109,7 +121,10 @@ function patchDownedBanner(
   if (label) {
     label.hidden = !active;
     if (active) {
-      const who = downed.Reviver ? ` (${downed.Reviver})` : "";
+      const name = downed.Reviver
+        ? f.Players[downed.Reviver]?.Name || downed.Reviver
+        : "";
+      const who = name ? ` (${name})` : "";
       setText(label, `Stabilizing${who} ${downed.RevivePct}%`);
     }
   }
@@ -123,7 +138,7 @@ function patchDownedBanner(
 
 function patchHudValues(layer: HTMLElement, f: Frame) {
   if (f.Downed) {
-    patchDownedBanner(layer, f.Downed);
+    patchDownedBanner(layer, f, f.Downed);
   }
   const offers = f.TruceOffers ?? [];
   const toasts = layer.querySelectorAll<HTMLElement>(".truce-toast");

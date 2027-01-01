@@ -17,7 +17,11 @@ async function patchFrames(page, fn) {
     const srv = ws.connectToServer();
     ws.onMessage((raw) => srv.send(raw));
     srv.onMessage((raw) => {
-      const msg = JSON.parse(String(raw));
+      if (typeof raw !== "string" || !raw.startsWith("{")) {
+        ws.send(raw);
+        return;
+      }
+      const msg = JSON.parse(raw);
       fn(msg);
       ws.send(JSON.stringify(msg));
     });
@@ -43,10 +47,15 @@ function observePilotPos(page) {
   return pos;
 }
 
-async function deploy(page, rules, mode) {
+async function deploy(page, rules, mode, sector) {
   await page.goto("/");
   await page.getByText(rules, { exact: true }).click();
   await page.getByText(mode, { exact: true }).click();
+  if (sector) {
+    await page
+      .locator(`#sector-map .sector-node[data-sector="${sector}"]`)
+      .click();
+  }
   await page.locator("#drop").click();
   await expect(page.locator("body")).toHaveClass(/live/, { timeout: 15000 });
 }
@@ -183,8 +192,8 @@ test("Outer Ridge live Field Truce handshake", async ({ browser }) => {
     const [pageA, pageB] = [await ctxA.newPage(), await ctxB.newPage()];
     const [errorsA, errorsB] = [trackErrors(pageA), trackErrors(pageB)];
     const [posA, posB] = [observePilotPos(pageA), observePilotPos(pageB)];
-    await deploy(pageA, "Real", "Frontier");
-    await deploy(pageB, "Real", "Frontier");
+    await deploy(pageA, "Real", "Frontier", "outer_ridge");
+    await deploy(pageB, "Real", "Frontier", "outer_ridge");
     for (const p of [pageA, pageB]) {
       await expect(p.locator("#clock")).toContainText("2 ONLINE");
       await expect(p.locator("#standing-hud-layer .pact-strip")).toBeHidden();

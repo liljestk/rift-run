@@ -50,7 +50,7 @@ func stepContactScan(r *Raid, me *Pilot) {
 	}
 }
 
-func visibleContacts(r *Raid, me *Pilot) []contactView {
+func visibleContacts(r *Raid, me *Pilot, focus Point) []contactView {
 	if !isTrackedPvPRaid(r) || me == nil {
 		return nil
 	}
@@ -61,7 +61,7 @@ func visibleContacts(r *Raid, me *Pilot) []contactView {
 			continue
 		}
 		other := r.Players[otherID]
-		if me.distance(other.Point) >= pilotVisibleRadius {
+		if focus.distance(other.Point) >= pilotVisibleRadius {
 			continue
 		}
 		out = append(out, buildContactView(r, me, myID, other, otherID))

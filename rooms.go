@@ -118,6 +118,7 @@ func (h *hub) canDeploySector(s *session, in *Input) bool {
 		return false
 	}
 	if in.Mode == modeVault {
+		sanitizeVaultContracts(in)
 		return true
 	}
 	if reason := contractDeployLock(s.profile.Career, *in); reason != "" {

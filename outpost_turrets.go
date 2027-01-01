@@ -56,6 +56,18 @@ func isTurretKind(kind string) bool {
 	return kind == "turret" || kind == outpostTurretKind
 }
 
+func (r *Raid) handleSpecialWreck(pos Point, kind string) bool {
+	if kind == outpostTurretKind {
+		return true
+	}
+	hookEnemyWreck(r, pos, kind)
+	if isGuardian(kind) {
+		r.bossWreckKind(pos, kind)
+		return true
+	}
+	return false
+}
+
 func (r *Raid) resolveTurretTarget(b *Drone, target *Pilot, dist float64) (*Pilot, float64) {
 	if b.Kind != outpostTurretKind {
 		return target, dist

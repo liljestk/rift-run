@@ -64,8 +64,8 @@ func TestStandingSettlementCapAndAntiWinTrade(t *testing.T) {
 	pLoss := standingTestProfile(-95, 10)
 	repLoss := RunReport{Real: true, Outcome: "lost", StandingDelta: -12, BountyAmber: 25}
 	pLoss.applyReal(&repLoss, reservation{Real: true}, outcome{Report: repLoss})
-	if pLoss.Career.Standing != -100 || pLoss.Bank != 35 {
-		t.Fatalf("loss settle standing=%d bank=%d", pLoss.Career.Standing, pLoss.Bank)
+	if pLoss.Career.Standing != -100 || pLoss.Bank != 35 || pLoss.Earned != 35 {
+		t.Fatalf("loss settle standing=%d bank=%d earned=%d", pLoss.Career.Standing, pLoss.Bank, pLoss.Earned)
 	}
 
 	// Positive gain requires >= 3 min active time AND looting/combat activity.
@@ -227,7 +227,7 @@ func TestStandingSnapshotFields(t *testing.T) {
 	defer func() {
 		hookVisibleContacts, hookPilotPactView, hookTruceOffers, hookVisibleBounties, hookPilotDownedView = oldC, oldP, oldT, oldB, oldD
 	}()
-	hookVisibleContacts = func(*Raid, *Pilot) []contactView {
+	hookVisibleContacts = func(*Raid, *Pilot, Point) []contactView {
 		return []contactView{{ID: "b", Visor: "amber", Tier: "trusted", Pact: true}}
 	}
 	hookPilotPactView = func(*Raid, *Pilot) *pactView { return &pactView{ID: 1, Members: []string{"a", "b"}} }

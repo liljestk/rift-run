@@ -133,7 +133,7 @@ func eligibleReviver(r *Raid, victim *Pilot, victimID, revID string) bool {
 	if rev == nil || rev.Status != "live" || rev.pilotM4.downedTicks > 0 {
 		return false
 	}
-	if !rev.input.Use || rev.distance(victim.Point) > reviveReach {
+	if !rev.input.Use || rev.distance(victim.Point) > reviveReach || !r.clearLine(rev.Point, victim.Point) {
 		return false
 	}
 	return !r.isAggressorAgainst(revID, victimID)

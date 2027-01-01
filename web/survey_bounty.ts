@@ -17,11 +17,12 @@ export function drawRouteBounties(c: Paint, f: Frame, w: number, now: number) {
   for (const z of zones) {
     const x0 = Math.max(0, ((z.X - z.Radius) / f.Size.X) * w);
     const x1 = Math.min(w, ((z.X + z.Radius) / f.Size.X) * w);
-    const span = Math.max(10, x1 - x0);
+    const span = Math.min(w, Math.max(10, x1 - x0));
+    const x = Math.max(0, Math.min(w - span, x0));
     c.fillStyle = `rgba(255, 56, 92, ${pulse.toFixed(2)})`;
-    c.fillRect(x0, 22, span, 30);
+    c.fillRect(x, 22, span, 30);
     c.strokeStyle = "#ff385c";
-    c.strokeRect(x0, 22, span, 30);
+    c.strokeRect(x, 22, span, 30);
   }
   c.restore();
 }
@@ -51,13 +52,8 @@ export function drawCrossSectionBounties(
       continue;
     }
     const local = { ...z, X: z.X - x0 };
-    const { cx, cy, rx, ry } = clampBountyCircle(
-      local,
-      dw,
-      f.Size.Y,
-      boxW,
-      boxH,
-    );
+    const maxY = Math.max(450, f.Size.Y);
+    const { cx, cy, rx, ry } = clampBountyCircle(local, dw, maxY, boxW, boxH);
     c.beginPath();
     c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     c.fillStyle = `rgba(255, 56, 92, ${pulse.toFixed(2)})`;

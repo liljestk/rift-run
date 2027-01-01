@@ -116,6 +116,7 @@ func testBountyModeExemption(t *testing.T) {
 func TestStandingContracts(t *testing.T) {
 	t.Run("DefinitionsAndLocks", testStandingContractDefsAndLocks)
 	t.Run("DeployGuards", testStandingContractDeployGuards)
+	t.Run("VaultRejectsTierTagContracts", testStandingContractVaultSanitize)
 	t.Run("ReparationAndAlloySettlement", testStandingContractSettlement)
 }
 
@@ -176,6 +177,32 @@ func testStandingContractDeployGuards(t *testing.T) {
 	}
 	if p2 := deploy(inSecond, neut.profile); p2.pilotM3.secondMission != 0 {
 		t.Fatalf("deploy kept locked second mission %d", p2.pilotM3.secondMission)
+	}
+}
+
+func testStandingContractVaultSanitize(t *testing.T) {
+	h := &hub{}
+	prof := standingTestProfile(60, 0)
+	prof.Career.Stations[stationSurvey] = maxStationLv
+	sess := &session{profile: prof}
+	for _, mission := range []int{8, 10} {
+		in := Input{Real: true, Mode: modeVault, Mission: mission, SecondMission: 11}
+		p := deploy(in, prof)
+		if p.Mission != 0 || p.pilotM3.secondMission != 0 {
+			t.Fatalf("vault deploy mission=%d kept %d/%d", mission, p.Mission, p.pilotM3.secondMission)
+		}
+		if p.Bonus != 0 || p.pilotM3.secondBonus != 0 {
+			t.Fatalf("vault deploy awarded bonus %d/%d", p.Bonus, p.pilotM3.secondBonus)
+		}
+		if !h.canDeploySector(sess, &in) || in.Mission != 0 || in.SecondMission != 0 {
+			t.Fatalf("canDeploySector failed to sanitize vault mission=%d: %+v", mission, in)
+		}
+	}
+	vPilot := standingTestPilot(&prof, Point{20, 20})
+	vPilot.Mission, vPilot.Bonus, vPilot.pilotM4.compactRun = 8, contracts[8].Bonus, true
+	recordExtract(vPilot)
+	if vPilot.Report.ReparationDone || vPilot.Report.AlloyBonus != 0 {
+		t.Fatalf("vault run leaked standing contract bonuses: %+v", vPilot.Report)
 	}
 }
 

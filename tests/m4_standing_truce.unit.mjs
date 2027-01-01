@@ -219,6 +219,20 @@ test("contractStandingLock enforces Vanguard, Reparation and Outlaw gates in Rea
     contractStandingLock({ TierTag: "outlaw" }, -10, true, false),
     "Requires Renegade Standing (-50 or lower)",
   );
+
+  // Non-finite standing sanitizes to 0 via clampStanding.
+  assert.equal(
+    contractStandingLock(vanguard, Number.NaN, true, false),
+    "Requires Trusted Standing (+40)",
+  );
+  assert.equal(
+    contractStandingLock(reparation, Number.NaN, true, false),
+    "Available at Suspicious Standing (-20 or lower)",
+  );
+  assert.equal(
+    contractStandingLock(outlaw, Number.NaN, true, false),
+    "Requires Renegade Standing (-50 or lower)",
+  );
 });
 
 test("formatBountyZone and clampBountyCircle format and clamp safely at borders", () => {

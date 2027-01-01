@@ -12,6 +12,9 @@ func TestDowned(t *testing.T) {
 	t.Run("HostileExecuteAndReviveDisrupt", testDownedExecuteAndDisrupt)
 	t.Run("StabilizeBaseAndAntiFarm", testDownedBaseAndAntiFarm)
 	t.Run("StabilizeMedkitAndDisrupt", testDownedMedkitAndDisrupt)
+	t.Run("NonLethalHitPreservesDowner", testDownedNonLethalPreservesDowner)
+	t.Run("ReviveRequiresLOS", testDownedReviveRequiresLOS)
+	t.Run("DinnerBellTriggersOnceOnExecute", testDownedDinnerBellOnce)
 }
 
 func testDownedGating(t *testing.T) {
@@ -197,5 +200,80 @@ func testDownedMedkitAndDisrupt(t *testing.T) {
 	r.inflict(rev, 5, 0, 0, "drone", "", 0)
 	if v4.pilotM4.reviveTicks != 0 {
 		t.Fatalf("reviver damage did not cancel reviveTicks: %d", v4.pilotM4.reviveTicks)
+	}
+}
+
+func testDownedNonLethalPreservesDowner(t *testing.T) {
+	r := m4SectorRaid(15000)
+	pa, pb, pc := standingTestProfile(0, 0), standingTestProfile(-90, 0), standingTestProfile(0, 0)
+	a := standingTestPilot(&pa, Point{20, 20})
+	b := standingTestPilot(&pb, Point{24, 20})
+	c := standingTestPilot(&pc, Point{28, 20})
+	r.Players["a"], r.Players["b"], r.Players["c"] = a, b, c
+	r.inflict(b, 200, 0, 0, "pilot", "a", 2)
+	r.inflict(b, 5, 0, 0, "pilot", "c", 3)
+	for range downedDurationTicks {
+		stepDowned(r, b)
+	}
+	if b.Report == nil || b.Report.KillerID != "a" || b.Report.KillerGear != 2 {
+		t.Fatalf("bystander hit overwrote killer: %+v", b.Report)
+	}
+	if a.pilotM4.bountyAmber != standingMarkedBountyHigh || a.pilotM4.standingGain != standingMarkedKillReward {
+		t.Fatalf("downer lost bounty/standing: %+v", a.pilotM4)
+	}
+	if c.pilotM4.standingDelta != 0 || c.pilotM4.bountyAmber != 0 {
+		t.Fatalf("bystander incurred penalty or bounty: %+v", c.pilotM4)
+	}
+	// Neutral victim: downer A gets wild-kill penalty, bystander C gets 0 penalty.
+	pn := standingTestProfile(0, 0)
+	d := standingTestPilot(&pn, Point{24, 20})
+	a.pilotM4, c.pilotM4 = pilotM4{}, pilotM4{}
+	r.Players["d"] = d
+	r.inflict(d, 200, 0, 0, "pilot", "a", 0)
+	r.inflict(d, 5, 0, 0, "pilot", "c", 0)
+	for range downedDurationTicks {
+		stepDowned(r, d)
+	}
+	if d.Report == nil || d.Report.KillerID != "a" || a.pilotM4.standingDelta != standingWildKillPenalty || c.pilotM4.standingDelta != 0 {
+		t.Fatalf("neutral bleedout mismatch: rep=%+v a=%d c=%d", d.Report, a.pilotM4.standingDelta, c.pilotM4.standingDelta)
+	}
+}
+
+func testDownedReviveRequiresLOS(t *testing.T) {
+	r := m4SectorRaid(15000)
+	pv, pr := standingTestProfile(0, 0), standingTestProfile(0, 0)
+	v := standingTestPilot(&pv, Point{20, 20})
+	rev := standingTestPilot(&pr, Point{24, 20})
+	rev.input.Use = true
+	r.Players["v"], r.Players["rev"] = v, rev
+	r.inflict(v, 200, 0, 0, "drone", "", 0)
+	r.Rows[20][22] = '#'
+	for range 20 {
+		stepDowned(r, v)
+	}
+	if v.pilotM4.reviveTicks != 0 {
+		t.Fatalf("revive progressed through wall: ticks=%d", v.pilotM4.reviveTicks)
+	}
+	r.Rows[20][22] = '.'
+	stepDowned(r, v)
+	if v.pilotM4.reviveTicks != 1 {
+		t.Fatalf("revive did not resume after removing wall: ticks=%d", v.pilotM4.reviveTicks)
+	}
+}
+
+func testDownedDinnerBellOnce(t *testing.T) {
+	r := m4SectorRaid(15000)
+	pa, pv := standingTestProfile(0, 0), standingTestProfile(0, 0)
+	att := standingTestPilot(&pa, Point{20, 20})
+	att.Gear = dinnerBellID
+	vic := standingTestPilot(&pv, Point{24, 20})
+	r.Players["a"], r.Players["v"] = att, vic
+	r.inflict(vic, 200, 0, 0, "pilot", "a", dinnerBellID)
+	if vic.pilotM4.downedTicks <= 0 || att.feastCount != 0 {
+		t.Fatalf("dinner bell incremented on down: downed=%d feast=%d", vic.pilotM4.downedTicks, att.feastCount)
+	}
+	r.inflict(vic, downedExecuteHP, 0, 0, "pilot", "a", dinnerBellID)
+	if vic.Status != "spectating" || att.feastCount != 1 {
+		t.Fatalf("dinner bell execute count=%d want 1 (status=%s)", att.feastCount, vic.Status)
 	}
 }
