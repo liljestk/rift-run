@@ -226,7 +226,7 @@ function craftSection(
   return sec;
 }
 
-function syncHideoutState(f: Frame, transport: GameTransport) {
+function syncHideoutState(f: Frame, transport: GameTransport | undefined) {
   if (lastTransport !== transport) {
     lastTransport = transport;
     pending = "";
@@ -246,6 +246,7 @@ export function renderHideoutHub(
   if (!host) {
     return;
   }
+  syncHideoutState(f, transport);
   const show =
     selection.Rules === 1 &&
     onlineCatalog(f) &&
@@ -256,7 +257,6 @@ export function renderHideoutHub(
     host.replaceChildren();
     return;
   }
-  syncHideoutState(f, transport);
   const saving = ["saving", "retrying save"].includes(
     f.Players[f.ID]?.Status ?? "",
   );

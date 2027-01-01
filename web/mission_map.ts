@@ -285,8 +285,8 @@ export function renderMissionMap(
     }
     return "";
   }
-  const lv =
-    f.Workshop?.Thresholds.filter((x) => x <= f.Career.RealXP).length || 1;
+  const th = f.Career && f.Workshop?.Thresholds;
+  const lv = th ? th.filter((x) => x <= f.Career.RealXP).length || 1 : 1;
   const hooks = custom ?? {
     lockFor: (s: SectorDef) => sectorLockedReason(s, lv, isP2P),
     anomalyFor: () => undefined,

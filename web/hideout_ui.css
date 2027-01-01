@@ -176,7 +176,7 @@
   }
 
   #board .m3-filter {
-    min-height: 40px;
+    min-height: 44px;
     padding: 6px 12px;
     border-radius: 999px;
     background: var(--surface-1);

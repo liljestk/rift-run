@@ -52,7 +52,10 @@ export function syncSecondMission(
     wrap.replaceChildren();
     return;
   }
-  if (choice.SecondMission - 1 === choice.Mission) {
+  if (
+    choice.SecondMission - 1 === choice.Mission ||
+    (choice.Mode === 1 && f.Contracts[choice.SecondMission - 1]?.Fallback)
+  ) {
     choice.SecondMission = 0;
   }
   const select = document.createElement("select");
@@ -80,14 +83,21 @@ export function syncSecondMission(
 
 export function secondMissionField(
   latest: Frame | undefined,
-  real: boolean,
-  mission: number,
-  secondMission: number,
+  choice: {
+    Rules: number;
+    Mode: number;
+    Mission: number;
+    SecondMission: number;
+  },
 ): { SecondMission?: number } {
+  const { Rules, Mode, Mission, SecondMission } = choice;
+  const vaultFallback =
+    Mode === 1 && Boolean(latest?.Contracts?.[SecondMission - 1]?.Fallback);
   const ok =
-    real &&
+    Rules === 1 &&
     stationLevel(latest?.Career, 3) >= 5 &&
-    secondMission > 0 &&
-    secondMission - 1 !== mission;
-  return ok ? { SecondMission: secondMission } : {};
+    SecondMission > 0 &&
+    SecondMission - 1 !== Mission &&
+    !vaultFallback;
+  return ok ? { SecondMission } : {};
 }

@@ -37,13 +37,14 @@ export function joinFields(
 ) {
   const { Rules, SectorID, SecondMission, ...loadout } = selection;
   const real = Rules === 1;
+  void SecondMission;
   return {
     ...loadout,
     ...gadget,
     ...(usingHook(real) ? { Grapple: true } : {}),
     ...(server ? realDeployFields(latest, real) : {}),
     ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
-    ...secondMissionField(latest, real, loadout.Mission, SecondMission),
+    ...(server ? secondMissionField(latest, selection) : {}),
     Join: true,
     Posting: real ? undefined : latest?.Board?.Current.ID,
     Real: real,
