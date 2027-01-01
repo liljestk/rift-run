@@ -242,6 +242,15 @@ export function drawContainers(
   }
 }
 
+export function containerPromptSpec(ct: ContainerView, touch: boolean) {
+  if (touch) {
+    return undefined;
+  }
+  const text = ct.Locked ? "Locked · Keycard" : containerLabel(ct.Kind);
+  const accent = ct.Locked ? "#ff5e82" : ct.Corpse ? "#ffd263" : "#78f2ff";
+  return { key: "F", text, accent };
+}
+
 export function drawContainersOverlay(
   c: Paint,
   f: Frame,
@@ -250,25 +259,26 @@ export function drawContainersOverlay(
   tileScale = DEFAULT_TILE_SCALE,
 ) {
   const ct = nearestContainer(f, CONTAINER_LOOT_RADIUS);
-  if (!ct) {
+  const touch =
+    typeof document !== "undefined" &&
+    document.body.classList.contains("touch");
+  const prompt = ct ? containerPromptSpec(ct, touch) : undefined;
+  if (!ct || !prompt) {
     return;
   }
   const x = ((ct.X - layer.eye.X) * tileScale - layer.kick.x) * layer.sx;
   const y =
     ((ct.Y - layer.eye.Y) * tileScale + layer.kick.y) * layer.sy -
     20 * layer.sy;
-  const text = ct.Locked ? "Locked · Keycard" : containerLabel(ct.Kind);
-  const accent = ct.Locked ? "#ff5e82" : ct.Corpse ? "#ffd263" : "#78f2ff";
   c.save();
   c.font = '700 11px "Space Grotesk", sans-serif';
-  const totalW = 42 + Math.ceil(c.measureText(text).width);
-  const left = Math.round(x - totalW / 2);
-  const top = Math.round(y - 11);
+  const totalW = 42 + Math.ceil(c.measureText(prompt.text).width);
+  const [left, top] = [Math.round(x - totalW / 2), Math.round(y - 11)];
   c.fillStyle = "rgba(7, 18, 26, 0.92)";
   c.beginPath();
   c.roundRect(left, top, totalW, 22, 4);
   c.fill();
-  rect(c, left, top + 2, 2.5, 18, accent);
+  rect(c, left, top + 2, 2.5, 18, prompt.accent);
   c.fillStyle = "rgba(255,255,255,0.14)";
   c.strokeStyle = "rgba(220,235,242,0.45)";
   c.lineWidth = 1;
@@ -280,10 +290,10 @@ export function drawContainersOverlay(
   c.fillStyle = "#fff";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.fillText("F", left + 15, top + 11.5);
+  c.fillText(prompt.key, left + 15, top + 11.5);
   c.font = '700 11px "Space Grotesk", sans-serif';
   c.fillStyle = "#f2f7f8";
   c.textAlign = "left";
-  c.fillText(text, left + 30, top + 11.5);
+  c.fillText(prompt.text, left + 30, top + 11.5);
   c.restore();
 }

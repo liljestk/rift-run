@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { containerLabel, nearestContainer } from "../web/loot_containers.ts";
+import {
+  containerLabel,
+  containerPromptSpec,
+  nearestContainer,
+} from "../web/loot_containers.ts";
 import {
   beltSlotLabels,
   canStowInSecure,
@@ -231,6 +235,26 @@ test("containerLabel names all eight grounded container kinds", () => {
     assert.equal(containerLabel(kind), label);
   }
   assert.equal(containerLabel("mystery_box"), "Container");
+});
+
+test("containerPromptSpec suppresses [F] prompt on touch and labels desktop containers", () => {
+  assert.equal(containerPromptSpec(sampleContainers[0], true), undefined);
+  assert.equal(containerPromptSpec(sampleContainers[1], true), undefined);
+  assert.deepEqual(containerPromptSpec(sampleContainers[0], false), {
+    key: "F",
+    text: "Toolbox",
+    accent: "#78f2ff",
+  });
+  assert.deepEqual(containerPromptSpec(sampleContainers[1], false), {
+    key: "F",
+    text: "Locked · Keycard",
+    accent: "#ff5e82",
+  });
+  assert.deepEqual(containerPromptSpec(sampleContainers[3], false), {
+    key: "F",
+    text: "Pilot Pack",
+    accent: "#ffd263",
+  });
 });
 
 test("formatPackItem formats weapons, armor, ammo, materials, consumables, schematics and relics", () => {

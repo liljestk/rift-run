@@ -185,6 +185,9 @@ export function createLootDrawer(send: SendFn): LootDrawer {
     update,
     onBelt(a, f, sendMove) {
       if (a.openPack) {
+        if (!st.open && isLivePack(f) && findNear(f, OPEN_RADIUS)) {
+          return toggleContainer(f);
+        }
         return togglePack(f);
       }
       if (a.cancelStow) {
