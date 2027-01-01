@@ -6,6 +6,7 @@ const (
 	hazardMinSpacing   = 3.0
 	hazardHitRadius    = 1.7
 	hazardFuelHalfSpan = 5
+	hazardSnapDepth    = 10
 )
 
 func (w *World) realHazards() {
@@ -24,7 +25,7 @@ func (w *World) realHazards() {
 }
 
 func (w *World) realVaultHazards() {
-	y := 95 - 2
+	y := 95 - 1
 	w.placeHazard(140, y, water)
 	w.placeHazard(162, y, frost)
 	w.placeHazard(198, y, flame)
@@ -74,12 +75,39 @@ func (w *World) realGalleryHazards() {
 	}
 }
 
+// snapFloor finds the open dry air cell resting directly atop solid terrain at or below (x, y).
+func (w World) snapFloor(x, y int) (int, bool) {
+	if x < hazardEdgeMargin || x >= w.W-hazardEdgeMargin || y < hazardEdgeMargin || y >= w.H-hazardEdgeMargin {
+		return 0, false
+	}
+	if w.Rows[y][x] != '.' {
+		return 0, false
+	}
+	limit := min(w.H-hazardEdgeMargin-1, y+hazardSnapDepth)
+	for row := y; row <= limit; row++ {
+		if w.Rows[row][x] != '.' {
+			return 0, false
+		}
+		if w.Rows[row+1][x] != '.' {
+			if w.substance(cell{x, row}) != 0 {
+				return 0, false
+			}
+			return row, true
+		}
+	}
+	return 0, false
+}
+
 func (w *World) placeHazard(x, y, kind int) {
-	if w.matterField == nil || x < hazardEdgeMargin || x >= w.W-hazardEdgeMargin || y < hazardEdgeMargin || y >= w.H-hazardEdgeMargin {
+	if w.matterField == nil {
 		return
 	}
-	pt := Point{float64(x) + .5, float64(y) + .5}
-	if w.solid(pt.X, pt.Y) || w.quietRoad(pt) {
+	fy, ok := w.snapFloor(x, y)
+	if !ok {
+		return
+	}
+	pt := Point{float64(x) + .5, float64(fy) + .5}
+	if w.quietRoad(pt) {
 		return
 	}
 	for _, e := range w.emitters {
@@ -89,7 +117,7 @@ func (w *World) placeHazard(x, y, kind int) {
 	}
 	w.emitters = append(w.emitters, emitter{Point: pt, Kind: kind})
 	if kind == flame {
-		w.placeFuelStrip(x, y)
+		w.placeFuelStrip(x, fy)
 	}
 }
 
@@ -99,8 +127,8 @@ func (w *World) placeFuelStrip(x, y int) {
 			continue
 		}
 		cx := float64(col) + .5
-		if !w.solid(cx, float64(y+1)+.5) && w.solid(cx, float64(y+2)+.5) {
-			w.fuel[cell{col, y + 1}] = true
+		if !w.solid(cx, float64(y)+.5) && w.solid(cx, float64(y+1)+.5) && w.substance(cell{col, y}) == 0 {
+			w.fuel[cell{col, y}] = true
 		}
 	}
 }

@@ -17,6 +17,12 @@ func verifyRealEmitters(t *testing.T, w World, label string) {
 		if w.solid(e.X, e.Y) {
 			t.Fatalf("%s: emitter %d inside solid terrain: %+v", label, i, e)
 		}
+		if !w.solid(e.X, e.Y+1) {
+			t.Fatalf("%s: emitter %d floating above floor: %+v", label, i, e)
+		}
+		if w.wet(e.Point) {
+			t.Fatalf("%s: emitter %d submerged in fluid: %+v", label, i, e)
+		}
 		if w.quietRoad(e.Point) {
 			t.Fatalf("%s: emitter %d placed on quietRoad: %+v", label, i, e)
 		}
@@ -38,10 +44,10 @@ func checkRealVaultHazards(t *testing.T) {
 			t.Fatalf("real vault tier %d emitters not deterministic", tier)
 		}
 		want := []emitter{
-			{Point: Point{140.5, 93.5}, Kind: water},
-			{Point: Point{162.5, 93.5}, Kind: frost},
-			{Point: Point{198.5, 93.5}, Kind: flame},
-			{Point: Point{220.5, 93.5}, Kind: gust},
+			{Point: Point{140.5, 94.5}, Kind: water},
+			{Point: Point{162.5, 94.5}, Kind: frost},
+			{Point: Point{198.5, 94.5}, Kind: flame},
+			{Point: Point{220.5, 94.5}, Kind: gust},
 		}
 		if !slices.Equal(a.emitters, want) {
 			t.Fatalf("real vault tier %d emitters = %+v, want %+v", tier, a.emitters, want)
@@ -92,7 +98,7 @@ func checkRealFrontierHazards(t *testing.T) {
 		}
 		hasFuel := false
 		for _, e := range a.emitters {
-			if e.Kind == flame && a.fuel[cell{int(e.X), int(e.Y) + 1}] {
+			if e.Kind == flame && a.fuel[cell{int(e.X), int(e.Y)}] {
 				hasFuel = true
 			}
 		}
@@ -170,7 +176,11 @@ func TestRealHazardDirectShotTriggers(t *testing.T) {
 		p := deploy(Input{Real: true}, Profile{})
 		p.Point = Point{20, 58.5}
 		r.Players["p"] = &p
-		fireAndStepShot(r, &p, tc.id, target)
+		aim := target
+		if tc.name == "arrow" {
+			aim.Y -= 2.2
+		}
+		fireAndStepShot(r, &p, tc.id, aim)
 		if r.emitters[0].Wait == 0 {
 			t.Fatalf("%s: shot did not trigger Real emitter", tc.name)
 		}
@@ -192,6 +202,9 @@ func simulateHandgunFight(kind string, hazards []hazardSpec) (ticks, shots int, 
 		r.Rows[60][x] = '#'
 	}
 	for _, h := range hazards {
+		if h.y < 58 {
+			r.beam(h.x-1, h.x+1, h.y+1)
+		}
 		r.placeHazard(h.x, h.y, h.kind)
 	}
 	p := deploy(Input{Real: true}, Profile{})
@@ -221,7 +234,7 @@ func TestRealHazardCombatAdvantage(t *testing.T) {
 	if !rawKilled {
 		t.Fatalf("raw handgun failed to defeat colossus within cap")
 	}
-	combo := []hazardSpec{{45, 58, flame}, {46, 54, gust}}
+	combo := []hazardSpec{{44, 59, flame}, {48, 59, gust}}
 	hazTicks, hazShots, hazKilled := simulateHandgunFight("colossus", combo)
 	if !hazKilled {
 		t.Fatalf("handgun + fire/gust canisters failed to defeat colossus")
@@ -236,7 +249,7 @@ func TestRealHazardCombatAdvantage(t *testing.T) {
 	if !rawTKilled {
 		t.Fatalf("raw handgun failed to defeat turret within cap")
 	}
-	wf := []hazardSpec{{45, 58, water}, {46, 54, frost}}
+	wf := []hazardSpec{{45, 59, water}, {46, 55, frost}}
 	wfTicks, wfShots, wfKilled := simulateHandgunFight("turret", wf)
 	if !wfKilled {
 		t.Fatalf("handgun + water/frost canisters failed to defeat turret")
