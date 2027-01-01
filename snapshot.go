@@ -4,8 +4,8 @@ package main
 import "math"
 
 const (
-	viewWidth  = 160
-	viewHeight = 90
+	viewWidth  = 172
+	viewHeight = 98
 	// viewMargin keeps objects just outside the crop so they slide in smoothly.
 	viewMargin = 4
 	// Pilots and sites within these radii (tiles) of the focus are sent.
@@ -114,7 +114,26 @@ func (r *Raid) snapshot(id string) frame {
 		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
 		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.knownExits(), CanExtract: r.atGate(me),
 		Cores: visible(r.Cores, x, y), Torches: visible(r.Torches, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,
-		Drones: visibleDrones(r.Drones, x, y), Ore: visible(r.Ore, x, y), Hz: hz, HoldTicks: holdTicks, Ticks: r.Ticks}
+		Drones: cropDrones(visibleDrones(r.Drones, x, y), focus, r.W, r.H), Ore: visible(r.Ore, x, y), Hz: hz, HoldTicks: holdTicks, Ticks: r.Ticks}
+}
+
+func cropDrones(drones []Drone, focus Point, w, h int) []Drone {
+	const camHalfW, camHalfH = 80.0, 45.0
+	halfW := min(camHalfW, float64(w)/2)
+	halfH := min(camHalfH, float64(h)/2)
+	cx := max(halfW, min(float64(w)-halfW, focus.X))
+	cy := max(halfH, min(float64(h)-halfH, focus.Y))
+	out := drones[:0]
+	for _, d := range drones {
+		margin := 6.0
+		if isGuardian(d.Kind) {
+			margin = 12.0
+		}
+		if math.Abs(d.X-cx) < camHalfW+margin && math.Abs(d.Y-cy) < camHalfH+margin {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 func nearestPoint(points []Point, focus Point) *Point {

@@ -1,14 +1,22 @@
-// Cache per-biome rock tiles, then clip to exposed runs and shade their edges against nearby cliffs.
+// Cache per-biome rock tiles and rasterize padded 32x32 terrain chunks.
 import { interiors, materials } from "./district";
-import { height, width, scale, random } from "./art";
-import { biomes, biomeAt, type BiomeStyle } from "./biomes";
+import { random, scale } from "./art";
+import { biomes, type BiomeStyle } from "./biomes";
 import { contours } from "./contours";
 import { backdrop, strata, wallTile, type DepthConfig } from "./depth";
-
+import {
+  CHUNK_SLICE,
+  chunkBounds,
+  createTerrainCache,
+  type ChunkEntry,
+} from "./terrain_cache";
 import type { Frame } from "./scene";
+
 type Paint = CanvasRenderingContext2D;
 const size = 512;
 const shadowRange = 26;
+const SLICE_PX = CHUNK_SLICE * scale;
+
 function buildRockField() {
   const roll = random(143);
   const field = new Float32Array(size * size);
@@ -59,7 +67,6 @@ function rockTile(style: BiomeStyle) {
     const slope = baseField[i] - baseField[(i + size - 1) % baseField.length];
     const line = Math.sin(baseField[i] * 2 + (i >> 9) * style.strata);
     const delta = baseField[i] * 4 + slope * 24 + line * 7 + roll() * 13;
-    // Uint8ClampedArray rounds and clamps each channel exactly like the previous data.set call.
     const o = i * 4;
     data[o] = br + delta;
     data[o + 1] = bg + delta;
@@ -70,25 +77,56 @@ function rockTile(style: BiomeStyle) {
   return canvas;
 }
 
-function shade(rows: string[], x: number, y: number) {
-  for (let d = 1; d < shadowRange && d <= y; d++) {
-    if (rows[y - d][x + Math.round(d * 1.3)] === "#") {
+function shadeWorld(
+  f: Frame,
+  rows: string[],
+  x: number,
+  y: number,
+  ox: number,
+  oy: number,
+) {
+  const wx = ox + x;
+  const wy = oy + y;
+  for (let d = 1; d < shadowRange; d++) {
+    const sy = wy - d - f.Origin.Y;
+    const sx = wx + Math.round(d * 1.3) - f.Origin.X;
+    if (sy >= 0 && sy < f.Rows.length && sx >= 0 && sx < f.Rows[sy].length) {
+      if (f.Rows[sy].charCodeAt(sx) === 35) {
+        return 1 - d / shadowRange;
+      }
+      continue;
+    }
+    if (d <= y && rows[y - d]?.charCodeAt(x + Math.round(d * 1.3)) === 35) {
       return 1 - d / shadowRange;
     }
   }
   return 0;
 }
 
-function ledge(c: Paint, f: Frame, x: number, y: number, style: BiomeStyle) {
+function ledge(
+  c: Paint,
+  world: Frame,
+  chunk: Frame,
+  x: number,
+  y: number,
+  style: BiomeStyle,
+) {
   const px = x * scale;
   const py = y * scale;
   const roll = random(
-    Math.imul(x + f.Origin.X, 73856093) ^
-      Math.imul(y + f.Origin.Y, 19349663) ^
-      f.Seed,
+    Math.imul(x + chunk.Origin.X, 73856093) ^
+      Math.imul(y + chunk.Origin.Y, 19349663) ^
+      chunk.Seed,
   );
-  const shadow = shade(f.Rows, x, y);
-  const row = f.Rows[y];
+  const shadow = shadeWorld(
+    world,
+    chunk.Rows,
+    x,
+    y,
+    chunk.Origin.X,
+    chunk.Origin.Y,
+  );
+  const row = chunk.Rows[y];
   const slope =
     (Number(row.charCodeAt(x - 1) === 35) -
       Number(row.charCodeAt(x + 1) === 35)) *
@@ -124,23 +162,35 @@ function ledge(c: Paint, f: Frame, x: number, y: number, style: BiomeStyle) {
   }
 }
 
-function relief(c: Paint, f: Frame, covered: Uint8Array, style: BiomeStyle) {
-  const worldW = f.Size.X;
-  for (let y = 0; y < f.Rows.length; y++) {
-    const row = f.Rows[y];
-    const above = f.Rows[y - 1];
-    const mat = f.Materials[y];
-    const rowBase = (f.Origin.Y + y) * worldW + f.Origin.X;
+function relief(
+  c: Paint,
+  world: Frame,
+  chunk: Frame,
+  covered: Uint8Array,
+  style: BiomeStyle,
+) {
+  const worldW = world.Size.X;
+  const worldH = world.Size.Y;
+  for (let y = 0; y < chunk.Rows.length; y++) {
+    const wy = chunk.Origin.Y + y;
+    if (wy < 0 || wy >= worldH) {
+      continue;
+    }
+    const row = chunk.Rows[y];
+    const above = chunk.Rows[y - 1];
+    const mat = chunk.Materials[y];
+    const rowBase = wy * worldW;
     for (let x = 0; x < row.length; x++) {
-      if (row.charCodeAt(x) !== 35) {
+      const wx = chunk.Origin.X + x;
+      if (wx < 0 || wx >= worldW || row.charCodeAt(x) !== 35) {
         continue;
       }
-      const key = rowBase + x;
+      const key = rowBase + wx;
       const top = above ? above.charCodeAt(x) : 0;
       if (top === 35) {
         covered[key] = 1;
       } else if (top === 46 && !covered[key] && mat.charCodeAt(x) === 115) {
-        ledge(c, f, x, y, style);
+        ledge(c, world, chunk, x, y, style);
       }
     }
   }
@@ -174,43 +224,70 @@ function patternCache(c: Paint) {
   };
 }
 
-export function terrainPainter(c: Paint) {
-  let seed = -1;
-  let covered = new Uint8Array();
-  const patternFor = patternCache(c);
-  return (f: Frame) => {
-    c.clearRect(0, 0, width, height);
-    if (seed !== f.Seed) {
-      seed = f.Seed;
-      covered = new Uint8Array(f.Size.X * f.Size.Y);
+export function decodeChunkRows(bytes: Uint8Array) {
+  const mats: string[] = new Array(CHUNK_SLICE);
+  const mc = new Array<number>(CHUNK_SLICE);
+  for (let y = 0; y < CHUNK_SLICE; y++) {
+    const base = y * CHUNK_SLICE;
+    let last = bytes.subarray(base, base + CHUNK_SLICE).find(Boolean) || 46;
+    for (let x = 0; x < CHUNK_SLICE; x++) {
+      last = bytes[base + x] || last;
+      mc[x] = last;
     }
-    const style = biomes[biomeAt(f)];
-    const texture = patternFor(style, false, f.Depth);
-    const wall = patternFor(style, true, f.Depth);
-    const shift = new DOMMatrix().translate(
-      -f.Origin.X * scale,
-      -f.Origin.Y * scale,
-    );
-    wall.setTransform(shift);
-    backdrop(c, f, wall);
-    interiors(c, f);
-    const path = contours(f.Rows, f.Origin.X, f.Origin.Y);
-    texture.setTransform(shift);
-    c.fillStyle = texture;
-    c.fill(path);
-    c.save();
-    c.clip(path);
-    materials(c, f);
-    strata(c, f);
-    c.lineJoin = "round";
-    c.lineWidth = 7;
-    c.strokeStyle = style.outline;
-    c.stroke(path);
-    c.translate(-2.2, 2);
-    c.strokeStyle = style.rim;
-    c.lineWidth = 2.2;
-    c.stroke(path);
-    c.restore();
-    relief(c, f, covered, style);
+    mats[y] = String.fromCharCode(...mc);
+  }
+  return { mats, rows: mats.map((m) => m.replace(/[asb]/g, "#")) };
+}
+
+function paintChunkSlice(
+  sc: Paint,
+  entry: ChunkEntry,
+  world: Frame,
+  covered: Uint8Array,
+  patternFor: ReturnType<typeof patternCache>,
+) {
+  const b = chunkBounds(entry.cx, entry.cy);
+  const { mats, rows } = decodeChunkRows(entry.bytes);
+  const chunk: Frame = {
+    ...world,
+    Origin: { X: b.padX, Y: b.padY },
+    Rows: rows,
+    Materials: mats,
+    Biomes: [entry.biome],
   };
+  const style = biomes[entry.biome];
+  const texture = patternFor(style, false, world.Depth);
+  const wall = patternFor(style, true, world.Depth);
+  const shift = new DOMMatrix().translate(-b.padX * scale, -b.padY * scale);
+  sc.clearRect(0, 0, SLICE_PX, SLICE_PX);
+  wall.setTransform(shift);
+  backdrop(sc, chunk, wall);
+  interiors(sc, chunk);
+  const path = contours(rows, b.padX, b.padY);
+  texture.setTransform(shift);
+  sc.fillStyle = texture;
+  sc.fill(path);
+  sc.save();
+  sc.clip(path);
+  materials(sc, chunk);
+  strata(sc, chunk);
+  sc.lineJoin = "round";
+  sc.lineWidth = 7;
+  sc.strokeStyle = style.outline;
+  sc.stroke(path);
+  sc.translate(-2.2, 2);
+  sc.strokeStyle = style.rim;
+  sc.lineWidth = 2.2;
+  sc.stroke(path);
+  sc.restore();
+  relief(sc, world, chunk, covered, style);
+}
+
+export function terrainPainter(c: Paint) {
+  let patternFor: ReturnType<typeof patternCache> | undefined;
+  const cache = createTerrainCache(c, (sc, entry, world, covered) => {
+    patternFor ??= patternCache(sc);
+    paintChunkSlice(sc, entry, world, covered, patternFor);
+  });
+  return cache.paint;
 }

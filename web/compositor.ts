@@ -10,22 +10,30 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
-import { surface, width, height, camWidth, camHeight } from "./art";
+import {
+  surface,
+  width,
+  height,
+  terrainWidth,
+  terrainHeight,
+  camWidth,
+  camHeight,
+} from "./art";
 
-function layer(scene: Scene, z: number) {
-  const ctx = surface();
+function layer(scene: Scene, z: number, w = width, h = height) {
+  const ctx = surface(w, h);
   const map = new CanvasTexture(ctx.canvas);
   map.colorSpace = SRGBColorSpace;
   map.magFilter = LinearFilter;
   map.minFilter = LinearFilter;
   map.generateMipmaps = false;
   const plane = new Mesh(
-    new PlaneGeometry(width, height),
+    new PlaneGeometry(w, h),
     new MeshBasicMaterial({ map, transparent: true }),
   );
   plane.position.z = z;
   scene.add(plane);
-  return { ctx, map, plane };
+  return { ctx, map, plane, w, h };
 }
 
 // Drop only framebuffer resolution after sustained misses. Retain the same aiming coordinates.
@@ -90,12 +98,12 @@ function flatRenderer(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
-    for (const { plane, ctx: source } of layers) {
+    for (const { plane, ctx: source, w: lw, h: lh } of layers) {
       if (!plane.visible) {
         continue;
       }
-      const w = width * plane.scale.x;
-      const h = height * plane.scale.y;
+      const w = lw * plane.scale.x;
+      const h = lh * plane.scale.y;
       const x = (camWidth - w) / 2 + plane.position.x - camera.position.x;
       const y = (camHeight - h) / 2 - plane.position.y + camera.position.y;
       ctx.drawImage(source.canvas, x, y, w, h);
@@ -107,7 +115,7 @@ export function compositor(canvas: HTMLCanvasElement) {
   const camera = makeCamera();
   const scene = new Scene();
   const background = layer(scene, 0);
-  const terrain = layer(scene, 1);
+  const terrain = layer(scene, 1, terrainWidth, terrainHeight);
   const actors = layer(scene, 2);
   const layers = { background, terrain, actors, camera };
   const context = canvas.getContext("webgl2", { alpha: true });

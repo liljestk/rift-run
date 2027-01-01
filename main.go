@@ -123,7 +123,10 @@ func (s *session) deliver(messages []wireMessage) {
 	if len(messages) == 0 {
 		return
 	}
-	if messages[0].Type == "raid" && len(s.updates) > 0 {
+	// Keep 1 pipelined raid frame in flight so WS deflate overlap never drops a
+	// tick, while leaving headroom for reliable control batches on small queues.
+	raidLimit := min(2, max(1, cap(s.updates)-2))
+	if messages[0].Type == "raid" && len(s.updates) >= raidLimit {
 		return
 	}
 	batch, err := encodeBatch(messages)

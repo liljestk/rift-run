@@ -2,8 +2,8 @@
 // Each constant names its Go counterpart. Change both sides together.
 
 // Snapshot window in tiles. Matches viewWidth / viewHeight in snapshot.go.
-export const viewTilesW = 160;
-export const viewTilesH = 90;
+export const viewTilesW = 172;
+export const viewTilesH = 98;
 // Half extents of the snapshot window, used to cull world props around its centre.
 export const viewHalfW = viewTilesW / 2;
 export const viewHalfH = viewTilesH / 2;

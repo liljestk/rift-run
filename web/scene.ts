@@ -29,7 +29,7 @@ import type { Catalog } from "./briefing";
 import type { DepthLayer } from "./depth";
 import type { Objectives } from "./objectives";
 import { actors as drawActors } from "./actors";
-import { createEffects, light, snowfall } from "./effects";
+import { createEffects, snowfall } from "./effects";
 import type { Drone } from "./enemies";
 import { createGore, type GoreEvent } from "./gore";
 import { terrainPainter } from "./terrain";
@@ -42,7 +42,15 @@ import { materials } from "./materials";
 import { drawStations } from "./stations";
 import type { Weather } from "./weather";
 import { compositor } from "./compositor";
-import { width, height, scale, camWidth, camHeight } from "./art";
+import {
+  width,
+  height,
+  terrainWidth,
+  terrainHeight,
+  scale,
+  camWidth,
+  camHeight,
+} from "./art";
 import type { Claim, Exposure, RegionState } from "./events";
 export type Point = { X: number; Y: number };
 export type Gate = Point & {
@@ -206,15 +214,12 @@ export function createView(canvas: HTMLCanvasElement) {
   });
   const offsetX = (width - camWidth) / 2;
   const offsetY = (camHeight - height) / 2;
+  const terrainOffsetX = (terrainWidth - camWidth) / 2;
+  const terrainOffsetY = (camHeight - terrainHeight) / 2;
   actors.plane.position.x = offsetX;
   actors.plane.position.y = offsetY;
-  let seed = -1;
-  let prev: string[] = [];
   return (f: Frame, showMap: boolean, eye: Point, now: number, aim: Point) => {
-    if (seed !== f.Seed || syncVista(biomeAt(f))) {
-      prev = [];
-      seed = f.Seed;
-    }
+    syncVista(biomeAt(f));
     const status = f.Players[f.ID].Status;
     const live = status === "live";
     const visible = live || status === "spectating";
@@ -222,16 +227,17 @@ export function createView(canvas: HTMLCanvasElement) {
     positionBackdrop(background, f, eye, visible);
     terrain.plane.visible = visible;
     actors.plane.visible = visible;
-    if (visible && f.Materials.some((s, i) => s !== prev[i])) {
-      paintTerrain(f);
-      terrain.map.needsUpdate = true;
-      prev = f.Materials;
-    }
     const kick = live ? shake(f, now) : { x: 0, y: 0 };
     camera.position.set(kick.x, kick.y, 5);
     if (visible) {
-      terrain.plane.position.x = offsetX + (f.Origin.X - eye.X) * scale;
-      terrain.plane.position.y = offsetY + (eye.Y - f.Origin.Y) * scale;
+      const stage = paintTerrain(f, eye);
+      if (stage.uploaded) {
+        terrain.map.needsUpdate = true;
+      }
+      terrain.plane.position.x =
+        terrainOffsetX + (stage.stageX - eye.X) * scale;
+      terrain.plane.position.y =
+        terrainOffsetY + (eye.Y - stage.stageY) * scale;
       draw(actors.ctx, f, eye, now, effects, gore, debris);
       if (live) {
         navigation(actors.ctx, f, showMap, now);
@@ -271,22 +277,6 @@ function draw(
   gore.world(c, f, now);
   effects(c, f, now);
   projectiles(c, f);
-  for (const p of Object.values(f.Players)) {
-    const tool = f.Tools[p.Gear];
-    if (!p.Beam || p.Status !== "live" || !tool) {
-      continue;
-    }
-    c.beginPath();
-    c.moveTo(p.X * scale, p.Y * scale);
-    c.lineTo(p.Beam.X * scale, p.Beam.Y * scale);
-    c.strokeStyle = tool.Color + "ad";
-    c.lineWidth = 5;
-    c.stroke();
-    c.strokeStyle = tool.Color;
-    c.lineWidth = 1.5;
-    c.stroke();
-    light(c, p.X * scale, p.Y * scale, 47, "#ff8923", 0.72);
-  }
   c.restore();
   gore.overlay(c, now);
 }

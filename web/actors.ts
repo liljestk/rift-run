@@ -1,14 +1,17 @@
 // Small silhouettes, contact shadows and local illumination in world space.
 import { scale } from "./art";
+import { createBeamFx } from "./beam_fx";
 import { light } from "./effects";
 import { drawEnemyGlow, drawEnemyHD } from "./enemies";
 import { createEnemyRig } from "./enemy_rig";
 import { drawPilot } from "./pilot_draw";
 import { createPilotRig } from "./pilot_rig";
+import { runOreDraw } from "./rc_hooks";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
 const rig = createPilotRig();
 const enemyRig = createEnemyRig();
+const beamFx = createBeamFx();
 
 function contact(c: Paint, f: Frame, p: Point, mult = 1) {
   const x = Math.floor(p.X) - f.Origin.X;
@@ -162,7 +165,9 @@ function drawOre(c: Paint, ore: Point, now: number) {
 
 export function actors(c: Paint, f: Frame, now: number) {
   for (const ore of f.Ore) {
-    drawOre(c, ore, now);
+    if (!runOreDraw(c, ore, now)) {
+      drawOre(c, ore, now);
+    }
   }
   for (const bot of f.Drones) {
     contact(c, f, bot, bot.Scale || 1);
@@ -194,6 +199,7 @@ export function drawPilotsOverlay(
 ) {
   rig.prune(f);
   enemyRig.prune(f);
+  beamFx.prune(f, now);
   c.save();
   c.scale(sx, sy);
   c.translate(-eye.X * scale - kick.x, -eye.Y * scale + kick.y);
@@ -217,6 +223,8 @@ export function drawPilotsOverlay(
       p.Y * scale + pose.shoulder.y,
     );
     drawPilot(c, p, pose, accent, toolColor, armorPalette(f, p), now);
+    beamFx.syncPilot(f, id, p, pose, now);
   }
+  beamFx.draw(c, now);
   c.restore();
 }
