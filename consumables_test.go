@@ -7,9 +7,60 @@ import (
 
 func TestFiveSurvivalConsumablesAndHeadlamp(t *testing.T) {
 	verifyMedkitAndO2(t)
+	verifyMedkitCancelModes(t)
+	verifyBeltFallbackNoHeadlampOnNonEmpty(t)
 	verifyBreachingCharge(t)
 	verifyFlareAndSmoke(t)
 	verifyHeadlampScanAndLoss(t)
+}
+
+func verifyMedkitCancelModes(t *testing.T) {
+	t.Helper()
+	cases := []struct {
+		name  string
+		setup func(*Pilot)
+	}{
+		{"fire", func(p *Pilot) { p.Fired++ }},
+		{"sprint", func(p *Pilot) { p.input.Boost = true; p.Point.X += 1 }},
+		{"dash", func(p *Pilot) { p.input.Dash = true }},
+	}
+	for _, tc := range cases {
+		p := newRealTestPilot(Point{80, 103})
+		p.HP = 40
+		p.pilotM2.pack.Belt[0] = makeLootPackItem("medkit", 2)
+		if !startMedkitChannel(p, 0) {
+			t.Fatalf("%s: failed to start medkit channel", tc.name)
+		}
+		from, hpBefore, firedBefore := p.Point, p.HP, p.Fired
+		tc.setup(p)
+		stepMedkitChannel(p, from, hpBefore, firedBefore)
+		if p.pilotM2.pack.MedTicks != 0 || p.pilotM2.pack.Belt[0].Qty != 2 {
+			t.Fatalf("%s did not cancel medkit: ticks=%d qty=%d", tc.name, p.pilotM2.pack.MedTicks, p.pilotM2.pack.Belt[0].Qty)
+		}
+	}
+}
+
+func verifyBeltFallbackNoHeadlampOnNonEmpty(t *testing.T) {
+	t.Helper()
+	r := openTestRaid(29, true)
+	p := newRealTestPilot(Point{80, 103})
+	p.pilotM2.pack.Headlamp = true
+	p.pilotM2.pack.Belt[0] = makeLootPackItem("medkit", 1) // full HP -> unusable
+	r.Players["p1"] = p
+	p.input.UseGadget = true
+	r.stepPilot(p)
+	if p.scanUntil != 0 {
+		t.Fatal("UseGadget triggered headlamp scan while Belt was non-empty")
+	}
+	p.input.UseGadget = false
+	r.stepPilot(p)
+	p.pilotM2.pack.Belt[1] = makeLootPackItem("o2_canister", 1)
+	p.AirUsed = p.breathLimit() - 5
+	p.input.UseGadget = true
+	r.stepPilot(p)
+	if p.AirUsed != 0 || p.pilotM2.pack.Belt[1].Qty != 0 || p.scanUntil != 0 {
+		t.Fatalf("UseGadget failed to skip unusable Belt[0] to Belt[1]: air=%d belt1=%+v scan=%d", p.AirUsed, p.pilotM2.pack.Belt[1], p.scanUntil)
+	}
 }
 
 func verifyMedkitAndO2(t *testing.T) {

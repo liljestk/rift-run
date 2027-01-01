@@ -234,10 +234,24 @@ func (m itemMove) validAction() bool {
 	switch m.Action {
 	case "banked", "dropped", "discarded":
 		return true
+	case "sold":
+		return m.Kind == "weapon"
 	case "broken", "replaced":
 		return m.Kind == "armor"
 	case "consumed":
 		return m.Kind == "gadget"
 	}
 	return false
+}
+
+func markLiquidatedWeapons(tx *sql.Tx, run string, ids []int) error {
+	const update = `UPDATE item_moves SET action='sold' WHERE rowid IN (
+		SELECT rowid FROM item_moves WHERE run=? AND kind='weapon' AND item=? AND action='banked' LIMIT 1
+	)`
+	for _, id := range ids {
+		if _, err := tx.Exec(update, run, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

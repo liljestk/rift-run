@@ -94,16 +94,18 @@ func buildDeployPack(in Input, c career) (headlamp bool, belt [3]packItem, usedB
 	return headlamp, belt, usedBelt, ammo, usedAmmo
 }
 
-func resolveDeployAmmo(in Input, c career) [caliberCount]uint8 {
-	var used [caliberCount]uint8
-	explicit := false
-	for _, v := range in.DeployAmmo {
+func allZeroAmmo(ammo [caliberCount]uint8) bool {
+	for _, v := range ammo {
 		if v > 0 {
-			explicit = true
-			break
+			return false
 		}
 	}
-	if explicit {
+	return true
+}
+
+func resolveDeployAmmo(in Input, c career) [caliberCount]uint8 {
+	var used [caliberCount]uint8
+	if !allZeroAmmo(in.DeployAmmo) {
 		for cal, v := range in.DeployAmmo {
 			want := min(4, int(v))
 			used[cal] = uint8(min(want, max(0, c.AmmoStock[cal])))
@@ -119,16 +121,17 @@ func resolveDeployAmmo(in Input, c career) [caliberCount]uint8 {
 }
 
 func hasDeployAmmoFor(in Input, c career, gear int) bool {
-	if !in.Real || !physicalWeapon(gear) {
+	if !in.Real || !physicalWeapon(gear) || tools[gear].Clip <= 0 {
 		return false
 	}
-	for _, v := range in.DeployAmmo {
-		if v > 0 {
-			return true
-		}
+	if in.SectorID != "" {
+		return true
 	}
 	cal := ammoIndex(toolCaliber(gear))
-	return cal >= 0 && c.AmmoStock[cal] > 0
+	if cal < 0 || c.AmmoStock[cal] <= 0 {
+		return false
+	}
+	return in.DeployAmmo[cal] > 0 || allZeroAmmo(in.DeployAmmo)
 }
 
 func storeFieldWeaponInPack(r *Raid, p *Pilot, c Cache) bool {

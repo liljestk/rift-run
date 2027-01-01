@@ -15,6 +15,109 @@ func TestStashOverflowRecoveryTray(t *testing.T) {
 	assertDeployBlockedByOverflow(t, l, base)
 	assertClearAndSellOverflow(t, &base)
 	assertDeathKeepsOnlySecure(t)
+	testPartialAmmoExtractionAndOverflowMerge(t)
+	testOverflowLiquidationAndCustody(t)
+	testLootSwapAndDropCustody(t)
+}
+
+func testPartialAmmoExtractionAndOverflowMerge(t *testing.T) {
+	t.Helper()
+	var prof Profile
+	def, _ := lootByID("ammo_kinetic")
+	rep := RunReport{
+		Outcome: "extracted", Real: true,
+		PackLoot: []packItem{{DefID: "ammo_kinetic", Category: "ammo", Qty: 2, Loaded: 5}},
+	}
+	hookSettlePackLoot(&prof, &rep)
+	cal := ammoIndex("kinetic")
+	if prof.Career.AmmoStock[cal] != 1 || rep.LiquidatedAmber <= 0 || rep.LiquidatedAmber >= def.Value {
+		t.Fatalf("partial ammo box wrong settlement: stock=%d liq=%d", prof.Career.AmmoStock[cal], rep.LiquidatedAmber)
+	}
+	var trayProf Profile
+	pushOverflow(&trayProf, nil, packItem{DefID: "ammo_kinetic", Category: "ammo", Qty: 1, Loaded: 5})
+	pushOverflow(&trayProf, nil, packItem{DefID: "ammo_kinetic", Category: "ammo", Qty: 1, Loaded: 0})
+	if trayProf.Career.Overflow[0].Loaded != 5 || trayProf.Career.Overflow[1].Qty != 1 {
+		t.Fatalf("pushOverflow merged partial ammo box: %+v", trayProf.Career.Overflow[:2])
+	}
+}
+
+func testOverflowLiquidationAndCustody(t *testing.T) {
+	t.Helper()
+	stock := fullStashProfile()
+	stock.Stash[loanerWeapons+10] = 0
+	const rifle = legacy + 3*patterns*perks
+	stock.Career.Research[4+3] = true
+	stock.Career.Research[armorProject] = true
+	stock.Career.RealXP = workshop.Thresholds[maxLevel-1]
+	stock.Stash[rifle] = 1
+	l := fundedLedger(t, stock)
+	next, err := l.begin("test", "runL", stock, reservation{Real: true, Gear: rifle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Fill Stash back to cap (40) and fill all 24 Overflow slots so rifle auto-liquidates.
+	next.Stash[loanerWeapons+10] = 1
+	for i := range maxOverflow {
+		next.Career.Overflow[i] = packItem{DefID: "vault_keycard", Category: "keycard", Qty: 1}
+	}
+	if err := saveProfileDirect(l, "test", next); err != nil {
+		t.Fatal(err)
+	}
+	r := newContainerTestRaid("outer_ridge")
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: rifle}, stock)
+	r.Players["test"] = &p
+	r.track(&p, "runL")
+	p.pilotM2.pack.Items = append(p.pilotM2.pack.Items,
+		packItem{DefID: "weapon", Category: "weapon", ToolID: rifle, Qty: 1, ref: p.copies.weapons[0]})
+	p.Bag, p.Ammo, p.copies.weapons[0] = nil, nil, copyRef{}
+	recordExtract(&p)
+	saved, rep, err := l.settle("test", "runL", outcome{Report: *p.Report, Moves: p.transfers()})
+	if err != nil || rep.LiquidatedAmber <= 0 || saved.Bank <= next.Bank {
+		t.Fatalf("expected liquidated weapon settlement: err=%v rep=%+v bank=%d/%d", err, rep, saved.Bank, next.Bank)
+	}
+	var action string
+	const q = "SELECT action FROM item_moves WHERE run='runL' AND source='checkout' AND kind='weapon'"
+	if err := l.db.QueryRow(q).Scan(&action); err != nil || action != "sold" {
+		t.Fatalf("expected liquidated weapon move marked sold, got action=%q err=%v", action, err)
+	}
+}
+
+func testLootSwapAndDropCustody(t *testing.T) {
+	t.Helper()
+	const w1 = legacy
+	const w2 = legacy + patterns*perks
+	stock := qualified(Profile{})
+	stock.Stash[w1] = 1
+	l := fundedLedger(t, stock)
+	if _, err := l.begin("test", "run1", stock, reservation{Real: true, Gear: w1}); err != nil {
+		t.Fatal(err)
+	}
+	r := newContainerTestRaid("outer_ridge")
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: w1}, stock)
+	p.Point = r.Starts[0]
+	r.Players["test"] = &p
+	r.track(&p, "run1")
+	p.pilotM2.pack.Items = append(p.pilotM2.pack.Items,
+		packItem{DefID: "weapon", Category: "weapon", ToolID: w1, Qty: 1, ref: p.copies.weapons[0]})
+	p.Bag, p.Ammo, p.copies.weapons[0] = nil, nil, copyRef{}
+	r.containers = []lootContainer{{
+		ID: 99, Kind: "armory_case", Point: p.Point,
+		Items: []packItem{{DefID: "weapon", Category: "weapon", ToolID: w2, Qty: 1}},
+	}}
+	if !hookHandleLootAction(r, &p, Input{LootAction: "swap", LootContainer: 99, LootSlot: 0, PackSlot: 0}) {
+		t.Fatal("lootSwap failed")
+	}
+	recordExtract(&p)
+	if err := validateHaul(outcome{Report: *p.Report, Moves: p.transfers()}); err != nil {
+		t.Fatalf("validateHaul after lootSwap failed custody: %v", err)
+	}
+	if !hookHandleLootAction(r, &p, Input{LootAction: "drop", PackSlot: 0}) {
+		t.Fatal("lootDrop failed")
+	}
+	recordExtract(&p)
+	if _, _, err := l.settle("test", "run1", outcome{Report: *p.Report, Moves: p.transfers()}); err != nil {
+		t.Fatalf("settle after lootSwap+lootDrop failed custody: %v", err)
+	}
 }
 
 func fullStashProfile() Profile {

@@ -173,13 +173,8 @@ func dropPilotPack(r *Raid, p *Pilot) {
 	}
 	dropped, keptSecure := p.pilotM2.pack.dropOnDeath()
 	p.pilotM2.pack.Secure = keptSecure
-	if p.copies != nil {
-		for i := range dropped {
-			if dropped[i].ToolID > 0 && dropped[i].ref.Token != "" {
-				p.copies.retired = append(p.copies.retired, itemMove{dropped[i].ref, "weapon", dropped[i].ToolID, "dropped"})
-				dropped[i].ref = copyRef{dropped[i].ref.Token, "drop/" + p.copies.run}
-			}
-		}
+	for i := range dropped {
+		retirePackWeaponDrop(p, &dropped[i])
 	}
 	if len(dropped) == 0 || len(r.containers) >= maxContainers {
 		return

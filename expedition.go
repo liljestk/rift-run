@@ -237,6 +237,11 @@ func finishRun(tx *sql.Tx, key, id string) (Profile, RunReport, error) {
 		return p, rep, err
 	}
 	rep = p.apply(items, result)
+	if len(rep.LiquidatedWeapons) > 0 {
+		if err = markLiquidatedWeapons(tx, id, rep.LiquidatedWeapons); err != nil {
+			return p, rep, err
+		}
+	}
 	if err = saveProfile(tx, key, p); err != nil {
 		return p, rep, err
 	}

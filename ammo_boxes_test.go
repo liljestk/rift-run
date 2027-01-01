@@ -4,8 +4,33 @@ import "testing"
 
 func TestPackAmmoBoxesAndCutterTiers(t *testing.T) {
 	verifyAmmoBoxesAndDeploy(t)
+	verifyMismatchedAndZeroStockDeploy(t)
 	verifyPrimaryBackupAndSwap(t)
 	verifyCutterTiers(t)
+}
+
+func verifyMismatchedAndZeroStockDeploy(t *testing.T) {
+	t.Helper()
+	const rifle = legacy + 3*patterns*perks
+	kin := ammoIndex(toolCaliber(rifle))
+	side := ammoIndex("sidearm")
+	stock := qualified(Profile{})
+	stock.Stash[rifle] = 1
+	stock.Career.AmmoStock[kin] = 0
+	stock.Career.AmmoStock[side] = 2
+	// Mismatched DeployAmmo (sidearm only) on non-Sector kinetic rifle must not report matching ammo.
+	if hasDeployAmmoFor(Input{Real: true, Gear: rifle, DeployAmmo: [4]uint8{1, 0, 0, 0}}, stock.Career, rifle) {
+		t.Fatal("hasDeployAmmoFor matched wrong caliber")
+	}
+	// Real Sector deploy with zero matching stock starts dry (1 loaded mag, Reserve 0), never free reserve.
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: rifle, DeployAmmo: [4]uint8{0, 0, 0, 0}}, stock)
+	if p.Ammo[0].Loaded != tools[rifle].Clip || p.Ammo[0].Reserve != 0 || len(p.pilotM2.pack.Items) != 0 {
+		t.Fatalf("expected dry Real Sector deploy with zero stock, got ammo=%+v pack=%+v", p.Ammo[0], p.pilotM2.pack.Items)
+	}
+	pSide := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: rifle, DeployAmmo: [4]uint8{1, 0, 0, 0}}, stock)
+	if pSide.Ammo[0].Loaded != tools[rifle].Clip || pSide.Ammo[0].Reserve != 0 {
+		t.Fatalf("expected dry Real Sector deploy on mismatched caliber, got ammo=%+v", pSide.Ammo[0])
+	}
 }
 
 func verifyAmmoBoxesAndDeploy(t *testing.T) {
@@ -113,11 +138,13 @@ func verifyCutterTiers(t *testing.T) {
 	r.Rows[900][105], r.Rows[900][108] = '#', vaultAlloy
 
 	assertCutterBounce(t, r, p, 105, 900)
-	assertCutterBreaks(t, r, p, 2, false, 105, 900, 4)
-	if _, bounced, hint := r.hitCell(108, 900, 2, false); !bounced || hint != vaultSealHint {
-		t.Fatalf("Mk II should bounce on vault seal: bounced=%v hint=%q", bounced, hint)
+	assertCutterDigArea(t, r, p, 2, 105, 900, 4, true)
+	r.Rows[900][108] = vaultAlloy
+	assertCutterDigArea(t, r, p, 2, 108, 900, 2, false)
+	if p.DigHint != vaultSealHint {
+		t.Fatalf("Mk II digArea should set vault seal hint, got %q", p.DigHint)
 	}
-	assertCutterBreaks(t, r, p, 3, true, 108, 900, 3)
+	assertCutterDigArea(t, r, p, 3, 108, 900, 3, true)
 }
 
 func assertCutterBounce(t *testing.T, r *Raid, p *Pilot, x, y int) {
@@ -129,17 +156,15 @@ func assertCutterBounce(t *testing.T, r *Raid, p *Pilot, x, y int) {
 	}
 }
 
-func assertCutterBreaks(t *testing.T, r *Raid, p *Pilot, tier uint8, wantVault bool, x, y, hits int) {
+func assertCutterDigArea(t *testing.T, r *Raid, p *Pilot, tier, x, y, hits int, wantBreak bool) {
 	t.Helper()
-	p.pilotM2.pack.CutterTier = int(tier)
+	p.pilotM2.pack.CutterTier = tier
 	pw, vault := cutterPower(p)
-	if pw != int(tier) || vault != wantVault {
-		t.Fatalf("Mk %d power mismatch: %d %v", tier, pw, vault)
-	}
 	for range hits {
-		r.hitCell(x, y, pw, vault)
+		r.digArea(p, Point{float64(x) + 0.5, float64(y) + 0.5}, pw, vault, false)
 	}
-	if r.Rows[y][x] != '.' {
-		t.Fatalf("Mk %d failed to break (%d,%d) in %d hits", tier, x, y, hits)
+	broken := r.Rows[y][x] == '.'
+	if broken != wantBreak {
+		t.Fatalf("Mk %d digArea at (%d,%d) after %d hits: broken=%v want=%v cell=%c", tier, x, y, hits, broken, wantBreak, r.Rows[y][x])
 	}
 }

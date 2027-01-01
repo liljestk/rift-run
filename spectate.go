@@ -9,27 +9,29 @@ type RunReport struct {
 	Retreat   bool       `json:",omitempty"`
 	Broken    []breakage `json:",omitempty"`
 	fieldRecord
-	Parts         parts
-	PackedArmor   []int
-	Real, Grapple bool
-	Headlamp      bool       `json:",omitempty"`
-	PackLoot      []packItem `json:",omitempty"`
-	SecureLoot    []packItem `json:",omitempty"`
-	Gadget        int        `json:",omitempty"`
-	GadgetCharges int        `json:",omitempty"`
-	StartLevel    int
-	XP            int
-	Outcome       string
-	Cause         string
-	KillerID      string
-	KillerGear    int
-	Amber         int
-	Bonus         int
-	CoreBonus     int `json:",omitempty"`
-	Cores         int
-	Weapons       []int
-	Armor         outfit
-	Kills         int
+	Parts             parts
+	PackedArmor       []int
+	Real, Grapple     bool
+	Headlamp          bool       `json:",omitempty"`
+	PackLoot          []packItem `json:",omitempty"`
+	SecureLoot        []packItem `json:",omitempty"`
+	LiquidatedAmber   int        `json:",omitempty"`
+	LiquidatedWeapons []int      `json:",omitempty"`
+	Gadget            int        `json:",omitempty"`
+	GadgetCharges     int        `json:",omitempty"`
+	StartLevel        int
+	XP                int
+	Outcome           string
+	Cause             string
+	KillerID          string
+	KillerGear        int
+	Amber             int
+	Bonus             int
+	CoreBonus         int `json:",omitempty"`
+	Cores             int
+	Weapons           []int
+	Armor             outfit
+	Kills             int
 }
 
 type deathState struct {

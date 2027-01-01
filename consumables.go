@@ -41,7 +41,7 @@ func stepConsumables(r *Raid, p *Pilot, from Point, hpBefore, firedBefore int) {
 	if beltEdge {
 		tryUseBeltSlot(r, p, beltSlot-1)
 	} else if useEdge && p.Gadget == 0 && r.findArmedCharge(r.pilotID(p)) < 0 {
-		if !tryUseFirstBelt(r, p) {
+		if !tryUseFirstBelt(r, p) && !hasAnyBeltItem(p.pilotM2.pack.Belt) {
 			tryHeadlampScan(r, p)
 		}
 	} else if scanEdge {
@@ -53,7 +53,18 @@ func stepConsumables(r *Raid, p *Pilot, from Point, hpBefore, firedBefore int) {
 func tryUseFirstBelt(r *Raid, p *Pilot) bool {
 	for i := range p.pilotM2.pack.Belt {
 		if p.pilotM2.pack.Belt[i].DefID != "" && p.pilotM2.pack.Belt[i].Qty > 0 {
-			return tryUseBeltSlot(r, p, i)
+			if tryUseBeltSlot(r, p, i) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasAnyBeltItem(belt [3]packItem) bool {
+	for _, b := range belt {
+		if b.DefID != "" && b.Qty > 0 {
+			return true
 		}
 	}
 	return false
