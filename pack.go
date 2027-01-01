@@ -33,6 +33,7 @@ type packState struct {
 	StowTicks  int
 	StowIdx    int
 	MedTicks   int
+	stowHP     int
 }
 
 type packView struct {
@@ -190,11 +191,18 @@ func (ps *packState) removeSlot(idx int) (packItem, bool) {
 	}
 	item := ps.Items[idx]
 	ps.Items = slices.Delete(ps.Items, idx, idx+1)
+	if idx == ps.StowIdx {
+		ps.StowTicks = 0
+		ps.StowIdx = -1
+		ps.stowHP = 0
+	} else if idx < ps.StowIdx && ps.StowIdx >= 0 {
+		ps.StowIdx--
+	}
 	return item, true
 }
 
 func (ps *packState) isSecureAllowedItem(item packItem) bool {
-	if item.ToolID > 0 || item.ArmorID > 0 {
+	if item.ToolID != 0 || item.ArmorID != 0 || item.Qty <= 0 {
 		return false
 	}
 	def, ok := lootByID(item.DefID)
@@ -237,5 +245,6 @@ func (ps *packState) dropOnDeath() ([]packItem, []packItem) {
 	ps.StowTicks = 0
 	ps.StowIdx = -1
 	ps.MedTicks = 0
+	ps.stowHP = 0
 	return dropped, kept
 }

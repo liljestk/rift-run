@@ -54,6 +54,7 @@ func deploy(in Input, profile Profile) Pilot {
 			p.Gadget = in.Gadget
 			p.GadgetCharges = gadgetMaxCharges(in.Gadget)
 		}
+		p.pilotM2.pack = initPilotPack(profile.Career, false, [3]packItem{}, nil)
 	} else if in.Gadget > 0 && in.Gadget <= gadgetSlots {
 		p.Gadget = in.Gadget
 		p.GadgetCharges = gadgetMaxCharges(in.Gadget)

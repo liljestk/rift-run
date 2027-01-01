@@ -56,7 +56,7 @@ func (in Input) validCommand(kind string, size int) bool {
 	case "join":
 		return in.validJoin(size)
 	case "shop":
-		return size <= maxShopBytes && ((in.Buy > 0 && in == Input{Buy: in.Buy}) || (in.BuyArmor > 0 && in == Input{BuyArmor: in.BuyArmor}))
+		return in.validShop(size)
 	case "workshop":
 		return size <= maxJoinBytes && in.validWorkshop()
 	case "loadout":
@@ -64,8 +64,34 @@ func (in Input) validCommand(kind string, size int) bool {
 		return size <= maxJoinBytes && in.validLoadout()
 	case "watch":
 		return size <= maxWatchBytes && in.validWatch()
+	case "loot":
+		return size <= maxLootBytes && in.validLoot()
 	}
 	return false
+}
+
+func (in Input) validShop(size int) bool {
+	return size <= maxShopBytes && ((in.Buy > 0 && in == Input{Buy: in.Buy}) || (in.BuyArmor > 0 && in == Input{BuyArmor: in.BuyArmor}))
+}
+
+func (in Input) validLoot() bool {
+	switch in.LootAction {
+	case "take", "swap", "drop", "stow", "equip_pack", "cancel_stow":
+	default:
+		return false
+	}
+	if in.LootContainer < 0 || in.LootContainer > maxLootContainerID {
+		return false
+	}
+	if in.LootSlot < 0 || in.LootSlot > maxLootSlotIndex || in.PackSlot < 0 || in.PackSlot > maxLootSlotIndex {
+		return false
+	}
+	return in == Input{
+		LootAction:    in.LootAction,
+		LootContainer: in.LootContainer,
+		LootSlot:      in.LootSlot,
+		PackSlot:      in.PackSlot,
+	}
 }
 
 func (in Input) validJoin(size int) bool {

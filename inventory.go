@@ -108,6 +108,7 @@ func (r *Raid) drop(p *Pilot) {
 	r.shed(p)
 	r.dropSupplies(p)
 	hookDropGadget(r, p)
+	hookDropPilotPack(r, p)
 	for i, item := range p.Bag {
 		ref := p.dropCopy("weapon", i, item, len(r.Caches) < maxDrops)
 		if len(r.Caches) >= maxDrops {

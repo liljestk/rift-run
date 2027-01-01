@@ -88,6 +88,10 @@ func (h *p2pHub) submit(id string, in Input) {
 		s.deferred = nil
 		return
 	}
+	if in.LootAction != "" {
+		s.action = &in
+		return
+	}
 	if s.pending != nil && dropsPulse(*s.pending, in) {
 		s.deferred = &in
 		return
@@ -128,6 +132,12 @@ func (h *p2pHub) command(s *p2pPeer, in Input) {
 		return
 	}
 	if p.Status == "live" {
+		if in.LootAction != "" {
+			if hookHandleLootAction(r, p, in) {
+				h.dirty = true
+			}
+			return
+		}
 		p.input = in
 		return
 	}

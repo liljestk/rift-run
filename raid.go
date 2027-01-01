@@ -13,10 +13,10 @@ const (
 )
 
 type Input struct {
-	Posting, SectorID                                               string
+	Posting, SectorID, LootAction                                   string
 	Element                                                         int
 	Work, Target, Request, KitName                                  string
-	KitSlot, Gadget, Signal                                         int
+	KitSlot, Gadget, Signal, LootContainer, LootSlot, PackSlot      int
 	UseGadget, Grapple, Real                                        bool
 	Armor                                                           outfit
 	BuyArmor, Watch, Mode, Buy, Mission, Gear, Suit, Select         int
@@ -155,7 +155,8 @@ func (r *Raid) stepPilot(p *Pilot) {
 		}
 	}
 	from, fired := p.Point, p.Fired
-	hpBefore := p.HP
+	hpStart := p.HP
+	hpBefore := hpStart
 	if r.extracting(p) {
 		p.vx, p.vy = 0, 0
 		p.releaseRope()
@@ -179,6 +180,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
 	}
 	r.updateStealth(p)
+	hookStepM2Pilot(r, p, from, hpStart, fired)
 }
 
 func axis(plus, minus bool) float64 {

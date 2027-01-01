@@ -54,6 +54,12 @@ func (h *hub) command(s *session, in Input) {
 		return
 	}
 	if p.Status == "live" {
+		if in.LootAction != "" {
+			if hookHandleLootAction(r, p, in) {
+				h.dirty = true
+			}
+			return
+		}
 		p.input = in
 		return
 	}
