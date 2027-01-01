@@ -33,6 +33,11 @@ type RunReport struct {
 	ChapterDone       bool   `json:",omitempty"`
 	SectorID          string `json:",omitempty"`
 	CoreBonus         int    `json:",omitempty"`
+	Compact           bool   `json:",omitempty"`
+	StandingDelta     int    `json:",omitempty"`
+	BountyAmber       int    `json:",omitempty"`
+	CoopXPBonus       int    `json:",omitempty"`
+	ReparationDone    bool   `json:",omitempty"`
 	Cores             int
 	Weapons           []int
 	Armor             outfit
@@ -81,6 +86,7 @@ func (p *Pilot) extraction() RunReport {
 		ChapterStage: p.pilotM3.chapterStage,
 		ChapterDone:  p.pilotM3.chapterDone,
 		SectorID:     p.pilotM3.sectorID,
+		Compact:      p.pilotM4.compactRun,
 		Cores:        p.Cores,
 		Armor:        p.Armor,
 		Kills:        p.Kills,
@@ -97,6 +103,7 @@ func recordExtract(p *Pilot) {
 		rep.PackLoot, rep.SecureLoot, rep.Headlamp = collectExtractPackLoot(p)
 		rep.ExtractedMods = collectExtractedMods(p)
 	}
+	populateStandingReport(p, &rep)
 	p.Report = &rep
 }
 
@@ -132,16 +139,19 @@ func (r *Raid) recordLoss(p *Pilot, cause string) {
 		KillerGear: killerGear,
 		Amber:      p.Cargo,
 		Cores:      p.Cores,
+		Compact:    r.Compact,
 		Weapons:    slices.Clone(p.Bag),
 		Armor:      lostArmor,
 		Kills:      p.Kills,
 	}
+	populateStandingReport(p, p.Report)
 }
 
 func (r *Raid) eliminate(p *Pilot) {
 	if p.Status != "live" {
 		return
 	}
+	hookOnPilotKilled(r, p, p.killerID)
 	r.bleed(p, p.vx*0.8, p.vy*0.4-1.4, 48, true)
 	r.recordLoss(p, "")
 	r.drop(p)

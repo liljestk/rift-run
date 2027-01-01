@@ -15,6 +15,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	c := &p.Career
 	c.RealXP += rep.XP
 	c.ActiveTicks += rep.ActiveTicks
+	hookSettleStanding(p, rep)
 	if rep.Outcome != "extracted" {
 		hookSettlePackLoot(p, rep)
 		return

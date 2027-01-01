@@ -66,6 +66,9 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 		return
 	}
 	p.markHit(cause, killerID, killerGear)
+	if killerID != "" {
+		hookOnPilotDamage(r, p, killerID, dmg)
+	}
 	p.hurt(dmg)
 	spd := math.Hypot(vx, vy)
 	if spd > 4 {
@@ -77,6 +80,9 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 	} else {
 		if killer := r.Players[killerID]; killer != nil && killerGear == dinnerBellID {
 			hookNamedKill(r, killer, p.Point)
+		}
+		if hookTryEnterDowned(r, p, cause, killerID) {
+			return
 		}
 		r.eliminate(p)
 	}

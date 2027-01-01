@@ -165,7 +165,11 @@ func (r *Raid) crush(b *Chunk, speed float64) bool {
 			crushed = true
 		}
 		if p.distance(b.Point) < reach {
-			r.inflict(p, min(65, int(4+speed*b.Size*4)), b.velocity.X, b.velocity.Y, "collapse", "", 0)
+			killerID := ""
+			if b.owner != nil && b.owner != p {
+				killerID = r.pilotID(b.owner)
+			}
+			r.inflict(p, min(65, int(4+speed*b.Size*4)), b.velocity.X, b.velocity.Y, "collapse", killerID, 0)
 			poise := p.poise()
 			p.vx += b.velocity.X * .33 * poise
 			crushed = true

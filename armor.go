@@ -56,8 +56,12 @@ func (p Profile) order(in Input) Profile {
 }
 
 func (p *Profile) buyStock(key string) bool {
-	price := workshop.Supply[key]
-	if price == 0 || !p.Career.eligible(key) || p.Bank < price {
+	base := workshop.Supply[key]
+	if base == 0 || !p.Career.eligible(key) {
+		return false
+	}
+	price := hookStandingPrice(base, p.Career.Standing)
+	if p.Bank < price {
 		return false
 	}
 	p.Bank -= price

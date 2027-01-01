@@ -177,8 +177,11 @@ func (r *Raid) blowObjects(v impact, def elementTool, lift, shards bool) {
 			}
 			if shards && p.hailWait == 0 {
 				p.hailWait = hz / 2
-				p.markHit("hail", "", 0)
-				p.hurt(hookArmorLiningResist(p, "cold", 12))
+				killerID := ""
+				if v.owner != nil && v.owner != p {
+					killerID = r.pilotID(v.owner)
+				}
+				r.inflict(p, hookArmorLiningResist(p, "cold", 12), float64(v.dx)*1.3, 0, "hail", killerID, 0)
 			}
 		}
 	}

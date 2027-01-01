@@ -158,6 +158,7 @@ func stepM2Pilot(r *Raid, p *Pilot, from Point, hpBefore, firedBefore int) {
 	}
 	stepStow(p, from, hpBefore, firedBefore)
 	stepConsumables(r, p, from, hpBefore, firedBefore)
+	hookStepM4Pilot(r, p)
 }
 
 func stepStow(p *Pilot, from Point, hpBefore, firedBefore int) {

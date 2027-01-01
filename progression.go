@@ -45,6 +45,7 @@ func (h *hub) settleRun(s *session, p *Pilot) {
 	}
 	if s.pending == nil {
 		if p.Status == "secured" {
+			p.pilotM4.compactRun = p.pilotM4.compactRun || s.compact
 			recordExtract(p)
 		}
 		if p.Report == nil {

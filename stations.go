@@ -91,7 +91,11 @@ func (r *Raid) operate(p *Pilot) {
 	}
 	if lift := r.liftControl(p); lift != nil {
 		if p.operateAt(lift.Point) {
-			lift.Wait = liftDelay
+			wait := liftDelay
+			if !r.Compact {
+				wait = hookTrustedLiftDelay(p, liftDelay)
+			}
+			lift.Wait = wait
 			r.alertLiftCall(lift.Point)
 		}
 		return
