@@ -83,7 +83,7 @@ test("Mission Map shows 7 Sectors, enforces Rank locks, and deploys into 4480x12
     .locator('#sector-map .sector-node[data-sector="blackout_citadel"]')
     .click();
   await expect(page.locator("#sector-map .sector-intel")).toContainText(
-    "Requires Real Level 8",
+    "Requires Real Level 40",
   );
   await expect(page.locator("#sector-map .intel-foot")).toContainText(
     "Outer Ridge",

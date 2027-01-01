@@ -38,7 +38,7 @@ test("the advertised case and shots use the server posting", async ({
   await page.screenshot({ path: info.outputPath("hourly.png") });
   await page.getByText("Real", { exact: true }).click();
   await expect(card).toContainText("Foothills");
-  await expect(card).toContainText("Mines opens at Real Lv 3");
+  await expect(card).toContainText("Mines opens at Real Lv 11");
   await page.getByText("Fast", { exact: true }).click();
   await page.getByText("Vault Run", { exact: true }).click();
   await expect(card).toContainText("15s");
@@ -131,7 +131,7 @@ test("a case receipt opens the exact locked laser without offering a required bu
     });
   });
   await page.goto("/");
-  await expect(page.locator("#debrief")).toContainText("Lv 6");
+  await expect(page.locator("#debrief")).toContainText("Lv 21");
   await expect(page.locator("#debrief")).toContainText("3 Cores");
   await page.locator("#debrief button").click();
   await expect(page.getByLabel("Blueprint")).toHaveValue("w68");

@@ -1,6 +1,6 @@
 /* Full-viewport Command Deck frame, navigation bar, mode toggle, and bottom action rail. */
 @layer shell {
-  section {
+  main > section {
     position: absolute;
     inset: 48px 0 34px;
     z-index: 2;

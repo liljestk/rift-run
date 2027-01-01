@@ -63,7 +63,7 @@ test("touch pilots can inspect, pin and follow a locked hook", async ({
   await page.getByText("Real", { exact: true }).tap();
   await page.locator("#rank").tap();
   await page.getByLabel("Research project").selectOption("25");
-  await expect(page.locator("#bench")).toContainText("Requires Lv 4");
+  await expect(page.locator("#bench")).toContainText("Requires Lv 13");
   await expect(
     page.getByRole("button", { name: "Research · 2 Cores" }),
   ).toBeDisabled();

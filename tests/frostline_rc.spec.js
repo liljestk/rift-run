@@ -7,7 +7,7 @@ function applyWork(p, cmd) {
     kits[cmd.KitSlot] = { ...cmd, Name: cmd.KitName || "Kit 1" };
     p.Career.Loadouts = kits;
   } else if (cmd.Work === "skill") {
-    const sk = p.Career.Skills ?? Array(9).fill(0);
+    const sk = p.Career.Skills ?? Array(15).fill(0);
     if (cmd.Target === "reset") {
       sk.fill(0);
     } else {
@@ -76,7 +76,7 @@ function interceptRaid(page, hooks = {}) {
 
 function seedReal(p, s20, s21, lock0, g = 0) {
   p.Bank = 500;
-  p.Career.RealXP = 1000;
+  p.Career.RealXP = 60004;
   p.Career.Research = Array(29).fill(true);
   p.Career.Gadgets = [g, 0, 0];
   p.Career.Hooks = g;
@@ -164,15 +164,19 @@ test("Skills tab gates Real level 1 and allocates/respecs when unlocked", async 
   const nonReset = (xs) =>
     xs.filter((b) => !/reset/i.test(b.textContent ?? "")).length;
   expect(await btns.evaluateAll(nonReset)).toBe(0);
+  await expect(panel.locator(".skill-card")).toHaveCount(15);
   const { route, sent } = interceptRaid(page, {
     handle: true,
-    patchProfile: (p) => (p.Career.RealXP = 1000),
+    patchProfile: (p) => (p.Career.RealXP = 4088),
   });
   await route;
   await page.reload();
   await openTab(page, "skills");
   await btns.filter({ hasNotText: /reset/i }).first().click();
-  await saw(sent, (m) => m.Work === "skill" && /^[0-8]$/.test(m.Target));
+  await saw(
+    sent,
+    (m) => m.Work === "skill" && /^(?:[0-9]|1[0-4])$/.test(m.Target),
+  );
   await panel.getByRole("button", { name: /reset/i }).click();
   await saw(sent, (m) => m.Work === "skill" && m.Target === "reset");
 });

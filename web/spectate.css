@@ -5,7 +5,7 @@
     cursor: default;
   }
 
-  .watching section,
+  .watching main > section,
   .watching aside,
   .watching footer,
   .watching #tracker,

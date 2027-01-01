@@ -64,7 +64,7 @@
   }
 
   aside:empty,
-  .live section,
+  .live main > section,
   .live footer {
     display: none;
   }

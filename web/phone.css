@@ -36,7 +36,7 @@
       display: none;
     }
 
-    body:not(.live) section {
+    body:not(.live) main > section {
       inset: 44px 0 0;
       padding: 8px 12px 16px;
       overflow-y: auto;
