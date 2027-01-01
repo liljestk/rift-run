@@ -28,10 +28,14 @@ func (r *Raid) splashElement(v impact, def elementTool) {
 		}
 		if v.kind == water {
 			p.Burn = 0
+			p.pilotM4.burnSource = nil
 			p.Wet = hz * 3
 		}
 		if v.kind == flame && p.Wet == 0 {
 			p.Burn = hz * 2
+			if v.owner != nil && v.owner != p {
+				p.pilotM4.burnSource = v.owner
+			}
 		}
 	}
 	r.splashEnemyElement(v, at, rad)

@@ -154,7 +154,11 @@ func (p *Profile) apply(items reservation, result outcome) RunReport {
 			restoreModCopies(p, items.WeaponMod, items.ArmorLinings)
 		}
 	case rep.Cause == "disconnect":
-		// Voluntary disconnect forfeits the loadout and grants no XP.
+		// Voluntary disconnect forfeits the loadout and grants no XP, but still settles Standing penalties.
+		if items.Real && !rep.Compact {
+			rep.Real = true
+			hookSettleStanding(p, &rep)
+		}
 	case !items.Real:
 		rep.XP = result.Finds*xpPerFind + xpPerKill*rep.Kills
 		if rep.Outcome == "extracted" {

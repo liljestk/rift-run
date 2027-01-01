@@ -22,6 +22,9 @@ func (r *Raid) exposure(p *Pilot) {
 	p.Chill = max(0, p.Chill-1)
 	p.Heat = max(0, p.Heat-1)
 	p.Burn = max(0, p.Burn-1)
+	if p.Burn == 0 {
+		p.pilotM4.burnSource = nil
+	}
 	breath := p.breathLimit()
 	if r.substance(head) == water {
 		p.AirUsed = min(breath, p.AirUsed+1)
@@ -32,6 +35,7 @@ func (r *Raid) exposure(p *Pilot) {
 	case water:
 		p.Wet = hz * 2
 		p.Burn = 0
+		p.pilotM4.burnSource = nil
 	case lava:
 		p.Heat = hz
 		p.Burn = hz * 2
@@ -41,11 +45,20 @@ func (r *Raid) exposure(p *Pilot) {
 		}
 	}
 	if r.tick%15 == 0 {
-		p.hazardDamage()
+		r.applyHazardDamage(p)
 	}
 	if r.Real && !r.Compact {
 		r.explore(p)
 	}
+}
+
+func (r *Raid) applyHazardDamage(p *Pilot) {
+	if p.Heat == 0 && p.AirUsed < p.breathLimit() && p.Burn > 0 && p.pilotM4.burnSource != nil && p.pilotM4.burnSource != p {
+		dmg := hookArmorLiningResist(p, "thermal", 5)
+		r.inflict(p, dmg, 0, 0, "fire", r.pilotID(p.pilotM4.burnSource), 0)
+		return
+	}
+	p.hazardDamage()
 }
 
 func (p *Pilot) hazardDamage() {

@@ -232,3 +232,43 @@ func TestStandingWildKillBetrayalFreeFireAndBounty(t *testing.T) {
 		t.Fatalf("betrayal delta=%d want %d", killer.pilotM4.standingDelta, standingBetrayalPenalty)
 	}
 }
+
+func TestStandingFireBarrelBurnAttribution(t *testing.T) {
+	r := standingTestRaid(true, false)
+	r.matterField = newMatter()
+	pk, pv := standingTestProfile(0, 0), standingTestProfile(0, 0)
+	killer := standingTestPilot(&pk, Point{20, 20})
+	victim := standingTestPilot(&pv, Point{24, 20})
+	victim.HP = 4
+	r.Players["k"], r.Players["v"] = killer, victim
+
+	r.splashElement(impact{at: tile(victim.Point), kind: flame, owner: killer}, elementTool{Radius: 4, Volume: 1})
+	if victim.pilotM4.burnSource != killer {
+		t.Fatal("expected fire-barrel splash to record burnSource")
+	}
+	r.tick = 15
+	r.exposure(victim)
+	if victim.HP > 0 || victim.lastCause != "fire" || victim.killerID != "k" {
+		t.Fatalf("fire kill not attributed: hp=%d cause=%q killer=%q", victim.HP, victim.lastCause, victim.killerID)
+	}
+	if killer.pilotM4.standingDelta != standingWildKillPenalty || killer.pilotM4.pvpKills != 1 {
+		t.Fatalf("fire-barrel kill standing delta=%d pvp=%d", killer.pilotM4.standingDelta, killer.pilotM4.pvpKills)
+	}
+
+	// Water splash clears burnSource so later environmental fire is unattributed.
+	victim2 := standingTestPilot(&pv, Point{24, 20})
+	victim2.HP = 4
+	r.Players["v2"] = victim2
+	r.splashElement(impact{at: tile(victim2.Point), kind: flame, owner: killer}, elementTool{Radius: 4, Volume: 1})
+	r.splashElement(impact{at: tile(victim2.Point), kind: water, owner: killer}, elementTool{Radius: 4, Volume: 1})
+	if victim2.pilotM4.burnSource != nil {
+		t.Fatal("expected water splash to clear burnSource")
+	}
+	victim2.Burn = hz * 2
+	killer.pilotM4 = pilotM4{}
+	r.tick = 15
+	r.exposure(victim2)
+	if victim2.killerID != "" || killer.pilotM4.standingDelta != 0 {
+		t.Fatalf("unattributed fire penalized killer: killerID=%q delta=%d", victim2.killerID, killer.pilotM4.standingDelta)
+	}
+}

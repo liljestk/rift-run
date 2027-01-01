@@ -205,7 +205,7 @@ func populateStandingReport(p *Pilot, rep *RunReport) {
 	if rep.Outcome == "extracted" && p.pilotM4.pvpKills == 0 {
 		gain += standingCleanExtract
 	}
-	if !standingActivityMet(rep) {
+	if rep.Cause == "disconnect" || !standingActivityMet(rep) {
 		gain = 0
 	}
 	gain = min(standingRaidGainCap, max(0, gain))

@@ -128,7 +128,7 @@ func TestStandingCleanExtractMixDisconnectAndSQLite(t *testing.T) {
 		t.Fatalf("short raid mix standing=%d want %d", pMix.Career.Standing, standingWildKillPenalty)
 	}
 
-	// Disconnect cannot claim bounty or positive gain.
+	// Disconnect cannot claim bounty or positive gain via settleStanding directly.
 	pDisc := standingTestProfile(0, 0)
 	repDisc := RunReport{Real: true, Outcome: "lost", Cause: "disconnect", StandingDelta: 12, BountyAmber: 40, Amber: 5}
 	repDisc.ActiveTicks = standingMinActiveTicks
@@ -146,6 +146,75 @@ func TestStandingCleanExtractMixDisconnectAndSQLite(t *testing.T) {
 	loaded, err := l.load("stander")
 	if err != nil || loaded.Career.Standing != -42 || loaded != saved {
 		t.Fatalf("sqlite round-trip got standing=%d eq=%v err=%v", loaded.Career.Standing, loaded == saved, err)
+	}
+}
+
+func TestStandingDisconnectAndApplyPaths(t *testing.T) {
+	l := testLedger(t)
+	for _, tc := range []struct {
+		key           string
+		start, delta  int
+		bounty, amber int
+		compact, real bool
+		outcome       string
+		wantStanding  int
+		wantBank      int
+	}{
+		{"disc_wild", 0, standingWildKillPenalty, 0, 0, false, true, "lost", -12, 0},
+		{"disc_betray", -80, standingBetrayalPenalty, 0, 0, false, true, "lost", -100, 0},
+		{"disc_gain", 0, standingMarkedKillReward, 40, 5, false, true, "lost", 0, 0},
+		{"disc_compact", 0, standingWildKillPenalty, 0, 0, true, true, "lost", 0, 0},
+		{"disc_fast", 0, standingWildKillPenalty, 0, 0, false, false, "lost", 0, 0},
+	} {
+		initProf := standingTestProfile(tc.start, 0)
+		if err := l.create(tc.key, initProf); err != nil {
+			t.Fatal(err)
+		}
+		res := reservation{Real: tc.real}
+		if _, err := l.begin(tc.key, tc.key+"_run", initProf, res); err != nil {
+			t.Fatal(err)
+		}
+		rep := RunReport{Outcome: tc.outcome, Cause: "disconnect", StandingDelta: tc.delta, BountyAmber: tc.bounty, Amber: tc.amber, Compact: tc.compact}
+		rep.ActiveTicks = standingMinActiveTicks
+		next, _, err := l.settle(tc.key, tc.key+"_run", outcome{Report: rep})
+		if err != nil {
+			t.Fatal(tc.key, err)
+		}
+		loaded, err := l.load(tc.key)
+		if err != nil {
+			t.Fatal(tc.key, err)
+		}
+		if next.Career.Standing != tc.wantStanding || loaded.Career.Standing != tc.wantStanding || loaded.Bank != tc.wantBank {
+			t.Fatalf("%s got standing=%d/%d bank=%d want standing=%d bank=%d",
+				tc.key, next.Career.Standing, loaded.Career.Standing, loaded.Bank, tc.wantStanding, tc.wantBank)
+		}
+	}
+}
+
+func TestStandingDisconnectMixAndInterrupted(t *testing.T) {
+	// Interrupted runs never settle Standing penalties.
+	pInt := standingTestProfile(0, 0)
+	pInt.apply(reservation{Real: true}, outcome{Report: RunReport{Outcome: "interrupted", StandingDelta: standingWildKillPenalty}})
+	if pInt.Career.Standing != 0 {
+		t.Fatalf("interrupted run mutated standing to %d", pInt.Career.Standing)
+	}
+
+	// Disconnect after a wild kill and a Marked Man kill cannot wash away the -12 penalty.
+	pMix := standingTestProfile(0, 0)
+	r := standingTestRaid(true, false)
+	mix := standingTestPilot(&pMix, Point{10, 10})
+	mix.pilotM4.standingDelta = standingWildKillPenalty
+	mix.pilotM4.standingGain = standingMarkedKillReward
+	mix.Cargo = 5
+	mix.record.ActiveTicks = standingMinActiveTicks
+	r.Players["mix"] = mix
+	r.recordLoss(mix, "disconnect")
+	if mix.Report.StandingDelta != standingWildKillPenalty {
+		t.Fatalf("disconnect mix report delta=%d want %d", mix.Report.StandingDelta, standingWildKillPenalty)
+	}
+	gotRep := pMix.apply(reservation{Real: true}, outcome{Report: *mix.Report})
+	if pMix.Career.Standing != standingWildKillPenalty || gotRep.StandingDelta != standingWildKillPenalty {
+		t.Fatalf("disconnect mix standing=%d report=%d want %d", pMix.Career.Standing, gotRep.StandingDelta, standingWildKillPenalty)
 	}
 }
 

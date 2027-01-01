@@ -73,6 +73,7 @@ type pilotM4 struct {
 	pactDmgTick    map[string]int
 	reparationDone bool
 	compactRun     bool
+	burnSource     *Pilot
 }
 
 var (
