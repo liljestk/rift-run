@@ -23,8 +23,18 @@ func TestRecovery(t *testing.T) {
 
 	p := deploy(Input{}, Profile{})
 	r.track(&p, "run")
-	item := r.Caches[0].Gear
-	p.Point = r.Caches[0].Point
+	idx := -1
+	for i, c := range r.Caches {
+		if c.Gear >= 0 && !r.solid(c.X, c.Y) {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		t.Fatal("missing open field weapon cache")
+	}
+	item := r.Caches[idx].Gear
+	p.Point = r.Caches[idx].Point
 	p.input.Pick = true
 	r.collect(&p)
 	r.collect(&p)

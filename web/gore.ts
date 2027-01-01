@@ -44,7 +44,7 @@ type Pop = { x: number; y: number; r: number; age: number; life: number };
 const maxDrops = 420;
 const maxMist = 48;
 const maxPops = 12;
-const bloodPalette = ["#7d0511", "#a80a19", "#d41427", "#5c020a", "#f02438"];
+const bloodPalette = ["#3d050b", "#5c0811", "#780d17", "#2e0308", "#8f131f"];
 
 function emitMist(mists: Mist[], ev: GoreEvent, baseAngle: number) {
   const mistCount = cfg.goreCount(ev.Fatal ? 8 : 3);

@@ -1,6 +1,6 @@
 // Cache per-biome rock tiles and rasterize padded 32x32 terrain chunks.
 import { interiors, materials } from "./district";
-import { random, scale } from "./art";
+import { random, renderScale, scale } from "./art";
 import { biomes, type BiomeStyle } from "./biomes";
 import { contours } from "./contours";
 import { backdrop, strata, wallTile, type DepthConfig } from "./depth";
@@ -127,38 +127,39 @@ function ledge(
     chunk.Origin.Y,
   );
   const row = chunk.Rows[y];
-  const slope =
-    (Number(row.charCodeAt(x - 1) === 35) -
-      Number(row.charCodeAt(x + 1) === 35)) *
-    0.44;
-  const r1 = 2 + roll() * 3;
-  const r2 = 2 + roll();
-  const r3 = 0.75 + roll() * 0.65;
-  const cx = slope ? 0 : px + 3;
-  const cy = slope ? 0 : py;
+  const up = chunk.Rows[y - 1];
+  const down = chunk.Rows[y + 1];
+  const solidAt = (r: string | undefined, i: number) => r?.charCodeAt(i) === 35;
+  const colY = (i: number) =>
+    solidAt(up, i) ? -1 : solidAt(row, i) ? 0 : solidAt(down, i) ? 1 : 0.6;
+  const slope = Math.atan2(colY(x + 1) - colY(x - 1), 2);
+  const [r1, r2, r3] = [
+    1.8 + roll() * 2.2,
+    1.5 + roll() * 0.9,
+    0.65 + roll() * 0.55,
+  ];
+  const span = 5.4 / Math.max(0.62, Math.cos(slope));
+  const [cx, cy] = slope ? [0, 0] : [px + 3, py];
   if (slope) {
     c.save();
     c.translate(px + 3, py);
     c.rotate(slope);
   }
-  c.fillStyle = style.ledgeShadow;
-  c.beginPath();
-  c.ellipse(cx, cy + 3, 4, r1, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = shadow ? style.ledgeMid : style.ledgeLit;
-  c.beginPath();
-  c.ellipse(cx, cy + 0.8, 4.6, r2, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = shadow ? style.ledgeLit : style.ledgeTop;
-  c.beginPath();
-  c.ellipse(cx, cy - 0.8, 4.4, r3, 0, 0, Math.PI * 2);
-  c.fill();
+  const cap = (fill: string, dy: number, rx: number, ry: number) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(cx, cy + dy, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+  };
+  cap(style.ledgeShadow, 2.4, span * 0.85, r1);
+  cap(shadow ? style.ledgeMid : style.ledgeLit, 0.6, span, r2);
+  cap(shadow ? style.ledgeLit : style.ledgeTop, -0.6, span * 0.92, r3);
   if (slope) {
     c.restore();
   }
-  if (style.icicle && roll() < 0.24) {
+  if (style.icicle && Math.abs(slope) < 0.25 && roll() < 0.2) {
     c.fillStyle = style.icicle;
-    c.fillRect(px + 1, py + 4, 1, roll() * 9);
+    c.fillRect(px + 1, py + 4, 1, roll() * 8);
   }
 }
 
@@ -170,10 +171,10 @@ function relief(
   style: BiomeStyle,
 ) {
   const worldW = world.Size.X;
-  const worldH = world.Size.Y;
+  const limY = Math.min(world.Size.Y, world.Depth?.CavernLine ?? world.Size.Y);
   for (let y = 0; y < chunk.Rows.length; y++) {
     const wy = chunk.Origin.Y + y;
-    if (wy < 0 || wy >= worldH) {
+    if (wy < 0 || wy >= limY) {
       continue;
     }
     const row = chunk.Rows[y];
@@ -258,7 +259,10 @@ function paintChunkSlice(
   const style = biomes[entry.biome];
   const texture = patternFor(style, false, world.Depth);
   const wall = patternFor(style, true, world.Depth);
-  const shift = new DOMMatrix().translate(-b.padX * scale, -b.padY * scale);
+  const texScale = 1 / renderScale;
+  const shift = new DOMMatrix()
+    .translate(-b.padX * scale, -b.padY * scale)
+    .scale(texScale, texScale);
   sc.clearRect(0, 0, SLICE_PX, SLICE_PX);
   wall.setTransform(shift);
   backdrop(sc, chunk, wall);
@@ -272,12 +276,14 @@ function paintChunkSlice(
   materials(sc, chunk);
   strata(sc, chunk, world);
   sc.lineJoin = "round";
-  sc.lineWidth = 7;
+  sc.lineWidth = 4.6;
   sc.strokeStyle = style.outline;
   sc.stroke(path);
-  sc.translate(-2.2, 2);
+  const deep = world.Depth && b.y >= world.Depth.CavernLine;
+  sc.translate(-1.5, 1.4);
   sc.strokeStyle = style.rim;
-  sc.lineWidth = 2.2;
+  sc.globalAlpha = deep ? 0.28 : 0.72;
+  sc.lineWidth = 1.5;
   sc.stroke(path);
   sc.restore();
   relief(sc, world, chunk, covered, style);

@@ -105,9 +105,9 @@ function panelShape(c: Paint, r: number) {
 }
 
 function woodShape(c: Paint, r: number) {
-  const w = r * 1.55;
-  const h = r * 0.38;
-  c.fillStyle = "#4d3020";
+  const w = r * 1.25;
+  const h = r * 0.32;
+  c.fillStyle = "#2b2018";
   c.beginPath();
   c.moveTo(-w, -h * 0.6);
   c.lineTo(-w * 0.72, -h);
@@ -117,8 +117,8 @@ function woodShape(c: Paint, r: number) {
   c.lineTo(-w * 0.8, h * 0.85);
   c.closePath();
   c.fill();
-  c.fillStyle = "#c98b52";
-  c.fillRect(-w * 0.7, -h * 0.25, w * 1.4, h * 0.55);
+  c.fillStyle = "#5c4533";
+  c.fillRect(-w * 0.68, -h * 0.25, w * 1.36, h * 0.46);
 }
 
 function drawChunkBody(c: Paint, b: Chunk, r: number, biome: BiomeID) {

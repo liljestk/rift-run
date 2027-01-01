@@ -246,8 +246,13 @@ function place(
   drift.x = (camWidth * 100 + dx) % camWidth;
   drift.y =
     (camHeight * 100 + ry + t * sy - eye.Y * scale * drift.d) % camHeight;
+  const wy = eye.Y + drift.y / scale;
+  const line = f.Depth?.CavernLine;
+  if (line !== undefined && wy > line) {
+    return false;
+  }
   const col = Math.floor(eye.X + drift.x / scale) - f.Origin.X;
-  const row = Math.floor(eye.Y + drift.y / scale) - f.Origin.Y;
+  const row = Math.floor(wy) - f.Origin.Y;
   return f.Rows[row]?.charCodeAt(col) !== 35;
 }
 

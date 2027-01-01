@@ -15,10 +15,7 @@ test("Redline to research, build and deploy a vest", async ({ page }, info) => {
   for (const key of ["f", "Shift", "d"]) {
     await page.keyboard.down(key);
   }
-  await expect(page.locator("#discovery")).toContainText("Field find");
-  await page.keyboard.press("1");
-  await expect(page.locator("#tracker")).toContainText("Field");
-  await page.keyboard.press("0");
+  await expect(page.locator("#discovery")).toContainText("SALVAGE CRATE");
   await expect(page.locator("#tracker")).toContainText("Handgun");
   await expect(page.locator("#tracker")).toContainText("Extract for +9", {
     timeout: 18000,

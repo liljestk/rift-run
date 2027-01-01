@@ -68,25 +68,31 @@ func tuneRealLoot(w *World) {
 
 func keepRealWeapon(w World, c Cache, rng *rand.Rand) bool {
 	if isSealedVaultCache(w, c) {
-		return rng.IntN(100) < 42
+		return rng.IntN(100) < 38
 	}
 	if isDeepVaultCache(w, c) {
-		return rng.IntN(100) < 32
-	}
-	if c.buried || c.gallery || c.Y > deepLootStratumY {
-		odds := 22
+		odds := 16
 		if w.Tier == mines {
-			odds = 20
+			odds = 22
 		} else if w.Tier >= depths {
-			odds = 18
+			odds = 26
 		}
 		return rng.IntN(100) < odds
 	}
-	odds := 14
+	if c.buried || c.gallery || c.Y > deepLootStratumY {
+		odds := 8
+		if w.Tier == mines {
+			odds = 12
+		} else if w.Tier >= depths {
+			odds = 16
+		}
+		return rng.IntN(100) < odds
+	}
+	odds := 2
 	if w.Tier == mines {
-		odds = 15
+		odds = 4
 	} else if w.Tier >= depths {
-		odds = 18
+		odds = 6
 	}
 	return rng.IntN(100) < odds
 }
@@ -133,7 +139,8 @@ func convertToSalvageCrate(w *World, c *Cache, rng *rand.Rand) {
 
 func rollRealWeapon(w World, c Cache, rng *rand.Rand) int {
 	grade := rollRealWeaponGrade(w, c, rng)
-	fam := rollRealFamily(w.Tier, rng)
+	deep := c.buried || c.gallery || c.Y > deepLootStratumY
+	fam := rollRealFamily(w.Tier, deep, rng)
 	return legacy + fam*patterns*perks + grade*perks + rng.IntN(perks)
 }
 
@@ -152,18 +159,18 @@ func rollRealWeaponGrade(w World, c Cache, rng *rand.Rand) int {
 
 func rollFoothillsGrade(deep bool, roll int) int {
 	if deep {
-		if roll < 6 {
+		if roll < 4 {
 			return 2
 		}
-		if roll < 24 {
+		if roll < 22 {
 			return 1
 		}
 		return 0
 	}
-	if roll < 3 {
+	if roll < 2 {
 		return 2
 	}
-	if roll < 15 {
+	if roll < 10 {
 		return 1
 	}
 	return 0
@@ -231,24 +238,21 @@ func rollDepthsGrade(sealed, vault bool, roll int) int {
 	return 1
 }
 
-func rollRealFamily(tier int, rng *rand.Rand) int {
+func rollRealFamily(tier int, deep bool, rng *rand.Rand) int {
 	if tier >= depths {
 		return rng.IntN(len(families))
 	}
-	maxLv, earlyOdds := 4, 85
-	if tier == mines {
-		maxLv, earlyOdds = 7, 80
+	maxLv := 3
+	if tier <= foothills && deep && rng.IntN(100) < 8 {
+		maxLv = 4
+	} else if tier == mines {
+		maxLv = 6
 	}
-	var early, late []int
+	var allowed []int
 	for fam := range len(families) {
 		if workshop.Projects[4+fam].Level <= maxLv {
-			early = append(early, fam)
-		} else {
-			late = append(late, fam)
+			allowed = append(allowed, fam)
 		}
 	}
-	if len(late) == 0 || (len(early) > 0 && rng.IntN(100) < earlyOdds) {
-		return early[rng.IntN(len(early))]
-	}
-	return late[rng.IntN(len(late))]
+	return allowed[rng.IntN(len(allowed))]
 }

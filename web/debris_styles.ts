@@ -79,7 +79,7 @@ const metalRec = rec(
 );
 
 const fixed: Record<string, DebrisRecipe> = {
-  wood: rec(["#4f311d", "#8c5730", "#c98b52"], "sand", "dust", "splinter"),
+  wood: rec(["#2b2018", "#4d3929", "#6e5642"], "dust", "dust", "splinter"),
   ice: rec(["#6bc9e8", "#b8efff", "#f0fcff"], "frost", "snow", "crystal"),
   metal: metalRec,
   scrap: metalRec,

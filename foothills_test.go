@@ -25,12 +25,21 @@ func TestFoothillsRoutes(t *testing.T) {
 
 func checkStarterFind(t *testing.T, r *Raid, start Point) {
 	t.Helper()
+	found := false
 	for _, c := range r.Caches {
-		if start.distance(c.Point) < 12 && c.Gear >= 0 && tools[c.Gear].Grade == "Common" && tools[c.Gear].Kind == "pistol" {
-			return
+		if start.distance(c.Point) >= 12 {
+			continue
+		}
+		if c.Gear >= 0 {
+			t.Fatal("unexpected free starter weapon near spawn", start, c.Gear)
+		}
+		if c.Parts.Scrap >= 1 && c.Amber >= 1 {
+			found = true
 		}
 	}
-	t.Fatal("no basic pistol cache", start)
+	if !found {
+		t.Fatal("no starter salvage crate", start)
+	}
 }
 
 // Keep combat, gravity, enemy AI and the vulnerable hold active throughout.

@@ -35,7 +35,8 @@ test("loot, rank up, pin a goal and reconnect", async ({ page }, info) => {
   await expect(page.locator("#rank")).toContainText("Pinned · Common Vest");
   await page.getByRole("button", { name: "Loadout" }).click();
   await expect(page.locator("#Gear input:enabled")).toHaveCount(1);
-  await expect(page.locator("#Gear")).toContainText("Pocket Riot research");
+  await expect(page.locator("#Gear")).toContainText("Handgun");
+  await expect(page.locator("#Gear")).not.toContainText("Pocket Riot");
 });
 
 test("Fast offers free temporary gear and terrain effects", async ({

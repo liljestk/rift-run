@@ -2,6 +2,7 @@
 import { viewTilesH, viewTilesW } from "./constants";
 
 export const scale = 6;
+export const renderScale = 2;
 export const width = 960;
 export const height = 540;
 export const terrainWidth = viewTilesW * scale;

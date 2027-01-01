@@ -71,13 +71,18 @@ func checkStarterAndRecorder(t *testing.T, w World) {
 	for _, s := range w.Starts {
 		found := false
 		for _, c := range w.Caches {
-			if w.isStarterCache(c) && c.Point.distance(s) <= starterCacheRadius && tools[c.Gear].Pattern == 0 && c.Parts.Scrap >= 1 {
+			if c.Point.distance(s) > starterCacheRadius {
+				continue
+			}
+			if c.Gear >= 0 {
+				t.Fatalf("tier %d seed %d spawned free weapon near start %v: gear=%d", w.Tier, w.Seed, s, c.Gear)
+			}
+			if w.isStarterCache(c) && c.Parts.Scrap >= 1 {
 				found = true
-				break
 			}
 		}
 		if !found {
-			t.Fatalf("tier %d seed %d missing starter weapon near %v", w.Tier, w.Seed, s)
+			t.Fatalf("tier %d seed %d missing starter salvage crate near %v", w.Tier, w.Seed, s)
 		}
 	}
 }
@@ -125,7 +130,11 @@ func recordWeaponCache(t *testing.T, w World, c Cache, highVal bool, maxWepGrade
 	if c.Gear >= legacy && c.Gear < inventorySize {
 		fam := (c.Gear - legacy) / (patterns * perks)
 		st.famTotal++
-		if workshop.Projects[4+fam].Level <= 4 {
+		lv := workshop.Projects[4+fam].Level
+		if w.Tier == foothills && lv >= 5 {
+			t.Fatalf("foothills spawned late-tier weapon family lv=%d (id=%d, name=%s)", lv, c.Gear, tools[c.Gear].Name)
+		}
+		if lv <= 4 {
 			st.earlyFam++
 		}
 	}
@@ -155,10 +164,10 @@ func checkSalvageParts(t *testing.T, tier int, c Cache) {
 
 func assertTierDistributions(t *testing.T, tier int, avgWeapons float64, st tierStats) {
 	t.Helper()
-	if tier == foothills && (avgWeapons > 14 || st.grades[0]*100/max(1, st.weapons) < 60 || st.earlyFam*100/max(1, st.famTotal) < 60) {
+	if tier == foothills && (avgWeapons > 8 || st.grades[0]*100/max(1, st.weapons) < 70 || st.earlyFam != st.famTotal) {
 		t.Fatalf("foothills distribution off: avg=%.1f grades=%v earlyFam=%d/%d", avgWeapons, st.grades, st.earlyFam, st.famTotal)
 	}
-	if tier == mines && avgWeapons > 16 {
+	if tier == mines && avgWeapons > 10 {
 		t.Fatalf("mines too many non-starter weapons: avg=%.1f", avgWeapons)
 	}
 	if tier == depths && (st.grades[4] == 0 || (st.vaultWeapons > 0 && st.vaultEpicPlus != st.vaultWeapons)) {

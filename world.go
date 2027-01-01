@@ -60,14 +60,11 @@ type World struct {
 	settling   []cell
 }
 
-func generate(seed uint64) World { return landscape(seed, false) }
-func landscape(seed uint64, compact bool) World {
-	return terrain(seed, compact, false)
-}
+func generate(seed uint64) World                { return landscape(seed, false) }
+func landscape(seed uint64, compact bool) World { return terrain(seed, compact, false) }
 func terrain(seed uint64, compact, real bool) World {
 	return buildWorld(seed, compact, real, defaultDistricts)
 }
-
 func generateLayout(seed uint64, compact, real bool, districts int) World {
 	return regionLayout(seed, compact, real, districts, initialTier(real))
 }
@@ -154,7 +151,7 @@ func (w *World) frontier(rng *rand.Rand, offset int) {
 	w.Gates = append(w.Gates, newGate(float64(x+100), exitY, len(w.Gates)+1))
 	w.clearBox(x-26, x+124, spawnY-44, spawnY+3)
 	w.shelf(rng, x+22, spawnY-38, 10, 12)
-	w.platform(x-24, x+118, spawnY+4, 18)
+	w.platform(x-24, x+118, spawnY+4, 44)
 	w.build(x+56, spawnY+4, false)
 	w.Ore = append(w.Ore, Point{float64(x + 34), spawnY})
 	w.Caches = append(w.Caches, Cache{Point: Point{float64(x + 10), spawnY + 2}, Gear: 2, Amber: 1})
@@ -232,12 +229,15 @@ func (w *World) base(x, y int, rng *rand.Rand) {
 }
 
 func (w *World) platform(left, right, y, h int) {
+	if !w.Compact {
+		h = max(h, 44)
+	}
 	for x := left; x <= right; x++ {
 		if (x-left)%36 == 12 {
 			w.anchors[cell{x, y + 7}] = true
 		}
 		depth := h + int(4*math.Sin(float64(x)*.27)+3*math.Cos(float64(x)*.63))
-		for row := y; row < y+depth; row++ {
+		for row := y; row < min(w.H, y+depth); row++ {
 			w.Rows[row][x] = '#'
 		}
 	}

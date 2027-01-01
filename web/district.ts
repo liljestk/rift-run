@@ -1,5 +1,5 @@
 // Render shelter interiors behind solid destructible tiles and textured terrain material strips.
-import { scale } from "./art";
+import { scale, renderScale } from "./art";
 import { biomes, biomeAt } from "./biomes";
 import { materialPatterns } from "./terrain_textures";
 import type { Frame, Point } from "./scene";
@@ -227,10 +227,10 @@ function edgeTrim(
 export function materials(c: Paint, f: Frame) {
   const style = biomes[biomeAt(f)];
   const patterns = materialPatterns(c, style);
-  const shift = new DOMMatrix().translate(
-    -f.Origin.X * scale,
-    -f.Origin.Y * scale,
-  );
+  const texScale = 1 / renderScale;
+  const shift = new DOMMatrix()
+    .translate(-f.Origin.X * scale, -f.Origin.Y * scale)
+    .scale(texScale, texScale);
   patterns.brick.setTransform(shift);
   patterns.cap.setTransform(shift);
   patterns.sand.setTransform(shift);

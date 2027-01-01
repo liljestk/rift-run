@@ -138,7 +138,8 @@ Hold Q to excavate within seven tiles independently of the weapon, once per eigh
 The lobby remembers weapon and armor choices separately per mode. Real shows rank, XP and the next unlock. Fast shows mastery XP.
 
 Each Real Frontier district has an eight-tile practice shaft with amber west of the main start.
-Nearby starter caches offer Common pistol variants. The main road to the exit has a quiet approach with one slow,
+Nearby starter caches supply grounded Salvage Crates (1 Scrap + 1 Amber, zero free starter weapons) that satisfy the
+Salvage contract without handing out guns at spawn. The main road to the exit has a quiet approach with one slow,
 short-range scout on the optional Core detour. The first ground Core delays the first Real hunter by four seconds.
 Real has one numbered bunker per district pair. The other district gets a lift at tile 160.
 Eastern overflow starts have a service lift at tile 471. Hold use to call a lift and wait ten seconds.
@@ -155,13 +156,14 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 | Mines | Level 3 and 15 active minutes | Patrol pairs, deep flooded caverns and submerged rooms. Rare weapon drops bias Uncommon (up to 4% Epic), grade 2–3 armor and circuits |
 | Depths | Level 6 and 45 active minutes | Lava core, squads and guardian. Rare weapon drops bias Rare/Epic (up to 5% Legendary), grade 3–5 armor, alloy and sealed Ancient Vaults |
 
-- tiers.go and real_loot.go separate rooms, enforce Real weapon scarcity, and grade fresh drops. Around 70–80% of
-  ordinary Real Frontier surface/ore/base/landmark weapon caches convert into grounded Supply/Salvage Crates (`Gear: -1`,
-  awarding bonus Amber and tier Scrap/Circuits/Alloy) while preserving starter route caches, Named Legendaries, Recorders,
-  Armor, Gadgets, and Vault Run central weapons. Rare weapons concentrate in buried, underground, gallery, and sealed
-  vault caches, scaled by tier, depth, family research level, and pilot-level event bonuses (Foothills mostly Common up
-  to rare 3% Rare; Mines Uncommon baseline up to rare 4% Epic; Depths Rare/Epic up to 5% Legendary), while Real armor
-  caches remain under strict tier caps (`rewardGrade`).
+- tiers.go and real_loot.go separate rooms, enforce Real weapon scarcity, and grade fresh drops. Near-spawn starter
+  caches become grounded Salvage Crates (`Gear: -1`, `Scrap: 1`, `Amber: 1`), and ~85–98% of ordinary Real Frontier
+  surface/ore/base/landmark caches convert into Salvage Crates (2%/4%/6% surface weapon odds, 8%/12%/16% buried/cave,
+  16%/22%/26% deep vaults, 38% sealed vaults) while preserving Named Legendaries, Recorders, Armor, Gadgets, and Vault
+  Run central weapons. Weapons scale strictly by tier, depth, and family research level (Foothills locks families to
+  Lv ≤ 3 with an 8% deep Lv 4 roll and mostly Common up to 2–4% Rare — zero grenades/rockets/lasers/meteors; Mines
+  unlocks families up to Lv 6 with Uncommon baseline up to 4–8% Epic; Depths unlocks all 16 families up to 5–15%
+  Legendary), while Real armor caches remain under strict tier caps (`rewardGrade`).
 - strata.go builds one to three paired shafts spanning the three underground strata (`floor = roadY + level*170`,
   `Y ~ 388 / 558 / 728`), with torchlit landing ledges, natural organic `#`-rock water/lava basins (no mid-air sky tubs),
   and an upper dry route across each pool. Cut through a shaft floor to descend. The survey map (`web/survey.ts`) shows
@@ -401,16 +403,22 @@ Damage is still possible. Death and timeout take precedence over extraction.
 
 ## Client and verification
 
-Three.js composites orthographic layers over five photorealistic painted biome parallax vistas (`web/vista.ts`, using
-`frostline.png` for alpine and `vista_cavern.jpg`, `vista_canyon.jpg`, `vista_volcanic.jpg`, `vista_ruins.jpg` with
-instant procedural fallbacks). Prebaked per-biome rock textures and seamless procedural PBR-style material patterns
-(`web/terrain_textures.ts`, `web/biomes.ts`, `web/district.ts`), world-aligned padded `32 × 32` terrain chunk caching
-with a 56-chunk LRU and staged `1032 × 588` WebGL/2D terrain plane (`web/terrain_cache.ts`, `web/terrain.ts`,
-`web/compositor.ts`), upgraded biome flora (`web/forest.ts`), realistic grounded weapon silhouettes, tactical cases,
-salvage chests, faceted ore clusters, Core containment canisters, industrial stations and poured-concrete bunkers
-(`web/weapon_silhouettes.ts`, `web/props_draw.ts`, `web/chase.ts`, `web/stations.ts`, `web/gates.ts`), and HD
-muzzle-origin decaying plasma/laser beams (`web/beam_fx.ts`, `web/actors.ts`) preserve the realistic side view. If the
-browser cannot create a WebGL2 context, `web/compositor.ts` draws the same layers with Canvas 2D. Web Audio starts on deployment.
+Three.js composites Full-HD 2× (`1920 × 1080`, `renderScale = 2` with antialiasing) orthographic layers over five
+photorealistic painted biome parallax vistas (`web/vista.ts`, using `frostline.png` for alpine and `vista_cavern.jpg`,
+`vista_canyon.jpg`, `vista_volcanic.jpg`, `vista_ruins.jpg` with instant procedural fallbacks). Surface biome floors
+(`world_shapes.go`) and outpost foundations (`world.go:platform`, grounded grapple gantries in `traversal.go`) fuse
+continuously into deep bedrock, while surface snow/crust (`materials.go`), flora (`fracture.go`), and surface weather
+(`web/effects.ts`, `web/weather.ts`) stay above the cavern line and underground caves expose textured rock walls
+(`web/depth.ts`). Prebaked per-biome rock textures and seamless procedural PBR-style material patterns scaled 1:1 to
+physical HD pixels (`web/terrain_textures.ts`, `web/biomes.ts`, `web/district.ts`), quadratic organic rock contours
+(`web/contours.ts`), world-aligned padded `32 × 32` 2× HD terrain chunk caching with a 56-chunk LRU and staged
+`2064 × 1176` WebGL/2D terrain backing plane (`web/terrain_cache.ts`, `web/terrain.ts`, `web/compositor.ts`), upgraded
+biome flora (`web/forest.ts`) with biome-exact destruction materials (`rock` spires, `scrap` masts, weathered `wood`
+pines), realistic grounded weapon silhouettes, tactical cases, salvage chests, faceted ore clusters, Core containment
+canisters, industrial stations and poured-concrete bunkers (`web/weapon_silhouettes.ts`, `web/props_draw.ts`,
+`web/chase.ts`, `web/stations.ts`, `web/gates.ts`), and HD muzzle-origin decaying plasma/laser beams (`web/beam_fx.ts`,
+`web/actors.ts`) preserve the realistic side view. If the browser cannot create a WebGL2 context, `web/compositor.ts`
+draws the same layers with Canvas 2D. Web Audio starts on deployment.
 Snapshots interpolate at display cadence through an adaptive jitter buffer (1.15–3 ticks) across consecutive or skipped frames,
 while continuous sub-tile camera framing (156 × 87.75 tiles inside the 172 × 98 snapshot overscan) prevents integer-tile camera lurching.
 Effects are bounded to 420 particles and 24 flashes. Pilot hits and kills emit bounded server gore events (`Gore` in
@@ -418,7 +426,7 @@ gore.go, tagged with the victim's ID so only that client flashes its hit vignett
 kill shockwaves, tumbling pilot gibs (cracked helmets, limbs, bone shards, viscera), a splattered local hit vignette,
 and persistent organic terrain bloodstains with oozing wall/ceiling drips and floor puddles (capped at 420 drops,
 48 mist puffs, 64 gibs, 560 stains) that clear automatically when their tile is destroyed.
-Under sustained load below 54 FPS, the framebuffer drops from 960 × 540 to 768 × 432 until the next lobby.
+Under sustained load below 50 FPS, the framebuffer steps down from 1920 × 1080 to 1280 × 720 until the next lobby.
 web/vite.config.js splits vendor bundles (`three`, `qr`) from the application chunk while `scripts/gen-sw.mjs` precaches all output assets.
 A transparent native-DPI 2D overlay (`#overlay`, `web/markers.ts` and `web/marker_icons.ts`) renders crisp icon-first
 world markers (cores, loot pips, gate beacons, directional edge pointers), pilot callsigns, and proximity-only `[F]` / `[E]`

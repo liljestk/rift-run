@@ -40,7 +40,7 @@ export function discovery(f: Frame, prior?: Frame) {
     return;
   }
   const prev = prior?.Players[f.ID];
-  if (me.Finds > (prev?.Finds ?? 0)) {
+  if ((me.Bag?.length ?? 0) > (prev?.Bag?.length ?? 0)) {
     reveal(f, node);
     return;
   }

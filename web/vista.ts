@@ -224,17 +224,21 @@ export function createVista(onReady: (biome: BiomeID) => void) {
     return canvas;
   }
   return (ctx: Paint, biome: BiomeID) => {
+    const dw = ctx.canvas.width;
+    const dh = ctx.canvas.height;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     const img = images.get(biome);
     if (
       img &&
       !failed.has(biome) &&
       (loaded.has(biome) || (img.complete && img.naturalWidth > 0))
     ) {
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(img, 0, 0, dw, dh);
       return true;
     }
     const canvas = fallbacks.get(biome) ?? makeFallback(biome);
-    ctx.drawImage(canvas, 0, 0, width, height);
+    ctx.drawImage(canvas, 0, 0, dw, dh);
     return true;
   };
 }

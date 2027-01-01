@@ -114,21 +114,23 @@ func (w *World) spawnRoofSniper(s Site, budget *int) {
 }
 
 func (w *World) spawnLootGuards(rng *rand.Rand) {
-	for _, c := range w.Caches {
-		if w.nearSpawn(c.Point) {
-			continue
-		}
-		if w.solid(c.X, c.Y) {
-			if !w.nearDrone(c.Point, 24) {
-				budget := standardEncounterBudget
-				w.trySpawnBudgeted(Point{c.X + float64(rng.IntN(9)-4), c.Y + 3}, "digger", "buried", &budget)
+	for _, pass := range []bool{true, false} {
+		for _, c := range w.Caches {
+			if c.gallery != pass || w.nearSpawn(c.Point) {
+				continue
 			}
-			continue
+			if w.solid(c.X, c.Y) {
+				if !w.nearDrone(c.Point, 24) {
+					budget := standardEncounterBudget
+					w.trySpawnBudgeted(Point{c.X + float64(rng.IntN(9)-4), c.Y + 3}, "digger", "buried", &budget)
+				}
+				continue
+			}
+			if w.nearDrone(c.Point, lootClusterRadius) {
+				continue
+			}
+			w.spawnCacheSquad(rng, c.Point)
 		}
-		if w.nearDrone(c.Point, lootClusterRadius) {
-			continue
-		}
-		w.spawnCacheSquad(rng, c.Point)
 	}
 }
 

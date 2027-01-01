@@ -160,6 +160,21 @@ func (w *World) tuneGuards() {
 	w.lightGuards()
 }
 
+func (w *World) keepDeepMinesGuard(d Drone, deep map[int]int) bool {
+	if w.wet(d.Point) || (d.zone != "buried" && !(d.zone == "loot" && d.Y > roadY+40)) {
+		return false
+	}
+	slot := (int(d.X) / district) * 2
+	if d.zone == "loot" {
+		slot++
+	}
+	if deep[slot] >= 2 {
+		return false
+	}
+	deep[slot]++
+	return true
+}
+
 func (w *World) dropTierGuard(d Drone, count, deep map[int]int) bool {
 	if d.zone == "approach" || d.Neutral || d.Elite != "" {
 		return false
@@ -167,14 +182,13 @@ func (w *World) dropTierGuard(d Drone, count, deep map[int]int) bool {
 	if isGuardian(d.Kind) || w.Tier == foothills {
 		return true
 	}
-	group := int(d.X) / district
-	if !w.wet(d.Point) && (d.zone == "buried" || (d.zone == "loot" && d.Y > roadY+40)) && deep[group] < 2 {
-		deep[group]++
+	if w.keepDeepMinesGuard(d, deep) {
 		return false
 	}
 	if d.zone != "base" {
 		return true
 	}
+	group := int(d.X) / district
 	if d.Kind != "shield_carrier" && d.Kind != "repair_drone" && count[group] >= 2 {
 		return true
 	}

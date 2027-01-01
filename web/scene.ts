@@ -45,6 +45,7 @@ import { compositor } from "./compositor";
 import {
   width,
   height,
+  renderScale,
   terrainWidth,
   terrainHeight,
   scale,
@@ -238,6 +239,7 @@ export function createView(canvas: HTMLCanvasElement) {
         terrainOffsetX + (stage.stageX - eye.X) * scale;
       terrain.plane.position.y =
         terrainOffsetY + (eye.Y - stage.stageY) * scale;
+      actors.ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       draw(actors.ctx, f, eye, now, effects, gore, debris);
       if (live) {
         navigation(actors.ctx, f, showMap, now);

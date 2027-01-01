@@ -38,8 +38,19 @@ func checkedFrontier(seed uint64, real bool, districts int, build layoutBuilder)
 
 func (w *World) addHandholds() {
 	for _, start := range w.Starts {
-		if !w.hasHandhold(start) {
-			x, y := int(start.X), int(start.Y)-14
+		if w.hasHandhold(start) {
+			continue
+		}
+		x, y := int(start.X), int(start.Y)-14
+		base := float64((x/district)*district + baseX)
+		gate := w.escapeFor(start).X
+		if start.X < min(base, gate) && x >= 6 {
+			w.strut(x-5, y, int(start.Y)+4)
+			w.beam(x-5, x+3, y)
+		} else if start.X > max(base, gate) && x+5 < w.W {
+			w.strut(x+5, y, int(start.Y)+4)
+			w.beam(x-3, x+5, y)
+		} else {
 			w.beam(x-3, x+3, y)
 		}
 	}

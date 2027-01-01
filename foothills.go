@@ -18,7 +18,7 @@ const (
 )
 
 func (w *World) isStarterCache(c Cache) bool {
-	if w.Compact || c.Gear < 0 || c.Armor > 0 || c.Gadget > 0 || c.buried || c.gallery || c.Recorder || c.Amber != 1 {
+	if w.Compact || c.Armor > 0 || c.Gadget > 0 || c.buried || c.gallery || c.Recorder || c.Amber != 1 {
 		return false
 	}
 	for _, s := range w.Starts {
@@ -40,8 +40,8 @@ func (w *World) starterRoutes() {
 	for i := range w.Caches {
 		c := &w.Caches[i]
 		if w.isStarterCache(*c) {
-			// A Common pistol variant, independent of the guarded loot rotation.
-			c.Gear = legacy + int((w.Seed+uint64(i))%perks)
+			// Real starters supply salvage parts and amber rather than handing out free guns at spawn.
+			c.Gear = -1
 			c.Parts.Scrap = 1
 		}
 	}

@@ -9,9 +9,11 @@ export const CHUNK_PAD = 2;
 export const CHUNK_SLICE = CHUNK_TILES + CHUNK_PAD * 2;
 export const CHUNK_CACHE_CAP = 56;
 const STAGE_MARGIN = 2;
-const CHUNK_PX = CHUNK_TILES * art.scale;
-const PAD_PX = CHUNK_PAD * art.scale;
-const SLICE_PX = CHUNK_SLICE * art.scale;
+const DPR = art.renderScale;
+const PX = art.scale * DPR;
+const CHUNK_BACK = CHUNK_TILES * PX;
+const PAD_BACK = CHUNK_PAD * PX;
+const SLICE_BACK = CHUNK_SLICE * PX;
 
 type Paint = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -67,8 +69,7 @@ function fillBytes(
 ) {
   const padX = e.cx * CHUNK_TILES - CHUNK_PAD;
   const padY = e.cy * CHUNK_TILES - CHUNK_PAD;
-  let changed = false;
-  let visible = false;
+  let [changed, visible] = [false, false];
   for (let ly = 0; ly < CHUNK_SLICE; ly++) {
     const wy = padY + ly;
     const row = f.Materials[wy - f.Origin.Y] ?? "";
@@ -189,13 +190,10 @@ function syncEntry(
 export function createChunkStore(cap = CHUNK_CACHE_CAP) {
   const cache = new Map<string, ChunkEntry>();
   const pool: Paint[] = [];
+  const drop = (e?: ChunkEntry) => e?.ctx && pool.push(e.ctx);
   return {
     reset() {
-      for (const e of cache.values()) {
-        if (e.ctx) {
-          pool.push(e.ctx);
-        }
-      }
+      cache.forEach((e) => drop(e));
       cache.clear();
     },
     takeRecycled: () => pool.pop(),
@@ -210,11 +208,8 @@ export function createChunkStore(cap = CHUNK_CACHE_CAP) {
         cache.set(e.key, e);
         if (cache.size > cap) {
           const k = cache.keys().next().value!;
-          const ev = cache.get(k);
+          drop(cache.get(k));
           cache.delete(k);
-          if (ev?.ctx) {
-            pool.push(ev.ctx);
-          }
         }
         entries.push(e);
         if (render) {
@@ -228,49 +223,51 @@ export function createChunkStore(cap = CHUNK_CACHE_CAP) {
 }
 
 function blitStage(c: Paint, list: ChunkEntry[], st: Point, full: boolean) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
   if (full) {
-    c.clearRect(0, 0, art.terrainWidth, art.terrainHeight);
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   }
   for (const e of list) {
     if (!e.ctx) {
       continue;
     }
-    const dx = (e.cx * CHUNK_TILES - st.X) * art.scale;
-    const dy = (e.cy * CHUNK_TILES - st.Y) * art.scale;
+    const dx = (e.cx * CHUNK_TILES - st.X) * PX;
+    const dy = (e.cy * CHUNK_TILES - st.Y) * PX;
     if (!full) {
-      c.clearRect(dx, dy, CHUNK_PX, CHUNK_PX);
+      c.clearRect(dx, dy, CHUNK_BACK, CHUNK_BACK);
     }
     c.drawImage(e.ctx.canvas, dx, dy);
   }
   return full || list.length > 0;
 }
 
+const sameScene = (a: Frame | undefined, b: Frame) =>
+  !!a &&
+  a.Materials === b.Materials &&
+  a.Ore === b.Ore &&
+  a.Sites === b.Sites &&
+  a.FallenSites === b.FallenSites;
+
 export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
-  const scratch = art.surface(SLICE_PX, SLICE_PX);
+  const scratch = art.surface(SLICE_BACK, SLICE_BACK);
   const store = createChunkStore();
-  let worldKey = "";
-  let cov = new Uint8Array();
-  let st = { ok: false, X: 0, Y: 0 };
+  let [worldKey, cov, st] = ["", new Uint8Array(), { ok: false, X: 0, Y: 0 }];
   let prev: Frame | undefined;
   return {
     scratch,
     paint(f: Frame, eye: Point) {
-      const nextKey = `${f.Seed}:${f.Size.X}x${f.Size.Y}:${f.Real ? 1 : 0}`;
-      if (worldKey !== nextKey) {
-        worldKey = nextKey;
-        cov = new Uint8Array(f.Size.X * f.Size.Y);
+      const key = `${f.Seed}:${f.Size.X}x${f.Size.Y}:${f.Real ? 1 : 0}`;
+      if (worldKey !== key) {
+        [worldKey, cov, st, prev] = [
+          key,
+          new Uint8Array(f.Size.X * f.Size.Y),
+          { ok: false, X: 0, Y: 0 },
+          undefined,
+        ];
         store.reset();
-        st = { ok: false, X: 0, Y: 0 };
-        prev = undefined;
       }
       const full = !st.ok || needsRestage(st.X, st.Y, eye, f);
-      const same =
-        prev &&
-        f.Materials === prev.Materials &&
-        f.Ore === prev.Ore &&
-        f.Sites === prev.Sites &&
-        f.FallenSites === prev.FallenSites;
-      if (!full && same) {
+      if (!full && sameScene(prev, f)) {
         return { stageX: st.X, stageY: st.Y, uploaded: false };
       }
       prev = f;
@@ -279,15 +276,19 @@ export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
       }
       const { entries, dirty } = store.syncRegion(f, st.X, st.Y, full);
       for (const e of dirty) {
+        scratch.setTransform(DPR, 0, 0, DPR, 0, 0);
         paintSlice(scratch, e, f, cov);
-        e.ctx ??= store.takeRecycled() ?? art.surface(CHUNK_PX, CHUNK_PX);
-        e.ctx.clearRect(0, 0, CHUNK_PX, CHUNK_PX);
-        e.ctx.drawImage(scratch.canvas, -PAD_PX, -PAD_PX);
+        e.ctx ??= store.takeRecycled() ?? art.surface(CHUNK_BACK, CHUNK_BACK);
+        e.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        e.ctx.clearRect(0, 0, CHUNK_BACK, CHUNK_BACK);
+        e.ctx.drawImage(scratch.canvas, -PAD_BACK, -PAD_BACK);
       }
       store.markClean(dirty);
-      const list = full ? entries : dirty;
-      const uploaded = blitStage(c, list, st, full);
-      return { stageX: st.X, stageY: st.Y, uploaded };
+      return {
+        stageX: st.X,
+        stageY: st.Y,
+        uploaded: blitStage(c, full ? entries : dirty, st, full),
+      };
     },
   };
 }

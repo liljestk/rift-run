@@ -102,11 +102,15 @@ func (w *World) prepareEnemy(p Point, kind, zone string) (Drone, bool) {
 			return Drone{}, false
 		}
 	}
-	if !w.placeEnemy(&d) || (!w.Compact && w.nearSpawn(d.Point)) {
+	if !w.placeEnemy(&d) || w.forbiddenSpawn(d.Point, zone) {
 		return Drone{}, false
 	}
 	d.zone = zone
 	return d, true
+}
+
+func (w *World) forbiddenSpawn(p Point, zone string) bool {
+	return (!w.Compact && w.nearSpawn(p)) || (zone != "approach" && w.quietRoad(p))
 }
 
 func (w *World) trySpawnBudgeted(p Point, kind, zone string, budget *int) bool {

@@ -12,6 +12,7 @@ import {
 } from "three";
 import {
   surface,
+  renderScale,
   width,
   height,
   terrainWidth,
@@ -20,8 +21,14 @@ import {
   camHeight,
 } from "./art";
 
-function layer(scene: Scene, z: number, w = width, h = height) {
-  const ctx = surface(w, h);
+function layer(
+  scene: Scene,
+  z: number,
+  w = width,
+  h = height,
+  dpr = renderScale,
+) {
+  const ctx = surface(w * dpr, h * dpr);
   const map = new CanvasTexture(ctx.canvas);
   map.colorSpace = SRGBColorSpace;
   map.magFilter = LinearFilter;
@@ -33,11 +40,13 @@ function layer(scene: Scene, z: number, w = width, h = height) {
   );
   plane.position.z = z;
   scene.add(plane);
-  return { ctx, map, plane, w, h };
+  return { ctx, map, plane, w, h, dpr };
 }
 
 // Drop only framebuffer resolution after sustained misses. Retain the same aiming coordinates.
 function pacing(renderer: WebGLRenderer) {
+  const fullW = width * renderScale;
+  const fullH = height * renderScale;
   let started = 0;
   let count = 0;
   let reduced = false;
@@ -47,7 +56,7 @@ function pacing(renderer: WebGLRenderer) {
         started = now;
         count = 0;
         if (reduced && !live) {
-          renderer.setSize(width, height, false);
+          renderer.setSize(fullW, fullH, false);
           reduced = false;
         }
         return reduced;
@@ -58,8 +67,8 @@ function pacing(renderer: WebGLRenderer) {
         return reduced;
       }
       const rate = (count * 1000) / span;
-      if (!reduced && rate < 54) {
-        renderer.setSize(768, 432, false);
+      if (!reduced && rate < 50) {
+        renderer.setSize(1280, 720, false);
         reduced = true;
       }
       started = now;
@@ -85,18 +94,20 @@ function flatRenderer(
   layers: Layer[],
   camera: OrthographicCamera,
 ) {
-  canvas.width = width;
-  canvas.height = height;
+  const fw = width * renderScale;
+  const fh = height * renderScale;
+  canvas.width = fw;
+  canvas.height = fh;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw Error("Canvas unavailable");
   }
   canvas.dataset.renderer = "2d";
-  const sx = width / camWidth;
-  const sy = height / camHeight;
+  const sx = fw / camWidth;
+  const sy = fh / camHeight;
   return () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    ctx.clearRect(0, 0, fw, fh);
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
     for (const { plane, ctx: source, w: lw, h: lh } of layers) {
       if (!plane.visible) {
@@ -123,8 +134,8 @@ export function compositor(canvas: HTMLCanvasElement) {
     const render = flatRenderer(canvas, [background, terrain, actors], camera);
     return { ...layers, render, pace: () => false };
   }
-  const renderer = new WebGLRenderer({ canvas, context });
-  renderer.setSize(width, height, false);
+  const renderer = new WebGLRenderer({ canvas, context, antialias: true });
+  renderer.setSize(width * renderScale, height * renderScale, false);
   const pacer = pacing(renderer);
   return {
     ...layers,

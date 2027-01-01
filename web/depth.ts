@@ -67,7 +67,7 @@ export function wallTile(
     throw Error("Missing wall context");
   }
   c.drawImage(tile, 0, 0);
-  c.fillStyle = dark + alphaHex(shadowAlpha);
+  c.fillStyle = dark + alphaHex(Math.min(shadowAlpha, 0.56));
   c.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
 }

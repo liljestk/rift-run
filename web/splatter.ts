@@ -48,7 +48,7 @@ export function addStain(
     ty,
     ox: (wx - tx) * scale,
     oy: (wy - ty) * scale,
-    r: Math.min(6.5, r),
+    r: Math.min(3.8, r * 0.72),
     drip: 0.4,
     maxDrip: pool ? r * 0.5 : r * (1.8 + Math.random() * 3.4),
     pool,
@@ -60,29 +60,29 @@ export function addStain(
 
 function drawSplatterCluster(c: Paint, px: number, py: number, s: Stain) {
   c.fillStyle = s.color;
-  c.globalAlpha = 0.84;
+  c.globalAlpha = 0.58;
   c.beginPath();
   if (s.pool) {
     c.ellipse(
       px,
-      py - 0.5,
-      s.r * 1.9,
-      Math.max(1.2, s.r * 0.45),
+      py - 0.3,
+      s.r * 1.35,
+      Math.max(0.9, s.r * 0.36),
       0,
       0,
       Math.PI * 2,
     );
   } else {
-    c.ellipse(px, py, s.r * 1.15, s.r * 0.85, s.seed, 0, Math.PI * 2);
+    c.ellipse(px, py, s.r * 1.05, s.r * 0.75, s.seed, 0, Math.PI * 2);
   }
   c.fill();
-  const satX = px + Math.cos(s.seed) * s.r * 1.4;
-  const satY = py + Math.sin(s.seed) * s.r * 1.1;
+  const satX = px + Math.cos(s.seed) * s.r * 1.2;
+  const satY = py + Math.sin(s.seed) * s.r * 0.9;
   c.beginPath();
-  c.arc(satX, satY, Math.max(0.9, s.r * 0.42), 0, Math.PI * 2);
+  c.arc(satX, satY, Math.max(0.7, s.r * 0.34), 0, Math.PI * 2);
   c.fill();
-  c.fillStyle = "#ff4d5e";
-  c.globalAlpha = 0.24;
+  c.fillStyle = "#b82434";
+  c.globalAlpha = 0.16;
   c.beginPath();
   c.ellipse(
     px - s.r * 0.25,

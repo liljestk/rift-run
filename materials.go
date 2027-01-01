@@ -7,20 +7,31 @@ type cell struct{ x, y int }
 
 const queueLimit = 12000
 
+func isSandy(biome string, x, y, h int) bool {
+	if biome == biomeCanyon && (x/14)%3 != 0 {
+		return true
+	}
+	if biome == biomeAlpine && x%district > 398 {
+		return true
+	}
+	return y > h*2/3 && (biome == biomeVolcanic || biome == biomeAlpine || biome == biomeRuins)
+}
+
 func (w *World) sediment() {
+	surfaceLimit := w.H
+	if !w.Compact {
+		surfaceLimit = content.Caves.cavernLine()
+	}
 	for y := 1; y < w.H; y++ {
 		for x, v := range w.Rows[y] {
 			if v != '#' || w.Rows[y-1][x] != '.' {
 				continue
 			}
-			biome := w.biomeAt(x)
-			sandy := biome == biomeCanyon && (x/14)%3 != 0
-			deep := y > w.H*2/3 && (biome == biomeVolcanic || biome == biomeAlpine || biome == biomeRuins)
-			if sandy || deep || (biome == biomeAlpine && x%district > 398) {
+			if isSandy(w.biomeAt(x), x, y, w.H) {
 				for i := y; i < min(y+4, w.H) && w.Rows[i][x] == '#'; i++ {
 					w.Rows[i][x] = 'a'
 				}
-			} else {
+			} else if y < surfaceLimit {
 				w.Rows[y][x] = 's'
 			}
 		}

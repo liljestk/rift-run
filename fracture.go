@@ -13,7 +13,14 @@ type Pine struct {
 
 func (w *World) plant() {
 	w.pines = make(map[int][]Pine)
+	limit := w.H
+	if !w.Compact {
+		limit = content.Caves.cavernLine()
+	}
 	for y, row := range w.Rows {
+		if y >= limit {
+			break
+		}
 		for x, m := range row {
 			if m != 's' || y < 11 {
 				continue
@@ -45,6 +52,17 @@ func (w World) trunk(p Point) bool {
 	}
 	return false
 }
+func (w World) floraMaterial(x int) (string, string) {
+	switch w.biomeAt(x) {
+	case biomeVolcanic:
+		return "rock", "rock"
+	case biomeRuins:
+		return "metal", "scrap"
+	default:
+		return "wood", "wood"
+	}
+}
+
 func (r *Raid) breakTrees(p Point, radius int) {
 	for x := int(p.X) - radius - 2; x <= int(p.X)+radius+2; x++ {
 		if len(r.pines[x]) == 0 {
@@ -60,11 +78,12 @@ func (r *Raid) breakTrees(p Point, radius int) {
 			if t.X < p.X {
 				dir = -1.0
 			}
-			r.emitBlast(Point{t.X, t.Y - float64(t.Height)*.4}, 2, "wood")
-			for j := range 4 {
-				vx := dir*(.35+float64(j)*.26) + float64(j%2*2-1)*.22
-				vy := -.45 - .24*float64(j)
-				r.fragment(Point{t.X, t.Y - 1 - float64(j)*2}, Point{vx, vy}, "wood", 1.15+float64(j%2)*.35)
+			blastMat, chunkMat := r.floraMaterial(int(t.X))
+			r.emitBlast(Point{t.X, t.Y - float64(t.Height)*.4}, 1, blastMat)
+			for j := range 2 {
+				vx := dir*(.3+float64(j)*.22) + float64(j%2*2-1)*.18
+				vy := -.42 - .22*float64(j)
+				r.fragment(Point{t.X, t.Y - 1.5 - float64(j)*2.2}, Point{vx, vy}, chunkMat, .65+float64(j%2)*.22)
 			}
 			return true
 		})

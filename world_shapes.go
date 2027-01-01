@@ -76,23 +76,23 @@ func (w *World) shapeDistrict(rng *rand.Rand, start, end int, biome string) {
 func (w *World) carveAlpine(rng *rand.Rand, start, end int) {
 	p1 := rng.Float64() * 6.28
 	p2 := rng.Float64() * 6.28
-	base := surfaceBaseline - 125
+	base := 228
 	if w.Compact {
 		base = w.H - 42
 	}
 	for x := start; x < end; x++ {
-		ridge := base + int(34*math.Sin(float64(x)/55+p1)+18*math.Cos(float64(x)/21+p2))
+		ridge := base + int(22*math.Sin(float64(x)/55+p1)+10*math.Cos(float64(x)/21+p2))
 		w.fillCol(x, ridge, w.H, '#')
 		if x%28 == 0 && ridge+16 < w.H {
 			w.anchors[cell{x, ridge + 16}] = true
 		}
 	}
 	for x := start + 52; x < end-40; x += 88 + rng.IntN(48) {
-		cy := base + 14 + rng.IntN(46)
-		w.carveEllipse(x, cy, 24+rng.IntN(18), 11+rng.IntN(8))
+		cy := base + 14 + rng.IntN(36)
+		w.carveEllipse(x, cy, 22+rng.IntN(14), 10+rng.IntN(7))
 	}
 	for x := start + 48; x < end-48; x += 96 + rng.IntN(55) {
-		top := 56 + rng.IntN(max(18, base-108))
+		top := 56 + rng.IntN(max(18, base-116))
 		w.shelf(rng, x, top, 14+rng.IntN(12), 12+rng.IntN(10))
 		w.addVein(rng, x, top+5)
 		w.addVein(rng, x, surfaceBaseline-14)
@@ -102,13 +102,13 @@ func (w *World) carveAlpine(rng *rand.Rand, start, end int) {
 func (w *World) carveCavern(rng *rand.Rand, start, end int) {
 	p1 := rng.Float64() * 6.28
 	p2 := rng.Float64() * 6.28
-	ceilBase, floorBase := 96, surfaceBaseline-110
+	ceilBase, floorBase := 96, 236
 	if w.Compact {
 		ceilBase, floorBase = 34, w.H-38
 	}
 	for x := start; x < end; x++ {
 		roof := ceilBase + int(22*math.Sin(float64(x)/46+p1)+9*math.Cos(float64(x)/14+p2))
-		floor := floorBase + int(24*math.Cos(float64(x)/52+p2)+8*math.Sin(float64(x)/19+p1))
+		floor := floorBase + int(16*math.Cos(float64(x)/52+p2)+6*math.Sin(float64(x)/19+p1))
 		if x >= 26 {
 			w.fillCol(x, 0, roof, '#')
 		}
@@ -147,7 +147,7 @@ func (w *World) carveCavernDetail(rng *rand.Rand, x, ceilBase, floorBase int) {
 }
 
 func (w *World) carveCanyon(rng *rand.Rand, start, end int) {
-	floor := surfaceBaseline - 58
+	floor := 248
 	if w.Compact {
 		floor = w.H - 28
 	}
@@ -186,7 +186,7 @@ func (w *World) carveCanyon(rng *rand.Rand, start, end int) {
 }
 
 func (w *World) carveVolcanic(rng *rand.Rand, start, end int) {
-	floor := surfaceBaseline - 68
+	floor := 246
 	if w.Compact {
 		floor = w.H - 30
 	}
@@ -194,11 +194,11 @@ func (w *World) carveVolcanic(rng *rand.Rand, start, end int) {
 	span := max(1, (end-start)/2)
 	for x := start; x < end; x++ {
 		d := float64(x-mid) / float64(span)
-		rim := int(58 * d * d)
+		rim := int(34 * d * d)
 		if w.Compact {
 			rim = int(22 * d * d)
 		}
-		y := floor - rim + int(9*math.Sin(float64(x)/17))
+		y := floor - rim + int(7*math.Sin(float64(x)/17))
 		w.fillCol(x, y, w.H, '#')
 		if x%26 == 0 {
 			w.anchors[cell{x, min(w.H-6, y+10)}] = true
@@ -223,7 +223,7 @@ func (w *World) carveVolcanic(rng *rand.Rand, start, end int) {
 }
 
 func (w *World) carveRuins(rng *rand.Rand, start, end int) {
-	floor := surfaceBaseline - 86
+	floor := 242
 	if w.Compact {
 		floor = w.H - 34
 	}

@@ -50,25 +50,38 @@ function collectEdges(rows: string[]) {
   return count;
 }
 
-// Smooth single-tile spikes while keeping the collision silhouette within a few pixels.
+// Smooth tile steps into organic rock curves while staying within collision bounds.
+function ringPoint(i: number, n: number, ox: number, oy: number) {
+  const v = ring[i];
+  const back = ring[(i + n - 1) % n];
+  const ahead = ring[(i + 1) % n];
+  const x = v & 255;
+  const y = v >> 8;
+  const hash = Math.imul(x + ox, 83492791) ^ Math.imul(y + oy, 19349663);
+  const dx = (back & 255) + (ahead & 255) - 2 * x;
+  const dy = (back >> 8) + (ahead >> 8) - 2 * y;
+  return [
+    x * scale + dx * 1.65 + ((hash & 31) - 15) * 0.092,
+    y * scale + dy * 1.65 + (((hash >>> 7) & 31) - 15) * 0.082,
+  ] as const;
+}
+
 function outline(path: Path2D, n: number, ox: number, oy: number) {
-  for (let i = 0; i < n; i++) {
-    const v = ring[i];
-    const back = ring[(i + n - 1) % n];
-    const ahead = ring[(i + 1) % n];
-    const x = v & 255;
-    const y = v >> 8;
-    const hash = Math.imul(x + ox, 83492791) ^ Math.imul(y + oy, 19349663);
-    const dx = (back & 255) + (ahead & 255) - 2 * x;
-    const dy = (back >> 8) + (ahead >> 8) - 2 * y;
-    const px = x * scale + dx * 1.6 + ((hash & 31) - 15) * 0.096;
-    const py = y * scale + dy * 1.6 + (((hash >>> 7) & 31) - 15) * 0.084;
-    if (i === 0) {
-      path.moveTo(px, py);
-    } else {
-      path.lineTo(px, py);
-    }
+  if (n < 3) {
+    return;
   }
+  const [x0, y0] = ringPoint(0, n, ox, oy);
+  const [xl, yl] = ringPoint(n - 1, n, ox, oy);
+  path.moveTo((xl + x0) * 0.5, (yl + y0) * 0.5);
+  let px = x0;
+  let py = y0;
+  for (let i = 1; i < n; i++) {
+    const [nx, ny] = ringPoint(i, n, ox, oy);
+    path.quadraticCurveTo(px, py, (px + nx) * 0.5, (py + ny) * 0.5);
+    px = nx;
+    py = ny;
+  }
+  path.quadraticCurveTo(px, py, (px + x0) * 0.5, (py + y0) * 0.5);
   path.closePath();
 }
 
