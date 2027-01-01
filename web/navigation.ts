@@ -27,7 +27,7 @@ function drawStrip(
   if (f.Chart) {
     c.fillStyle = "#91dbff";
     for (const area of f.Chart) {
-      for (const site of area.Sites) {
+      for (const site of area.Sites ?? []) {
         c.fillRect((238 * site.X) / f.Size.X - 1, 5, 2, 3);
       }
     }

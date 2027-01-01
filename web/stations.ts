@@ -236,7 +236,7 @@ function weakPoints(c: Paint, f: Frame, site: Landmark) {
 
 export function drawStations(c: Paint, f: Frame, now: number) {
   for (const area of f.Chart ?? []) {
-    for (const s of area.Sites) {
+    for (const s of area.Sites ?? []) {
       if (
         !s.Panel ||
         Math.abs(s.X - f.Origin.X - viewHalfW) >= viewHalfW + siteCullX ||

@@ -1,6 +1,7 @@
 // Prebaked seamless 256x256 procedural PBR-style material patterns per biome.
 import { random } from "./art";
 import type { BiomeID, BiomeStyle } from "./biomes";
+import { vaultTile } from "./vault_texture";
 
 type Paint = CanvasRenderingContext2D;
 
@@ -8,12 +9,14 @@ export type MaterialPatterns = {
   brick: CanvasPattern;
   cap: CanvasPattern;
   sand: CanvasPattern;
+  vault: CanvasPattern;
 };
 
 type TileBundle = {
   brick: HTMLCanvasElement;
   cap: HTMLCanvasElement;
   sand: HTMLCanvasElement;
+  vault: HTMLCanvasElement;
 };
 
 const size = 256;
@@ -243,13 +246,17 @@ function paintPebbles(
   }
 }
 
+let sharedVaultTile: HTMLCanvasElement | undefined;
+
 function tilesFor(style: BiomeStyle): TileBundle {
   let bundle = tileCache.get(style.id);
   if (!bundle) {
+    sharedVaultTile ??= vaultTile(size);
     bundle = {
       brick: brickTile(style),
       cap: capTile(style),
       sand: sandTile(style),
+      vault: sharedVaultTile,
     };
     tileCache.set(style.id, bundle);
   }
@@ -268,13 +275,16 @@ export function materialPatterns(
   let set = byBiome.get(style.id);
   if (!set) {
     const tiles = tilesFor(style);
-    const brick = c.createPattern(tiles.brick, "repeat");
-    const cap = c.createPattern(tiles.cap, "repeat");
-    const sand = c.createPattern(tiles.sand, "repeat");
-    if (!brick || !cap || !sand) {
+    const [brick, cap, sand, vault] = [
+      c.createPattern(tiles.brick, "repeat"),
+      c.createPattern(tiles.cap, "repeat"),
+      c.createPattern(tiles.sand, "repeat"),
+      c.createPattern(tiles.vault, "repeat"),
+    ];
+    if (!brick || !cap || !sand || !vault) {
       throw Error("Missing material pattern");
     }
-    set = { brick, cap, sand };
+    set = { brick, cap, sand, vault };
     byBiome.set(style.id, set);
   }
   return set;

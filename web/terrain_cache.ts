@@ -93,7 +93,7 @@ function fillBytes(
 function hashSigns(h: number, f: Frame, x: number, y: number) {
   const fallen = f.FallenSites ?? 0;
   for (const area of f.Chart ?? []) {
-    for (const s of area.Sites) {
+    for (const s of area.Sites ?? []) {
       const down = (fallen & s.Bit) !== 0;
       const p = down && s.Backup ? s.Backup : (s.Panel ?? s);
       if (inBox(p, x - 22, x + 54, y - 4, y + 48)) {

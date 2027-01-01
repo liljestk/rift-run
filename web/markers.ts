@@ -27,7 +27,7 @@ import {
   type CacheKind,
   type Paint,
 } from "./marker_icons";
-import type { Frame, Point } from "./scene";
+import type { Frame, Gate, Point } from "./scene";
 
 type Kick = { x: number; y: number };
 type CacheItem = Frame["Caches"][number];
@@ -63,6 +63,12 @@ function cacheInfo(cache: CacheItem, f: Frame) {
   };
 }
 
+const showExitLabel = (g: Gate) =>
+  Boolean(g.Kind || g.Wait || g.Sealed || (g.SealSec ?? 0) > 0);
+
+const finalGateSet = (f: Frame) =>
+  new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
+
 function drawGatesOverlay(
   c: Paint,
   f: Frame,
@@ -74,16 +80,18 @@ function drawGatesOverlay(
 ) {
   const offer =
     live && !document.body.classList.contains("touch") && canExtract(f);
+  const finals = finalGateSet(f);
   for (const g of f.Gates) {
     if (!gateNearView(g, eye)) {
       continue;
     }
     const pt = project(g.X, g.Y, eye, kick, sx, sy, scale);
-    const inRange = offer && f.Exit.ID === g.ID;
-    if (g.Kind || g.Wait) {
-      exitLabel(c, g, pt.x, pt.y, sy, f.Hz, inRange);
+    const isFinal = finals.has(g.ID);
+    const inRange = offer && !g.Sealed && f.Exit.ID === g.ID;
+    if (showExitLabel(g)) {
+      exitLabel(c, g, pt.x, pt.y, sy, f.Hz, inRange, isFinal);
     } else {
-      const color = gatePalette(gateHealth(g)).frame;
+      const color = isFinal ? "#75ffdc" : gatePalette(gateHealth(g)).frame;
       const key = isGamepadMode() ? padGlyphs().use : "E";
       const y = pt.y - (f.Real ? 50 : 36) * sy;
       drawGateBeacon(c, pt.x, y, color, inRange, key);
@@ -261,7 +269,7 @@ export function createMarkers(view: HTMLCanvasElement) {
     ctx.restore();
     if (showMap && live) {
       if (f.Chart) {
-        surveyMap(ctx, f, w, h, touch);
+        surveyMap(ctx, f, w, h, touch, now);
       } else if (touch) {
         touchMap(ctx, f, now, w, h);
       }

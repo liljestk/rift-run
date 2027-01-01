@@ -18,6 +18,7 @@ import {
   drawWalkerHD,
 } from "./enemy_heavy";
 import { drawDiggerWorld, drawTurretHD } from "./enemy_special";
+import { drawStalkerHD, drawSweeperHD } from "./enemy_surge";
 import type { EnemyPose } from "./enemy_rig";
 
 export type Drone = {
@@ -134,7 +135,9 @@ export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
     ? bot.State === "flee"
       ? "#ffae2b"
       : "#38e8d4"
-    : "#ff2d4f";
+    : bot.Kind === "sweeper" || bot.Kind === "stalker"
+      ? "#ff3d8c"
+      : "#ff2d4f";
   const a = bot.State === "windup" ? 0.55 : 0.34;
   light(c, x, y, 24 * sz, col, a);
   if (bot.Heat || bot.Burn) {
@@ -176,6 +179,12 @@ function drawEnemyBody(c: Paint, bot: Drone, pose: EnemyPose, now: number) {
       return;
     case "drifter":
       drawDrifterHD(c, bot, now);
+      return;
+    case "sweeper":
+      drawSweeperHD(c, bot, now);
+      return;
+    case "stalker":
+      drawStalkerHD(c, bot, pose, now);
       return;
     default:
       drawScoutHD(c, bot, now);

@@ -26,7 +26,7 @@ export type District = {
     Total: number;
     Amber: number;
   };
-  Chart?: { Name: string; Sites: Landmark[] }[];
+  Chart?: { Name: string; Sites: Landmark[] | null }[];
   Sites: (Point & { Base: boolean })[] | null;
   Compact: boolean;
   Biomes?: string[];
@@ -36,7 +36,7 @@ export type District = {
 
 function landmarkSigns(c: Paint, f: Frame) {
   for (const area of f.Chart ?? []) {
-    for (const site of area.Sites) {
+    for (const site of area.Sites ?? []) {
       const down = (f.FallenSites ?? 0) & site.Bit;
       const panel = down && site.Backup ? site.Backup : (site.Panel ?? site);
       const x = (panel.X - f.Origin.X) * scale;
@@ -234,13 +234,14 @@ export function materials(c: Paint, f: Frame) {
   patterns.brick.setTransform(shift);
   patterns.cap.setTransform(shift);
   patterns.sand.setTransform(shift);
+  patterns.vault.setTransform(shift);
   for (let y = 0; y < f.Materials.length; y++) {
     const row = f.Materials[y];
     const py = y * scale;
     let x = 0;
     while (x < row.length) {
       const ch = row.charCodeAt(x);
-      if (ch !== 97 && ch !== 115 && ch !== 98) {
+      if (ch !== 97 && ch !== 115 && ch !== 98 && ch !== 118) {
         x++;
         continue;
       }
@@ -250,10 +251,22 @@ export function materials(c: Paint, f: Frame) {
       }
       const w = (x - start) * scale;
       c.fillStyle =
-        ch === 97 ? patterns.sand : ch === 98 ? patterns.brick : patterns.cap;
+        ch === 97
+          ? patterns.sand
+          : ch === 98
+            ? patterns.brick
+            : ch === 118
+              ? patterns.vault
+              : patterns.cap;
       c.fillRect(start * scale, py, w, scale);
       const top =
-        ch === 97 ? style.sandEdge : ch === 98 ? "#d8e6ef33" : style.capEdge;
+        ch === 97
+          ? style.sandEdge
+          : ch === 98
+            ? "#d8e6ef33"
+            : ch === 118
+              ? "#c98b3cb3"
+              : style.capEdge;
       edgeTrim(c, f, y, start, x, ch, top);
     }
   }

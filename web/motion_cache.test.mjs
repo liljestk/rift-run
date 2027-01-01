@@ -339,6 +339,13 @@ test("hashChunkMaterials invalidates on local Ore, Site, and FallenSites changes
     baseHash,
     "site collapse bit must invalidate chunk",
   );
+  assert.doesNotThrow(() =>
+    hashChunkMaterials(
+      { ...f0, Chart: [{ Name: "Empty", Sites: null }] },
+      1,
+      1,
+    ),
+  );
 });
 
 test("needsRestage triggers past margin and avoids thrashing at world edges", () => {
@@ -363,16 +370,17 @@ test("needsRestage triggers past margin and avoids thrashing at world edges", ()
   );
 });
 
-test("decodeChunkRows preserves material chars and maps s/a/b to solid rows", () => {
+test("decodeChunkRows preserves material chars and maps s/a/b/v to solid rows", () => {
   const bytes = new Uint8Array(CHUNK_SLICE * CHUNK_SLICE);
   bytes[0] = 115; // 's'
   bytes[1] = 97; // 'a'
   bytes[2] = 98; // 'b'
-  bytes[3] = 46; // '.'
+  bytes[3] = 118; // 'v' vault alloy
+  bytes[4] = 46; // '.'
   // Remaining bytes in row 0 are 0 (unseen) -> should clamp to last seen ('.')
   const { mats, rows } = decodeChunkRows(bytes);
-  assert.equal(mats[0].slice(0, 5), "sab..");
-  assert.equal(rows[0].slice(0, 5), "###..");
+  assert.equal(mats[0].slice(0, 6), "sabv..");
+  assert.equal(rows[0].slice(0, 6), "####..");
 });
 
 test("impactChips samples adjacent material when struck tile just turned to air", () => {

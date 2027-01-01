@@ -116,7 +116,7 @@ function jamRoute(f: Frame) {
   let distance = Infinity;
   let hint = "";
   for (const district of f.Chart ?? []) {
-    for (const site of district.Sites) {
+    for (const site of district.Sites ?? []) {
       if ((f.CompletedSites ?? 0) & site.Bit) {
         continue;
       }
@@ -165,8 +165,19 @@ export function coreWarning(f: Frame) {
   return "";
 }
 
-// Remaining time rounds up to the next second.
+// Remaining time rounds up to the next second; negative ticks show elapsed overtime.
 export function raidClock(ticks: number, hz: number) {
+  if (hz > 0 && ticks < 0) {
+    const over = Math.ceil(-ticks / hz);
+    const minutes = Math.floor(over / 60);
+    const seconds = over % 60;
+    return (
+      "OVERTIME " +
+      String(minutes).padStart(2, "0") +
+      ":" +
+      String(seconds).padStart(2, "0")
+    );
+  }
   const total = hz > 0 && ticks > 0 ? Math.ceil(ticks / hz) : 0;
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;

@@ -156,11 +156,12 @@ func (w *World) placeSectorStartsAndExits(rng *rand.Rand) {
 			Parts: parts{Scrap: 1},
 		})
 	}
-	// Practice shaft west of Starts[0] plus Redline core on east approach.
+	// Practice shaft west of Starts[0], breadcrumb amber east, plus Redline core on east approach.
 	px := spawnX - practiceWest
 	w.clearBox(px-3, px+3, roadY, roadY+practiceDepth-1)
 	w.beam(px-4, px+4, roadY+practiceDepth)
 	w.Ore = append(w.Ore, Point{float64(px + 1), float64(roadY + practiceDepth - 1)})
+	w.Ore = append(w.Ore, Point{float64(spawnX + 34), spawnY})
 	w.Cores = append(w.Cores, Point{spawnX + 178, spawnY - 2})
 
 	w.Gates = []Gate{newGate(160, spawnY, 1), newGate(4260, spawnY, 2)}

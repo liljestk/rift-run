@@ -42,7 +42,13 @@ export function exitName(g: Gate) {
   return g.Kind ? names[g.Kind] : "Extraction gate";
 }
 
-export function exitStatus(g: Gate, hz: number) {
+export function exitStatus(g: Gate, hz: number, isFinal = false) {
+  if (g.Sealed) {
+    return "Sealed";
+  }
+  if ((g.SealSec ?? 0) > 0) {
+    return "Sealing " + g.SealSec + "s";
+  }
   const wait = g.Wait ?? 0;
   if (wait > 0) {
     return "Arriving " + Math.ceil(wait / Math.max(1, hz)) + "s · Loud";
@@ -50,7 +56,7 @@ export function exitStatus(g: Gate, hz: number) {
   if (wait === inactive) {
     return g.Kind === "lift" ? "Call at console" : "Blocked";
   }
-  return "Open";
+  return isFinal ? "Final evac · Open" : "Open";
 }
 
 // Mention a nearby lift so players learn the call-and-wait cycle.
@@ -58,7 +64,11 @@ export function nearbyExitHint(f: Frame) {
   const me = f.Players[f.ID];
   for (const g of f.Gates) {
     const range = f.Real ? realLiftRange : hintRange;
-    if (g.Kind !== "lift" || Math.hypot(me.X - g.X, me.Y - g.Y) >= range) {
+    if (
+      g.Sealed ||
+      g.Kind !== "lift" ||
+      Math.hypot(me.X - g.X, me.Y - g.Y) >= range
+    ) {
       continue;
     }
     if ((g.Wait ?? 0) > 0) {
@@ -84,15 +94,16 @@ export function exitLabel(
   sy: number,
   hz: number,
   inRange: boolean,
+  isFinal = false,
 ) {
-  const ready = (g.Wait ?? 0) === 0;
+  const ready = !g.Sealed && (g.Wait ?? 0) === 0 && !(g.SealSec ?? 0);
   c.save();
   c.textAlign = "center";
   c.font = '700 12px "Space Grotesk",sans-serif';
-  c.fillStyle = ready ? "#82ffd2" : "#ffc36b";
-  c.globalAlpha = inRange ? 1 : 0.82;
+  c.fillStyle = g.Sealed ? "#ff5a72" : ready ? "#82ffd2" : "#ffc36b";
+  c.globalAlpha = inRange || g.Sealed ? 1 : 0.82;
   c.fillText(exitName(g), x, y - 30 * sy);
   c.font = '600 11px "Space Grotesk",sans-serif';
-  c.fillText(exitStatus(g, hz), x, y - 18 * sy);
+  c.fillText(exitStatus(g, hz, isFinal), x, y - 18 * sy);
   c.restore();
 }

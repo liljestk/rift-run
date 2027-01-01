@@ -96,6 +96,37 @@ export function backdrop(c: Paint, f: Frame, wall: CanvasPattern) {
   c.restore();
 }
 
+function stratumTints(c: Paint, f: Frame, tone: DepthTone) {
+  const maxY = Math.max(450, f.Size.Y);
+  const cuts =
+    maxY >= 1100 ? [0, 300, 580, 880, maxY] : [0, 262, 490, 700, maxY];
+  const magma = !f.Real || f.Tier >= 3;
+  const bands: readonly [number, number, string][] = [
+    [cuts[1], cuts[2], "#162b38" + alphaHex(0.14)],
+    [cuts[2], cuts[3], "#0d1a28" + alphaHex(0.24)],
+    [cuts[3], cuts[4], (magma ? "#2b1218" : "#070f1d") + alphaHex(0.32)],
+  ];
+  for (const [y0, y1, color] of bands) {
+    const py0 = (y0 - f.Origin.Y) * scale;
+    const py1 = (y1 - f.Origin.Y) * scale;
+    if (py1 <= 0 || py0 >= height) {
+      continue;
+    }
+    const drawY = Math.max(0, py0);
+    c.fillStyle = color;
+    c.fillRect(0, drawY, width, Math.min(height, py1) - drawY);
+  }
+  const top = (f.Depth!.CavernLine - f.Origin.Y) * scale;
+  if (top < height) {
+    const tintPx = f.Depth!.Lighting.TintRows * scale;
+    const tint = c.createLinearGradient(0, top, 0, top + tintPx);
+    tint.addColorStop(0, tone.Dark + "00");
+    tint.addColorStop(1, tone.Dark + alphaHex(f.Depth!.Lighting.RockTintAlpha));
+    c.fillStyle = tint;
+    c.fillRect(0, Math.max(0, top), width, height);
+  }
+}
+
 // Call inside the rock clip: deeper rock darkens, topsoil and ore glints.
 export function strata(c: Paint, f: Frame, world?: Frame) {
   const depth = f.Depth;
@@ -106,15 +137,7 @@ export function strata(c: Paint, f: Frame, world?: Frame) {
   if (!tone) {
     return;
   }
-  const top = (depth.CavernLine - f.Origin.Y) * scale;
-  if (top < height) {
-    const tintPx = depth.Lighting.TintRows * scale;
-    const tint = c.createLinearGradient(0, top, 0, top + tintPx);
-    tint.addColorStop(0, tone.Dark + "00");
-    tint.addColorStop(1, tone.Dark + alphaHex(depth.Lighting.RockTintAlpha));
-    c.fillStyle = tint;
-    c.fillRect(0, Math.max(0, top), width, height);
-  }
+  stratumTints(c, f, tone);
   topsoil(c, f, depth, tone, world);
   glints(c, f, tone);
 }

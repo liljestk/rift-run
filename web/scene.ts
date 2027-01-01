@@ -280,7 +280,7 @@ function draw(
   materials(c, f, now);
   drawStations(c, f, now);
   debris(c, f, now);
-  drawGates(c, f.Gates, eye, f.Real);
+  drawGates(c, f.Gates, eye, f.Real, f.Surge, now);
   encounters(c, f, now);
   runWorldDraw(c, f, eye, now);
   drawActors(c, f, now);

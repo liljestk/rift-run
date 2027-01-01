@@ -2,7 +2,8 @@
 import { scale } from "./art";
 import { ratio as fraction, viewHalfH, viewHalfW } from "./constants";
 import { light } from "./effects";
-import type { Gate, Point } from "./scene";
+import { drawFinalBeacon, drawSealedShutter, drawSealTag } from "./gate_surge";
+import type { Gate, Point, SurgeView } from "./scene";
 
 type Paint = CanvasRenderingContext2D;
 
@@ -12,6 +13,7 @@ const cullY = 15;
 const healthy = { frame: "#67ffda", glow: "#49ffb2", fill: "#50ffe440" };
 const worn = { frame: "#ffd166", glow: "#ffae34", fill: "#ffbe4f38" };
 const failing = { frame: "#ff6b6b", glow: "#ff3b5c", fill: "#ff5a7238" };
+const sealedPal = { frame: "#ff4f6d", glow: "#ff2d52", fill: "#28141be6" };
 
 // Remaining structure in [0, 1]. Gates without MaxHP read as intact.
 export function gateHealth(g: Gate) {
@@ -177,14 +179,24 @@ function drawDamage(c: Paint, ratio: number, frameColor: string) {
   }
 }
 
-function drawGate(c: Paint, g: Gate, real: boolean) {
+function drawGate(
+  c: Paint,
+  g: Gate,
+  real: boolean,
+  isFinal: boolean,
+  now: number,
+) {
   const x = g.X * scale;
   const y = g.Y * scale;
   const ratio = gateHealth(g);
-  const palette = gatePalette(ratio);
+  const sealing = !g.Sealed && (g.SealSec ?? 0) > 0;
+  const palette = g.Sealed ? sealedPal : sealing ? worn : gatePalette(ratio);
   c.save();
   c.translate(x, y);
   c.rotate(g.Angle || 0);
+  if (isFinal && !g.Sealed) {
+    drawFinalBeacon(c, now);
+  }
   if (real && !g.Kind) {
     bunker(c, palette.frame, g.ID);
   } else {
@@ -193,9 +205,20 @@ function drawGate(c: Paint, g: Gate, real: boolean) {
     c.ellipse(0, 24, 25, 3.6, 0, 0, Math.PI * 2);
     c.fill();
   }
-  light(c, 0, 0, 76, palette.glow, 0.4 + 0.12 * ratio);
-  c.fillStyle = palette.fill;
-  c.fillRect(-16, -25, 32, 47);
+  light(
+    c,
+    0,
+    0,
+    g.Sealed ? 48 : 76,
+    palette.glow,
+    g.Sealed ? 0.25 : 0.4 + 0.12 * ratio,
+  );
+  if (g.Sealed) {
+    drawSealedShutter(c);
+  } else {
+    c.fillStyle = palette.fill;
+    c.fillRect(-16, -25, 32, 47);
+  }
   // Beveled steel doorframe jambs, top header & grounded sill
   c.fillStyle = "#18242e";
   c.fillRect(-20, -28, 40, 4);
@@ -209,14 +232,25 @@ function drawGate(c: Paint, g: Gate, real: boolean) {
   c.fillStyle = palette.frame;
   c.fillRect(-16, -27, 32, 2);
   c.fillRect(-18, 21.2, 36, 2);
+  if (sealing) {
+    drawSealTag(c, g.SealSec!);
+  }
   drawDamage(c, ratio, palette.frame);
   c.restore();
 }
 
-export function drawGates(c: Paint, gates: Gate[], eye: Point, real: boolean) {
+export function drawGates(
+  c: Paint,
+  gates: Gate[],
+  eye: Point,
+  real: boolean,
+  surge?: SurgeView,
+  now = 0,
+) {
+  const finals = new Set(surge?.Phase === 3 ? (surge.Final ?? []) : []);
   for (const g of gates) {
     if (gateNearView(g, eye)) {
-      drawGate(c, g, real);
+      drawGate(c, g, real, finals.has(g.ID), now);
     }
   }
 }

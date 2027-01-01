@@ -26,8 +26,10 @@ import { p2pCapacity, serverCapacity } from "./constants";
 // Pilots deeper than this many tiles below the snapshot origin get the low-altitude tint.
 const lowDepthTiles = 70;
 
+import "./surge_hud.css";
 import { warning } from "./events";
 import { updateElements } from "./element_bar";
+import { updateSurgeHud } from "./surge_hud";
 export type HudState = {
   hurtUntil: number;
   lastStatus: string;
@@ -102,8 +104,12 @@ export function syncP2PChrome(
 }
 
 function updateHeader(f: Frame, isP2P: boolean) {
-  const sector =
-    (f.Compact ? " / VAULT " : " / FRONTIER ") + String(f.Seed).slice(-5);
+  const activeSector = f.SectorID
+    ? f.Sectors?.find((s) => s.ID === f.SectorID)
+    : undefined;
+  const sector = activeSector
+    ? " / " + activeSector.Name.toUpperCase()
+    : (f.Compact ? " / VAULT " : " / FRONTIER ") + String(f.Seed).slice(-5);
   label(
     "#sector",
     (document.body.matches(".live,.watching")
@@ -236,6 +242,7 @@ function updateLiveBars(f: Frame, live: boolean) {
   updateElements(f, live);
   label("#warning", live ? warning(f) || coreWarning(f) : "");
   label("#recovery", live ? recoveryAlert(f) : "");
+  updateSurgeHud(f, live);
   const weather = element("#condition");
   label("#condition", live ? forecast(f) : "");
   weather.classList.toggle("urgent", !!f.Tremor);

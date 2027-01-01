@@ -10,7 +10,7 @@ type CardItem = readonly [
   badge: string,
 ];
 
-// Order matches journal.go bit positions 0..14.
+// Order matches journal.go bit positions 0..16.
 const ENEMIES: readonly Entry[] = [
   ["mite", "Mite", "Swarming subterranean crawler"],
   ["scout", "Scout", "Fast alpine reconnaissance drone"],
@@ -27,6 +27,8 @@ const ENEMIES: readonly Entry[] = [
   ["shield_carrier", "Shield Carrier", "Directional energy-barrier unit"],
   ["repair_drone", "Repair Drone", "Aerial field-repair support unit"],
   ["warden", "The Warden", "Frostline depot walker guardian"],
+  ["sweeper", "Sweeper", "Fast Surge perimeter interceptor"],
+  ["stalker", "Stalker", "Relentless Surge ambush hunter"],
 ];
 
 // Order matches journal.go bit positions 0..5.

@@ -91,7 +91,7 @@ test("Expanded Frontier world (3840x900) and Fast 12m / Real 25m clocks", async 
   await expect(realPage.locator("body")).toHaveClass(/live/, {
     timeout: 10000,
   });
-  await expect.poll(() => realState.latest?.Size).toEqual({ X: 3840, Y: 900 });
+  await expect.poll(() => realState.latest?.Size).toEqual({ X: 4480, Y: 1200 });
   const realSec = realState.latest.Ticks / realState.latest.Hz;
   expect(realState.latest.Real).toBe(true);
   expect(realSec).toBeGreaterThan(1460);

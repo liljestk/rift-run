@@ -198,7 +198,7 @@ function tacticalAudio(f: Frame, last: Frame | undefined, me: Player) {
 }
 function resuppliedNear(f: Frame, me: Player, mask: number) {
   return (f.Chart ?? []).some((area) =>
-    area.Sites.some(
+    (area.Sites ?? []).some(
       (s) =>
         (s.Bit & mask) !== 0 &&
         (s.ID === "mining_camp" || s.ID === "machine_depot") &&

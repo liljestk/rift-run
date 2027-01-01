@@ -2,6 +2,7 @@
 import type { Frame, Gate, Point } from "./scene";
 import type { Landmark } from "./district";
 import { exitName, exitStatus } from "./exits";
+import { depthChart } from "./survey_strata";
 
 type Paint = CanvasRenderingContext2D;
 const ink = "#091c29";
@@ -48,8 +49,12 @@ function exitTitle(f: Frame, g: Gate) {
 function header(c: Paint, f: Frame, idx: number, w: number) {
   const me = f.Players[f.ID];
   const area = f.Chart![idx];
+  const sector = f.SectorID
+    ? f.Sectors?.find((s) => s.ID === f.SectorID)
+    : undefined;
+  const world = sector ? sector.Name.toUpperCase() : "FROSTLINE";
   const trait = traits[f.Biomes?.[idx] ?? "alpine"] ?? traits.alpine;
-  const tag = "FROSTLINE / " + String(idx + 1).padStart(2, "0") + " · " + trait;
+  const tag = world + " / " + String(idx + 1).padStart(2, "0") + " · " + trait;
   c.textAlign = "left";
   c.font = mono;
   c.fillStyle = ice;
@@ -84,7 +89,7 @@ function route(c: Paint, f: Frame, cur: number, w: number) {
     const lbl = dx < 77 ? String(i + 1).padStart(2, "0") : area.Name;
     c.fillText(lbl, x + dx / 2 - 1, 18);
     c.fillRect(x + 4, 37, dx - 11, 1);
-    for (const s of area.Sites) {
+    for (const s of area.Sites ?? []) {
       c.save();
       c.translate((w * s.X) / f.Size.X, 37);
       c.rotate(Math.PI / 4);
@@ -93,8 +98,19 @@ function route(c: Paint, f: Frame, cur: number, w: number) {
       c.restore();
     }
   });
+  for (const e of f.Entryways ?? []) {
+    c.fillStyle = "#88edffcc";
+    c.fillRect((w * e.SurfaceX) / f.Size.X - 1, 38, 2, 7);
+  }
+  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
   for (const g of f.Gates) {
-    c.fillStyle = g.Wait ? gold : mint;
+    c.fillStyle = g.Sealed
+      ? "#ff5a72"
+      : (g.SealSec ?? 0) > 0 || g.Wait
+        ? gold
+        : finals.has(g.ID)
+          ? "#75ffdc"
+          : mint;
     const gx = (w * g.X) / f.Size.X;
     if (g.Y >= deepY) {
       c.fillRect(gx - 2, 46, 4, 6);
@@ -142,110 +158,13 @@ function location(c: Paint, f: Frame, s: Landmark, w: number, y: number) {
   c.fillText(note, 34, y + 16, w - 48);
 }
 
-function drawBands(c: Paint, f: Frame, idx: number, w: number, h: number) {
-  const maxY = Math.max(450, f.Size.Y);
-  const magma = !f.Real || f.Tier >= 3;
-  const cuts = [0, 262, 490, 700, maxY];
-  const col = ["#1b4557", "#153647", "#122738", magma ? "#3b1d20" : "#0f1f2f"];
-  for (let i = 0; i < 4; i++) {
-    const y0 = (cuts[i] / maxY) * h;
-    const y1 = (Math.min(maxY, cuts[i + 1]) / maxY) * h;
-    c.fillStyle = col[i];
-    c.fillRect(0, y0, w, Math.max(1, y1 - y0));
-    c.fillStyle = "#3a6578";
-    c.fillRect(0, y0, w, 1);
-  }
-  const dw = f.Size.X / f.Chart!.length;
-  const x0 = idx * dw;
-  for (const g of f.Gates) {
-    if (g.Kind === "lift" && g.Y >= deepY && g.X >= x0 && g.X < x0 + dw) {
-      c.fillStyle = g.Wait ? gold : mint;
-      c.fillRect(((g.X - x0) / dw) * w - 2, (g.Y / maxY) * h - 2, 5, 5);
-    }
-  }
-}
-
-function drawLayers(c: Paint, f: Frame, idx: number, w: number, h: number) {
-  const seen: string[] = [];
-  if (!f.Layers?.length || f.Tier <= 0) {
-    return seen;
-  }
-  const me = f.Players[f.ID];
-  const dw = f.Size.X / f.Chart!.length;
-  const x0 = idx * dw;
-  const maxY = Math.max(450, f.Size.Y);
-  const sy = (218 / maxY) * h;
-  for (let i = 0; i < f.Tier; i++) {
-    const n = idx * f.Tier + i;
-    const l = f.Layers[n];
-    if (!l) {
-      continue;
-    }
-    const y = (l.Floor / maxY) * h;
-    const lx = ((l.Left - x0) / dw) * w;
-    const rx = ((l.Right - x0) / dw) * w;
-    c.fillStyle = "#7290a4";
-    c.fillRect(lx, sy, 1.5, Math.max(2, y - sy));
-    c.fillRect(rx, sy, 1.5, Math.max(2, y - sy));
-    if (!((me.Explored ?? 0) & (1 << n))) {
-      continue;
-    }
-    c.fillStyle = mint;
-    c.fillRect(lx, y, Math.max(4, rx - lx), 1.5);
-    c.fillStyle = l.Hazard === 5 ? "#ff8451" : "#63caff";
-    const px = ((l.Pool - l.Span / 2 - x0) / dw) * w;
-    c.fillRect(px, y - 1, Math.max(3, (l.Span / dw) * w), 3);
-    seen.push(l.Hazard === 5 ? "Lava" : "Water");
-  }
-  return seen;
-}
-
-function depthChart(c: Paint, f: Frame, idx: number, width: number) {
-  const me = f.Players[f.ID];
-  const dw = f.Size.X / f.Chart!.length;
-  const x0 = idx * dw;
-  const maxY = Math.max(450, f.Size.Y);
-  const magma = !f.Real || f.Tier >= 3;
-  const w = Math.min(176, width * 0.31);
-  const h = 56;
-  c.save();
-  c.translate(16, 126);
-  c.textAlign = "left";
-  drawBands(c, f, idx, w, h);
-  const seen = drawLayers(c, f, idx, w, h);
-  const mx = Math.min(w - 3, Math.max(2, ((me.X - x0) / dw) * w));
-  const my = Math.min(h - 3, Math.max(2, (me.Y / maxY) * h));
-  c.fillStyle = gold;
-  c.fillRect(mx - 2.5, my - 2.5, 5, 5);
-  const m = Math.round(Math.max(0, me.Y - 218) * 0.6);
-  const last = magma ? "Magma Core" : "Abyssal";
-  const z = ["Surface", "Upper Caves", "Deep Caverns", last];
-  const zi = me.Y < 262 ? 0 : me.Y < 490 ? 1 : me.Y < 700 ? 2 : 3;
-  const tx = w + 14;
-  const tw = width - w - 48;
-  c.font = sans;
-  c.fillStyle = "#f1fbff";
-  c.fillText(z[zi] + " · " + m + "m", tx, 13, tw);
-  c.fillStyle = mint;
-  const def = magma ? "4 Strata · Water & Magma" : "4 Strata · Flooded Caverns";
-  c.fillText(seen.length ? "Explored: " + seen.join(" / ") : def, tx, 31, tw);
-  const lift = f.Gates.find(
-    (g) => g.Kind === "lift" && g.Y >= deepY && g.X >= x0 && g.X < x0 + dw,
-  );
-  const ent = f.Layers?.[idx * f.Tier];
-  const sh = ent ? "West shaft " + range(me, { X: ent.Left, Y: 218 }) : "";
-  const cue = lift ? "Deep lift " + range(me, lift) : sh || "Deep lifts";
-  c.fillStyle = ice;
-  c.fillText(cue, tx, 49, tw);
-  c.restore();
-}
-
 export function surveyMap(
   c: Paint,
   f: Frame,
   w: number,
   h: number,
   tp: boolean,
+  now = 0,
 ) {
   if (!f.Chart?.length) {
     return;
@@ -259,8 +178,10 @@ export function surveyMap(
   const inIdx = (g: Gate) =>
     g.Kind && Math.floor((g.X * f.Chart!.length) / f.Size.X) === idx;
   const exits = f.Gates.filter(inIdx);
+  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
   const deep = f.Size.Y > 400 || f.Layers?.length ? 70 : 0;
-  const height = deep + 132 + area.Sites.length * 44 + exits.length * 20;
+  const sites = area.Sites ?? [];
+  const height = deep + 132 + sites.length * 44 + exits.length * 20;
   const zoom = Math.min(1, (h - 60) / height, (w - 16) / width);
   c.save();
   c.translate((w - width * zoom) / 2, (h - height * zoom) / 2);
@@ -275,14 +196,19 @@ export function surveyMap(
   c.stroke();
   header(c, f, idx, width);
   route(c, f, idx, width - 29);
-  area.Sites.forEach((s, i) => location(c, f, s, width, deep + 142 + i * 44));
+  sites.forEach((s, i) => location(c, f, s, width, deep + 142 + i * 44));
   if (deep) {
-    depthChart(c, f, idx, width);
+    depthChart(c, f, idx, width, range, now);
   }
   exits.forEach((g, i) => {
     const y = height - 14 - (exits.length - 1 - i) * 20;
-    const row = exitTitle(f, g) + " · " + exitStatus(g, f.Hz);
-    c.fillStyle = g.Wait ? gold : mint;
+    const isFinal = finals.has(g.ID);
+    const row = exitTitle(f, g) + " · " + exitStatus(g, f.Hz, isFinal);
+    c.fillStyle = g.Sealed
+      ? "#ff5a72"
+      : (g.SealSec ?? 0) > 0 || g.Wait
+        ? gold
+        : mint;
     c.font = sans;
     c.textAlign = "left";
     c.fillText(row, 16, y, width - 110);

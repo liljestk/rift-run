@@ -1,0 +1,96 @@
+/* Staged Rift Surge warning/overtime banner and transient cutter DigHint cue. */
+#surge-banner,
+#dig-hint {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  font:
+    700 12px/1.2 "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+}
+
+.live #surge-banner:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  right: 2%;
+  top: 52px;
+  padding: 6px 12px;
+  color: #fff3d1;
+  background: linear-gradient(110deg, #4b2b0ef0, #2b180be6);
+  border: 1px solid #ffb54f;
+  box-shadow: 0 4px 16px #0006;
+}
+
+.live #surge-banner.collapse {
+  color: #ffe8ed;
+  background: linear-gradient(110deg, #5d1227f2, #2d0914eb);
+  border-color: #ff5474;
+}
+
+.live #surge-banner.overtime {
+  animation: surgePulse 1s ease-in-out infinite;
+}
+
+@keyframes surgePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px #ff547488;
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px #ff5474cc,
+      0 0 18px #ff2e55aa;
+  }
+}
+
+.live #dig-hint:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  left: 50%;
+  bottom: 13.5%;
+  transform: translateX(-50%);
+  padding: 5px 11px;
+  color: #ffe9be;
+  background: rgba(14, 19, 28, 0.92);
+  border: 1px solid #ff9e4f;
+  border-left: 3px solid #ff9e4f;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+body:has(#signal-hud:not(:empty)) #dig-hint:not(:empty) {
+  bottom: 18%;
+}
+
+.touch.live #surge-banner:not(:empty) {
+  top: calc(var(--top) + 60px);
+  right: var(--right);
+  font-size: 10px;
+  padding: 3px 7px;
+  max-width: 56vw;
+}
+
+.touch.live #dig-hint:not(:empty) {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px);
+  font-size: 10px;
+  padding: 3px 8px;
+}
+
+@media (max-width: 580px) {
+  .touch.live #surge-banner:not(:empty) {
+    top: calc(var(--top) + 126px);
+    max-width: 90vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live #surge-banner.overtime {
+    animation: none;
+  }
+}
