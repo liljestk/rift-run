@@ -2,6 +2,7 @@
 import type { AnomalyView, SectorDef } from "./catalog";
 import { anomalyForSector, sectorLockReasonM3, stationLevel } from "./m3_calc";
 import type { MapHooks } from "./mission_map";
+import { contractStandingLock } from "./standing_calc";
 import type { Frame } from "./scene";
 
 function formatCountdown(endsUnix: number): string {
@@ -52,9 +53,13 @@ export function syncSecondMission(
     wrap.replaceChildren();
     return;
   }
+  const vault = choice.Mode === 1;
+  const standing = f.Career?.Standing ?? 0;
+  const second = f.Contracts[choice.SecondMission - 1];
   if (
     choice.SecondMission - 1 === choice.Mission ||
-    (choice.Mode === 1 && f.Contracts[choice.SecondMission - 1]?.Fallback)
+    (vault && second?.Fallback) ||
+    Boolean(contractStandingLock(second, standing, real, vault))
   ) {
     choice.SecondMission = 0;
   }
@@ -63,7 +68,11 @@ export function syncSecondMission(
   select.setAttribute("aria-label", "Second Contract (Survey Command Lv 5)");
   select.add(new Option("None (Single Contract)", "0"));
   f.Contracts.forEach((c, i) => {
-    if (i === choice.Mission || (choice.Mode === 1 && c.Fallback)) {
+    if (
+      i === choice.Mission ||
+      (vault && c.Fallback) ||
+      Boolean(contractStandingLock(c, standing, real, vault))
+    ) {
       return;
     }
     select.add(new Option(`${c.Name} (+${c.Bonus} ◆)`, String(i + 1)));
@@ -91,13 +100,19 @@ export function secondMissionField(
   },
 ): { SecondMission?: number } {
   const { Rules, Mode, Mission, SecondMission } = choice;
-  const vaultFallback =
-    Mode === 1 && Boolean(latest?.Contracts?.[SecondMission - 1]?.Fallback);
+  const target = latest?.Contracts?.[SecondMission - 1];
+  const vault = Mode === 1;
+  const standing = latest?.Career?.Standing ?? 0;
+  const vaultFallback = vault && Boolean(target?.Fallback);
+  const locked = Boolean(
+    contractStandingLock(target, standing, Rules === 1, vault),
+  );
   const ok =
     Rules === 1 &&
     stationLevel(latest?.Career, 3) >= 5 &&
     SecondMission > 0 &&
     SecondMission - 1 !== Mission &&
-    !vaultFallback;
+    !vaultFallback &&
+    !locked;
   return ok ? { SecondMission } : {};
 }

@@ -243,6 +243,22 @@ function wonHaulRows(f: Frame, rep: RunReport, list: HTMLDListElement) {
     addRow(list, "Hostiles Down", String(rep.Kills));
   }
 }
+function standingRows(rep: RunReport, list: HTMLDListElement) {
+  if (rep.StandingDelta) {
+    const sign = rep.StandingDelta > 0 ? "+" : "";
+    addRow(list, "Standing", sign + rep.StandingDelta);
+  }
+  if (rep.BountyAmber) {
+    addRow(list, "Bounty Reward", "+" + rep.BountyAmber + " ◆");
+  }
+  if (rep.CoopXPBonus) {
+    addRow(list, "Field Pact Bonus", "+" + rep.CoopXPBonus + " XP");
+  }
+  if (rep.AlloyBonus) {
+    addRow(list, "Outlaw Alloy", "+" + rep.AlloyBonus + " Alloy");
+  }
+}
+
 function haulRows(
   f: Frame,
   rep: RunReport,
@@ -260,6 +276,7 @@ function haulRows(
   if (rep.DeepCache) {
     addRow(list, "Exploration", "Gallery cache recovered");
   }
+  standingRows(rep, list);
   if (won) {
     wonHaulRows(f, rep, list);
   } else {

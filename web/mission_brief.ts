@@ -3,6 +3,7 @@ import { renderRigStats } from "./loadout_rig";
 import { m3MapHooks, syncSecondMission } from "./mission_dual";
 import { renderMissionMap } from "./mission_map";
 import { rankCard, rank } from "./rank";
+import { contractStandingLock } from "./standing_calc";
 import { total } from "./armor";
 import type { Frame } from "./scene";
 import type { selection } from "./briefing";
@@ -28,15 +29,41 @@ export function changeWorld(f: Frame, choice: Choices) {
   }
 }
 
+function contractDetail(c: Frame["Contracts"][number], lock: string): string {
+  const perks: string[] = [];
+  if (c.StandingReward) {
+    perks.push(`+${c.StandingReward} Standing`);
+  }
+  if (c.AlloyReward) {
+    perks.push(`+${c.AlloyReward} Alloy`);
+  }
+  const base = c.Goal + (c.Target > 1 ? " × " + c.Target : "");
+  const suffix = perks.length ? " · " + perks.join(" · ") : "";
+  return lock ? `${base}${suffix} · ${lock}` : `${base}${suffix}`;
+}
+
 function availableJobs(f: Frame, choice: Choices, real: boolean) {
   const vault = choice.Mode === 1;
+  const standing = f.Career?.Standing ?? 0;
+  const cur = f.Contracts[choice.Mission];
+  if (contractStandingLock(cur, standing, real, vault)) {
+    choice.Mission = 0;
+  }
   document
     .querySelectorAll<HTMLLabelElement>("#Mission label")
     .forEach((row, i) => {
+      const c = f.Contracts[i];
       const input = row.querySelector("input")!;
-      row.hidden = vault && !!f.Contracts[i].Fallback;
-      input.disabled = row.hidden;
+      const lock = contractStandingLock(c, standing, real, vault);
+      const hidden = vault && !!c.Fallback;
+      row.hidden = hidden;
+      row.dataset.locked = lock ? "yes" : "";
+      input.disabled = hidden || Boolean(lock);
       input.checked = i === choice.Mission;
+      const desc = row.querySelector("span");
+      if (desc) {
+        desc.textContent = contractDetail(c, lock);
+      }
     });
   const story = document.getElementById("campaign")!;
   story.textContent = campaignBrief(f, vault, real);

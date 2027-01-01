@@ -32,6 +32,7 @@ export type SignalPing = Point & {
   Name: string;
   Kind: number;
   Ticks: number;
+  Pact?: boolean;
 };
 export type DynamicEventView = Point & {
   ID: string;

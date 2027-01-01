@@ -1,5 +1,6 @@
 // Lobby-only shop. The server verifies funds, ownership and deployment status.
 import { needed } from "./rank";
+import { standingSupplyPrice } from "./standing_calc";
 import type { Frame } from "./scene";
 
 export function market(f: Frame, buy: (id: number) => void) {
@@ -8,11 +9,13 @@ export function market(f: Frame, buy: (id: number) => void) {
     throw Error("Shop unavailable");
   }
   const list = document.createDocumentFragment();
+  const standing = f.Career?.Standing ?? 0;
   f.Tools.forEach((item, id) => {
-    const price = f.Workshop?.Supply["w" + id];
-    if (!price) {
+    const base = f.Workshop?.Supply["w" + id];
+    if (!base) {
       return;
     }
+    const price = standingSupplyPrice(base, standing);
     const row = document.createElement("button");
     row.type = "button";
     row.disabled = f.Bank < price || !!needed(f, "w" + id);

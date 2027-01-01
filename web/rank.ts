@@ -54,6 +54,7 @@ export type Career = Parts & {
   ChapterStage?: number;
   SectorsVisited?: number;
   CodexClaims?: number;
+  Standing?: number;
 };
 export type Recipe = Parts & {
   Kind: "weapon" | "armor" | "hook" | "gadget";

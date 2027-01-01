@@ -2,6 +2,11 @@
 import type { Frame, Gate, Point } from "./scene";
 import type { Landmark } from "./district";
 import { exitName, exitStatus } from "./exits";
+import {
+  drawBountyRows,
+  drawCrossSectionBounties,
+  drawRouteBounties,
+} from "./survey_bounty";
 import { depthChart } from "./survey_strata";
 
 type Paint = CanvasRenderingContext2D;
@@ -72,7 +77,54 @@ function header(c: Paint, f: Frame, idx: number, w: number) {
   }
 }
 
-function route(c: Paint, f: Frame, cur: number, w: number) {
+function drawRouteGates(c: Paint, f: Frame, w: number) {
+  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
+  for (const g of f.Gates) {
+    c.fillStyle = g.Sealed
+      ? "#ff5a72"
+      : (g.SealSec ?? 0) > 0 || g.Wait
+        ? gold
+        : finals.has(g.ID)
+          ? "#75ffdc"
+          : mint;
+    const gx = (w * g.X) / f.Size.X;
+    const deepGate = g.Y >= deepY;
+    c.fillRect(
+      gx - (deepGate ? 2 : 1.5),
+      deepGate ? 46 : 32,
+      deepGate ? 4 : 3,
+      deepGate ? 6 : 11,
+    );
+  }
+}
+
+function drawExitRows(
+  c: Paint,
+  f: Frame,
+  exits: Gate[],
+  width: number,
+  height: number,
+) {
+  const me = f.Players[f.ID];
+  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
+  exits.forEach((g, i) => {
+    const y = height - 14 - (exits.length - 1 - i) * 20;
+    const isFinal = finals.has(g.ID);
+    const row = exitTitle(f, g) + " · " + exitStatus(g, f.Hz, isFinal);
+    c.fillStyle = g.Sealed
+      ? "#ff5a72"
+      : (g.SealSec ?? 0) > 0 || g.Wait
+        ? gold
+        : mint;
+    c.font = sans;
+    c.textAlign = "left";
+    c.fillText(row, 16, y, width - 110);
+    c.textAlign = "right";
+    c.fillText(range(me, g), width - 16, y);
+  });
+}
+
+function route(c: Paint, f: Frame, cur: number, w: number, now: number) {
   const me = f.Players[f.ID];
   const areas = f.Chart!;
   const dx = w / areas.length;
@@ -102,22 +154,8 @@ function route(c: Paint, f: Frame, cur: number, w: number) {
     c.fillStyle = "#88edffcc";
     c.fillRect((w * e.SurfaceX) / f.Size.X - 1, 38, 2, 7);
   }
-  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
-  for (const g of f.Gates) {
-    c.fillStyle = g.Sealed
-      ? "#ff5a72"
-      : (g.SealSec ?? 0) > 0 || g.Wait
-        ? gold
-        : finals.has(g.ID)
-          ? "#75ffdc"
-          : mint;
-    const gx = (w * g.X) / f.Size.X;
-    if (g.Y >= deepY) {
-      c.fillRect(gx - 2, 46, 4, 6);
-    } else {
-      c.fillRect(gx - 1.5, 32, 3, 11);
-    }
-  }
+  drawRouteGates(c, f, w);
+  drawRouteBounties(c, f, w, now);
   if (f.Case && f.Case.State !== "paid") {
     c.fillStyle = gold;
     c.fillRect((w * f.Case.X) / f.Size.X - 5, 33, 10, 8);
@@ -178,10 +216,11 @@ export function surveyMap(
   const inIdx = (g: Gate) =>
     g.Kind && Math.floor((g.X * f.Chart!.length) / f.Size.X) === idx;
   const exits = f.Gates.filter(inIdx);
-  const finals = new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
   const deep = f.Size.Y > 400 || f.Layers?.length ? 70 : 0;
   const sites = area.Sites ?? [];
-  const height = deep + 132 + sites.length * 44 + exits.length * 20;
+  const zones = f.BountyZones ?? [];
+  const height =
+    deep + 132 + sites.length * 44 + exits.length * 20 + zones.length * 20;
   const zoom = Math.min(1, (h - 60) / height, (w - 16) / width);
   c.save();
   c.translate((w - width * zoom) / 2, (h - height * zoom) / 2);
@@ -195,25 +234,13 @@ export function surveyMap(
   c.strokeStyle = "#548393";
   c.stroke();
   header(c, f, idx, width);
-  route(c, f, idx, width - 29);
+  route(c, f, idx, width - 29, now);
   sites.forEach((s, i) => location(c, f, s, width, deep + 142 + i * 44));
   if (deep) {
     depthChart(c, f, idx, width, range, now);
+    drawCrossSectionBounties(c, f, idx, width, now);
   }
-  exits.forEach((g, i) => {
-    const y = height - 14 - (exits.length - 1 - i) * 20;
-    const isFinal = finals.has(g.ID);
-    const row = exitTitle(f, g) + " · " + exitStatus(g, f.Hz, isFinal);
-    c.fillStyle = g.Sealed
-      ? "#ff5a72"
-      : (g.SealSec ?? 0) > 0 || g.Wait
-        ? gold
-        : mint;
-    c.font = sans;
-    c.textAlign = "left";
-    c.fillText(row, 16, y, width - 110);
-    c.textAlign = "right";
-    c.fillText(range(me, g), width - 16, y);
-  });
+  drawBountyRows(c, f, me, width, height, exits.length, range);
+  drawExitRows(c, f, exits, width, height);
   c.restore();
 }

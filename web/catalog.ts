@@ -239,6 +239,11 @@ export type Catalog = {
     Bonus: number;
     Objective: string;
     Fallback?: string;
+    TierTag?: string;
+    StandingMin?: number;
+    StandingMax?: number;
+    StandingReward?: number;
+    AlloyReward?: number;
   }[];
   Tools: Item[];
   RealStarter?: number;

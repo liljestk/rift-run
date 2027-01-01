@@ -7,6 +7,7 @@ import { createEnemyRig } from "./enemy_rig";
 import { drawPilot } from "./pilot_draw";
 import { createPilotRig } from "./pilot_rig";
 import { runOreDraw } from "./rc_hooks";
+import { contactVisorColor, type ContactView } from "./standing_calc";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
 const rig = createPilotRig();
@@ -136,6 +137,29 @@ function killerRing(c: Paint, p: Point, now: number) {
   c.stroke();
   c.restore();
 }
+
+function downedRing(c: Paint, p: Point, now: number) {
+  const pulse = 0.55 + 0.45 * Math.sin(now * 0.014);
+  c.save();
+  c.strokeStyle = `rgba(255, 56, 92, ${pulse.toFixed(2)})`;
+  c.lineWidth = 2.2;
+  c.setLineDash([5, 4]);
+  c.beginPath();
+  c.arc(p.X * scale, p.Y * scale + 2, 16 + pulse * 3, 0, Math.PI * 2);
+  c.stroke();
+  c.restore();
+}
+
+function contactMap(f: Frame): Map<string, ContactView> | undefined {
+  if (!f.Contacts?.length) {
+    return undefined;
+  }
+  const map = new Map<string, ContactView>();
+  for (const ct of f.Contacts) {
+    map.set(ct.ID, ct);
+  }
+  return map;
+}
 function drawOre(c: Paint, ore: Point, now: number) {
   const x = ore.X * scale;
   const y = ore.Y * scale;
@@ -173,11 +197,15 @@ export function actors(c: Paint, f: Frame, now: number) {
     contact(c, f, bot, bot.Scale || 1);
     drawEnemyGlow(c, bot, now);
   }
+  const contacts = contactMap(f);
   for (const [id, p] of Object.entries(f.Players)) {
     if (p.Status !== "live") {
       continue;
     }
-    const accent = id === f.ID ? "#38f4ff" : "#ff4078";
+    const accent =
+      id === f.ID
+        ? "#38f4ff"
+        : contactVisorColor(contacts?.get(id), f.Real, Boolean(f.Compact));
     contact(c, f, p);
     light(c, p.X * scale, p.Y * scale, 28, accent, 0.22);
     coreAura(c, p, now);
@@ -207,22 +235,35 @@ export function drawPilotsOverlay(
     const pose = enemyRig.update(f, bot, now);
     drawEnemyHD(c, bot, pose, now);
   }
+  const contacts = contactMap(f);
   for (const [id, p] of Object.entries(f.Players)) {
     if (p.Status !== "live") {
       continue;
     }
     const self = id === f.ID;
+    const ct = self ? undefined : contacts?.get(id);
+    const downed = Boolean(ct?.Downed || (self && f.Downed));
     const aimWorld = self ? { X: eye.X + aim.X, Y: eye.Y + aim.Y } : null;
     const pose = rig.update(f, id, p, now, aimWorld);
-    const accent = self ? "#38f4ff" : "#ff4078";
+    const accent = self
+      ? "#38f4ff"
+      : contactVisorColor(ct, f.Real, Boolean(f.Compact));
     const toolColor = f.Tools[p.Gear]?.Color ?? accent;
+    if (downed) {
+      downedRing(c, p, now);
+    }
     rope(
       c,
       p,
       p.X * scale + pose.shoulder.x * pose.facing,
       p.Y * scale + pose.shoulder.y,
     );
+    c.save();
+    if (downed) {
+      c.translate(0, 4.5);
+    }
     drawPilot(c, p, pose, accent, toolColor, armorPalette(f, p), now);
+    c.restore();
     beamFx.syncPilot(f, id, p, pose, now);
   }
   beamFx.draw(c, now);

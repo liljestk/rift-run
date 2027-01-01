@@ -1,0 +1,169 @@
+/* Milestone 4 live Truce/Pact/Downed HUD and Lobby Standing Badge. */
+@layer hud {
+  body:not(.live) #standing-hud-layer,
+  body:not(.real) #standing-hud-layer,
+  #standing-hud-layer[hidden] {
+    display: none !important;
+  }
+
+  #standing-hud-layer {
+    position: absolute;
+    top: 14.5%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: min(92vw, 460px);
+    pointer-events: none;
+  }
+
+  .truce-toast,
+  .pact-strip,
+  .downed-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    backdrop-filter: blur(4px);
+    font: 700 12px / 1.25 var(--font-mono);
+    letter-spacing: 0.03em;
+  }
+
+  .truce-toast {
+    pointer-events: auto;
+    border: 1px solid #52e5ffaa;
+    background: rgba(8, 28, 40, 0.92);
+    color: #e6fbff;
+    box-shadow: 0 4px 16px rgba(0, 12, 22, 0.45);
+  }
+
+  .truce-toast button {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #52e5ff;
+    background: rgba(82, 229, 255, 0.2);
+    color: #e8fcff;
+    font: 700 11px / 1 var(--font-mono);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .pact-strip {
+    border: 1px solid #52e5ff88;
+    background: rgba(7, 26, 36, 0.86);
+    color: #d7f8ff;
+  }
+
+  .pact-strip strong {
+    color: #52e5ff;
+  }
+
+  .downed-banner {
+    flex-direction: column;
+    gap: 6px;
+    border: 1.5px solid #ff385c;
+    background: rgba(46, 10, 20, 0.94);
+    color: #ffe8ee;
+  }
+
+  .downed-banner progress {
+    width: 180px;
+    height: 8px;
+    accent-color: #7ef7b8;
+  }
+
+  @media (pointer: coarse) {
+    .truce-toast button {
+      min-height: 44px;
+      padding: 8px 14px;
+    }
+  }
+}
+
+@layer screens {
+  #standing-lobby-badge[hidden] {
+    display: none;
+  }
+
+  #standing-lobby-badge {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-med);
+    border-left: 3px solid var(--tier-color, #dce8f2);
+    background: var(--surface-1);
+  }
+
+  .standing-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .standing-head strong {
+    color: var(--text-1);
+    font: 700 var(--fs-sm) / 1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .standing-tier-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--tier-color, #dce8f2);
+    color: var(--tier-color, #dce8f2);
+    background: rgba(7, 16, 24, 0.7);
+    font: 700 var(--fs-xs) / 1 var(--font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .standing-track {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 56, 92, 0.55) 0%,
+      rgba(255, 114, 66, 0.5) 25%,
+      rgba(255, 184, 77, 0.45) 40%,
+      rgba(220, 232, 242, 0.35) 50%,
+      rgba(82, 229, 255, 0.65) 100%
+    );
+  }
+
+  .standing-mid {
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    width: 1px;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.6);
+  }
+
+  .standing-pin {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    border: 1.5px solid #071018;
+    transform: translate(-50%, -50%);
+  }
+
+  .standing-perks {
+    color: var(--text-2);
+    font: 600 var(--fs-xs) / 1.3 var(--font-mono);
+  }
+
+  #board #Mission label[data-locked="yes"] {
+    opacity: 0.62;
+  }
+}

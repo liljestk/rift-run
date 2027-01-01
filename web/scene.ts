@@ -26,6 +26,7 @@ import { projectiles, type Pack, type Combat } from "./projectiles";
 import type { District } from "./district";
 import { encounters, type Challenge } from "./chase";
 import type { Catalog, Entryway, M2Frame, M3Frame, SurgeView } from "./catalog";
+import type { M4Frame, M4RunReport } from "./standing_calc";
 export type { Entryway, SectorDef, SurgeView } from "./catalog";
 import type { DepthLayer } from "./depth";
 import type { Objectives } from "./objectives";
@@ -65,7 +66,7 @@ export type Gate = Point & {
   ID: number;
   Angle: number;
 };
-export type RunReport = {
+export type RunReport = M4RunReport & {
   Retreat?: boolean;
   Jammed?: boolean;
   DeepCache?: boolean;
@@ -137,7 +138,8 @@ export type Frame = RegionState &
   Combat &
   District &
   M2Frame &
-  M3Frame & {
+  M3Frame &
+  M4Frame & {
     Return?: { XP: number; Retreat?: boolean };
     SectorPop?: Record<string, string>;
     SectorID?: string;

@@ -1,5 +1,6 @@
 // The locker holds copies. Only the server can consume or restore them.
 import { needed, onlineCatalog } from "./rank";
+import { standingSupplyPrice } from "./standing_calc";
 import type { Frame } from "./scene";
 import "./armor.css";
 export type Protection = {
@@ -95,11 +96,13 @@ export function armory(f: Frame, buy: (id: number) => void) {
     throw Error("Armor panels missing");
   }
   shop.replaceChildren();
+  const standing = f.Career?.Standing ?? 0;
   f.ArmorShop.forEach((v, i) => {
-    const price = f.Workshop?.Supply["a" + (i + 1)];
-    if (!price) {
+    const base = f.Workshop?.Supply["a" + (i + 1)];
+    if (!base) {
       return;
     }
+    const price = standingSupplyPrice(base, standing);
     const b = document.createElement("button");
     b.type = "button";
     b.style.borderBottom = "3px solid " + v.Color;

@@ -87,6 +87,7 @@ type MoveOut = {
   Signal: number;
   BeltSlot?: number;
   HeadlampScan?: boolean;
+  Truce?: boolean;
 };
 
 function mergePad(out: MoveOut, real: boolean, pad?: PadIntent) {
@@ -114,6 +115,18 @@ function mergePad(out: MoveOut, real: boolean, pad?: PadIntent) {
     }
   }
   return out;
+}
+
+function modeExtras(
+  keys: ReadonlySet<string>,
+  real: boolean,
+  packMode: boolean,
+): Partial<MoveOut> {
+  return {
+    ...(packMode ? { BeltSlot: beltSlot(keys) || undefined } : {}),
+    ...(packMode && keys.has("KeyN") ? { HeadlampScan: true } : {}),
+    ...(real && keys.has("KeyT") ? { Truce: true } : {}),
+  };
 }
 
 // Q, the touch tool selector, and gamepad R1 share the authoritative Real dig intent.
@@ -146,8 +159,7 @@ export function moveState(
     Boost: keys.has("ShiftLeft") || keys.has("ShiftRight"),
     UseGadget: keys.has("KeyG"),
     Signal: keyboardSignal(keys),
-    ...(packMode ? { BeltSlot: beltSlot(keys) || undefined } : {}),
-    ...(packMode && keys.has("KeyN") ? { HeadlampScan: true } : {}),
+    ...modeExtras(keys, real, packMode),
   };
   return mergePad(out, real, pad);
 }
