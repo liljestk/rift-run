@@ -89,7 +89,8 @@ function drawGatesOverlay(
     const isFinal = finals.has(g.ID);
     const inRange = offer && !g.Sealed && f.Exit.ID === g.ID;
     if (showExitLabel(g)) {
-      exitLabel(c, g, pt.x, pt.y, sy, f.Hz, inRange, isFinal);
+      const ly = pt.y - (f.Real && !g.Kind ? 20 : 0) * sy;
+      exitLabel(c, g, pt.x, ly, sy, f.Hz, inRange, isFinal);
     } else {
       const color = isFinal ? "#75ffdc" : gatePalette(gateHealth(g)).frame;
       const key = isGamepadMode() ? padGlyphs().use : "E";

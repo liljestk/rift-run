@@ -32,6 +32,10 @@ function drawPanel(c: Paint, ox: number, oy: number, odd: boolean) {
   c.fillRect(ox + PANEL - 15, oy + PANEL - 5.5, 12, 2.5);
   // Subtle diagonal bronze stripe along panel base.
   if (odd) {
+    c.save();
+    c.beginPath();
+    c.rect(ox, oy, PANEL, PANEL);
+    c.clip();
     c.fillStyle = "#c98b3c33";
     for (let dx = -8; dx < PANEL; dx += 16) {
       c.beginPath();
@@ -42,6 +46,7 @@ function drawPanel(c: Paint, ox: number, oy: number, odd: boolean) {
       c.closePath();
       c.fill();
     }
+    c.restore();
   }
   // Corner steel rivets.
   for (const rx of [RIVET_OFFSET, PANEL - RIVET_OFFSET]) {

@@ -35,6 +35,9 @@ function drawEntryways(
 ) {
   const maxY = Math.max(450, f.Size.Y);
   c.save();
+  c.beginPath();
+  c.rect(0, 0, w, h);
+  c.clip();
   c.strokeStyle = "#88edffaa";
   c.lineWidth = 1.6;
   c.setLineDash([3, 2]);
