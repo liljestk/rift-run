@@ -155,6 +155,23 @@ function beacon(
   c.restore();
 }
 
+function weakPointHint(kind?: string): string {
+  if (kind === "legs") {
+    return " · LEGS EXPOSED";
+  }
+  if (kind === "reactor") {
+    return " · REACTOR EXPOSED";
+  }
+  return "";
+}
+
+function bossBarY(w: number, h: number): number {
+  if (!document.body.classList.contains("touch")) {
+    return h * 0.106 + 43;
+  }
+  return w <= 580 ? 123 : 79;
+}
+
 export function bossMarkers(
   c: Paint,
   b: NonNullable<Frame["Boss"]>,
@@ -177,24 +194,25 @@ export function bossMarkers(
   }
   const width = Math.min(340, w * 0.44);
   const rage = b.Phase === 2;
+  const hint = weakPointHint(b.WeakKind);
+  const title = (b.Name || "Leviathan").toUpperCase() + "  /  ";
   c.save();
-  c.translate(
-    w / 2,
-    document.body.classList.contains("touch")
-      ? w <= 580
-        ? 123
-        : 79
-      : h * 0.106 + 43,
-  );
+  c.translate(w / 2, bossBarY(w, h));
   c.fillStyle = "#100e20e8";
   c.fillRect(-width / 2 - 7, -14, width + 14, 31);
+  if (hint) {
+    c.strokeStyle = "#38f4ff";
+    c.lineWidth = 1.5;
+    c.strokeRect(-width / 2 - 7, -14, width + 14, 31);
+  }
   c.textAlign = "center";
   c.font = "bold 12px monospace";
-  c.fillStyle = gold;
+  c.fillStyle = hint ? "#38f4ff" : gold;
   c.fillText(
-    "LEVIATHAN  /  " + (rage ? "II" : "I") + "   " + b.HP + " HP",
+    title + (rage ? "II" : "I") + "   " + b.HP + " HP" + hint,
     0,
     -1,
+    width + 6,
   );
   c.fillStyle = "#512442";
   c.fillRect(-width / 2, 4, width, 6);
