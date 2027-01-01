@@ -94,6 +94,10 @@ const (
 
 func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 	kills := 0
+	dmgBase := t.Damage
+	if s.damage > 0 {
+		dmgBase = s.damage
+	}
 	scale := 1.0
 	if s.Mini {
 		scale = miniDamage
@@ -119,7 +123,7 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 		angle := math.Atan2(d.Y-s.Y, d.X-s.X)
 		ix, iy := math.Cos(angle)*factor*knock, math.Sin(angle)*factor*knock-0.3
 		kind := d.Kind
-		dmg := max(int(12*scale), int(float64(t.Damage)*factor*scale))
+		dmg := max(int(12*scale), int(float64(dmgBase)*factor*scale))
 		if !s.Mini && t.Blast >= gateMinCraterR {
 			dmg += enemyArmor(kind) / 2
 		}
@@ -136,13 +140,17 @@ func (r *Raid) splash(s *Shot, radius float64, t Tool) {
 
 func (r *Raid) splashScaled(s *Shot, radius float64, t Tool, structScale float64) {
 	kills := r.splashDrones(s, radius, t)
+	dmgBase := t.Damage
+	if s.damage > 0 {
+		dmgBase = s.damage
+	}
 	rSq := radius * radius
 	for _, p := range r.Players {
 		if p.Status != "live" {
 			continue
 		}
 		if p.Hunter != nil && p.Hunter.distSq(s.Point) <= rSq {
-			r.hitHunter(s.owner, p, max(12, t.Damage), s.Point, t.Effect)
+			r.hitHunter(s.owner, p, max(12, dmgBase), s.Point, t.Effect)
 		}
 		distSq := p.distSq(s.Point)
 		if distSq > rSq {
@@ -165,7 +173,7 @@ func (r *Raid) splashScaled(s *Shot, radius float64, t Tool, structScale float64
 		} else if s.bounced && t.Pattern == 1 {
 			factor *= ricochetBonus
 		}
-		dmg := hookSkillBlastMitigation(p, int(float64(t.Damage)*factor))
+		dmg := hookSkillBlastMitigation(p, int(float64(dmgBase)*factor))
 		r.inflict(p, dmg, math.Cos(angle)*factor*2.6, math.Sin(angle)*factor*2.6, "pilot", r.pilotID(s.owner), s.Gear)
 	}
 	r.blastGatesScaled(s.Point, radius, t.Damage, t.Blast >= gateMinCraterR, structScale)

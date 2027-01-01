@@ -245,7 +245,7 @@ func (r *Raid) wardenWeakPointDamage(d *Drone, at Point, dmg int, source *Pilot)
 	if d.weakKind == "reactor" {
 		mult = wardenReactorMult
 	}
-	return max(1, int(math.Round(float64(dmg)*mult*hookSkillWeakPoint(source))))
+	return max(1, int(math.Round(float64(dmg)*mult*(hookSkillWeakPoint(source)+hookWeaponModWeakPoint(source)))))
 }
 
 func hitsWardenWeakPoint(wp, at Point, source *Pilot) bool {

@@ -14,16 +14,23 @@ func fieldMagazine(p *Pilot, id int) Magazine {
 	if t.Clip == 0 {
 		return Magazine{}
 	}
+	clip := hookWeaponModClip(p, t.Clip)
 	if p.canUse(weaponKey(id)) {
-		return Magazine{Loaded: t.Clip, Reserve: t.Clip * 3}
+		return Magazine{Loaded: clip, Reserve: clip * 3}
 	}
 	if t.Pattern <= 1 {
-		return Magazine{Loaded: t.Clip, Reserve: t.Clip}
+		return Magazine{Loaded: clip, Reserve: clip}
 	}
-	return Magazine{Loaded: t.Clip, Reserve: 0}
+	return Magazine{Loaded: clip, Reserve: 0}
 }
 
 func (p *Pilot) pack(id int, remaining *Magazine) {
+	p.Gear = id
+	if len(p.Bag) < bagLimit {
+		p.pilotM3.weaponMods = p.pilotM3.bagMods[len(p.Bag)]
+	} else {
+		p.pilotM3.weaponMods = [4]string{}
+	}
 	m := fieldMagazine(p, id)
 	if remaining != nil {
 		m = *remaining
@@ -31,7 +38,7 @@ func (p *Pilot) pack(id int, remaining *Magazine) {
 	p.Bag = append(p.Bag, id)
 	p.Ammo = append(p.Ammo, m)
 	p.Slot = len(p.Bag)
-	p.Gear = id
+	p.syncActiveWeaponMods()
 }
 
 func (p *Pilot) selectSlot() {
@@ -43,6 +50,7 @@ func (p *Pilot) selectSlot() {
 		if p.Slot > 0 {
 			p.Gear = p.Bag[p.Slot-1]
 		}
+		p.syncActiveWeaponMods()
 	}
 	p.switched = n
 }
@@ -51,11 +59,12 @@ func (p *Pilot) charge(t Tool) bool {
 	if t.Clip == 0 {
 		return true
 	}
+	clip := hookWeaponModClip(p, t.Clip)
 	mag := &p.Ammo[p.Slot-1]
 	if mag.Wait > 0 {
 		mag.Wait--
 		if mag.Wait == 0 {
-			need := t.Clip - mag.Loaded
+			need := clip - mag.Loaded
 			if p.permit != nil && need > mag.Reserve {
 				mag.Reserve += hookConsumePackAmmo(p, toolCaliber(p.Gear), need-mag.Reserve)
 			}
@@ -66,7 +75,7 @@ func (p *Pilot) charge(t Tool) bool {
 		return false
 	}
 	canReload := mag.Reserve > 0 || (p.permit != nil && hasPackAmmo(p, toolCaliber(p.Gear)))
-	if (mag.Loaded == 0 || p.input.Reload) && canReload && mag.Loaded < t.Clip {
+	if (mag.Loaded == 0 || p.input.Reload) && canReload && mag.Loaded < clip {
 		mag.Wait = p.reloadTicks(t.Reload)
 		return false
 	}
@@ -79,6 +88,7 @@ func (p *Pilot) selectLoadedSlot() {
 		m := p.Ammo[p.Slot-1]
 		if m.Loaded+m.Reserve == 0 && !(p.permit != nil && hasPackAmmo(p, toolCaliber(p.Gear))) {
 			p.Slot, p.Gear = 0, p.Backup
+			p.syncActiveWeaponMods()
 		}
 	}
 }
@@ -103,6 +113,9 @@ func (r *Raid) fire(p *Pilot) {
 	}
 	p.Fired++
 	p.flashTicks = muzzleFlashTicks
+	if r.Real {
+		r.alertGunshotNoise(p)
+	}
 	if p.Gear == handgunID {
 		p.cooling = t.Interval
 		r.launch(p, t)

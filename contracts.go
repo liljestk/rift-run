@@ -52,6 +52,9 @@ func deploy(in Input, profile Profile) Pilot {
 		p.Gadget = in.Gadget
 		p.GadgetCharges = gadgetMaxCharges(in.Gadget)
 	}
+	if in.Real {
+		p.initDeployWeaponMod(in, profile.Career)
+	}
 	p.equipStarter(in, profile)
 	if in.Mission >= 0 && in.Mission < len(contracts) {
 		p.Mission = in.Mission
@@ -67,6 +70,9 @@ func deploy(in Input, profile Profile) Pilot {
 		p.HP = maxHP(vanguardSuit)
 	}
 	p.fit(in.Armor, profile)
+	if in.Real {
+		p.initDeployArmorLinings(profile.Career)
+	}
 	p.Stage = min(max(profile.Campaign, 0), len(campaign))
 	return p
 }

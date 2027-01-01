@@ -42,15 +42,18 @@ type packState struct {
 }
 
 type packView struct {
-	Capacity   int
-	Items      []packItem
-	SecureCap  int
-	Secure     []packItem
-	Belt       [3]packItem
-	Headlamp   bool
-	CutterTier int
-	StowTicks  int
-	MedTicks   int
+	Capacity      int
+	Items         []packItem
+	SecureCap     int
+	Secure        []packItem
+	Belt          [3]packItem
+	Headlamp      bool
+	LowLightOptic bool               `json:",omitempty"`
+	WeaponMods    [4]string          `json:",omitempty"`
+	ArmorLinings  [armorSlots]string `json:",omitempty"`
+	CutterTier    int
+	StowTicks     int
+	MedTicks      int
 }
 
 type lootContainer struct {

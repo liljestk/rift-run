@@ -105,24 +105,15 @@ func (r *Raid) drop(p *Pilot) {
 	r.releaseCase(p)
 	delete(r.bossDamage, r.pilotID(p))
 	start := len(r.Caches)
-	r.shed(p)
+	routePack := r.Real && !r.Compact && len(r.containers) < maxContainers
+	extra := shedArmorForDrop(r, p, routePack)
 	r.dropSupplies(p)
 	hookDropGadget(r, p)
-	hookDropPilotPack(r, p)
-	for i, item := range p.Bag {
-		ref := p.dropCopy("weapon", i, item, len(r.Caches) < maxDrops)
-		if len(r.Caches) >= maxDrops {
-			continue
-		}
-		value := 0
-		if i == 0 {
-			value = p.Cargo
-		}
-		r.Caches = append(r.Caches, Cache{ref: ref, Point: p.Point, Remaining: &p.Ammo[i], Gear: item, Amber: value, Drop: true})
-	}
+	extra = append(extra, dropBagWeaponsForDrop(r, p, routePack)...)
 	if len(p.Bag) == 0 && p.Cargo > 0 && len(r.Caches) < maxDrops {
 		r.Caches = append(r.Caches, Cache{Point: p.Point, Gear: -1, Amber: p.Cargo, Drop: true})
 	}
+	dropPilotPackWithExtra(r, p, extra)
 	// The hub releases this loss only after its receipt commits.
 	if p.release != nil {
 		for i := start; i < len(r.Caches); i++ {

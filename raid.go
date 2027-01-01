@@ -262,7 +262,7 @@ func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 		dx, dy := bot.X-source.X, bot.Y-source.Y
 		d := max(0.5, math.Sqrt(dx*dx+dy*dy))
 		at, kind := bot.Point, bot.Kind
-		killed := r.damageDroneAt(hitIdx, tools[gear].Damage, dx/d*0.9, dy/d*0.9-0.25, hit, source, false, false)
+		killed := r.damageDroneAt(hitIdx, shotToolDamage(source, gear), dx/d*0.9, dy/d*0.9-0.25, hit, source, false, false)
 		if killed && !isGuardian(kind) && !specFor(kind).Neutral {
 			r.killEffect(source, at, tools[gear].Effect)
 		}
@@ -272,7 +272,7 @@ func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 		if p != source && p.Status == "live" && p.distSq(hit) < 1.8*1.8 {
 			dx, dy := p.X-source.X, p.Y-source.Y
 			d := max(0.5, math.Sqrt(dx*dx+dy*dy))
-			r.inflict(p, tools[gear].Damage, dx/d*2.4, dy/d*2.4, "pilot", r.pilotID(source), gear)
+			r.inflict(p, shotToolDamage(source, gear), dx/d*2.4, dy/d*2.4, "pilot", r.pilotID(source), gear)
 			return true
 		}
 	}

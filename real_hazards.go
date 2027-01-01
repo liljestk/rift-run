@@ -144,3 +144,7 @@ func (r *Raid) emitterAt(at Point) bool {
 	}
 	return false
 }
+
+func hazardElementDamage(p *Pilot, kind string, dmg int) int {
+	return hookArmorLiningResist(p, kind, dmg)
+}

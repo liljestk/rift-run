@@ -52,13 +52,13 @@ func (p *Pilot) hazardDamage() {
 	switch {
 	case p.Heat > 0:
 		p.markHit("lava", "", 0)
-		p.hurt(14)
+		p.hurt(hookArmorLiningResist(p, "thermal", 14))
 	case p.AirUsed >= p.breathLimit():
 		p.markHit("drowning", "", 0)
 		p.hurt(8)
 	case p.Burn > 0:
 		p.markHit("fire", "", 0)
-		p.hurt(5)
+		p.hurt(hookArmorLiningResist(p, "thermal", 5))
 	}
 }
 func (r *Raid) explore(p *Pilot) {
@@ -70,7 +70,7 @@ func (r *Raid) explore(p *Pilot) {
 }
 func (p *Pilot) drag(w World) {
 	if p.Chill > 0 {
-		p.vx *= .7
+		p.vx *= chillDragScale(p)
 	}
 	if !w.wet(p.Point) {
 		return

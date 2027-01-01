@@ -100,9 +100,11 @@ func (h *hub) command(s *session, in Input) {
 
 func makeReservation(in Input, before Profile, pilot *Pilot) reservation {
 	headlamp, _, usedBelt, _, usedAmmo := buildDeployPack(in, before.Career)
+	wMod, aLin := peekModCopies(before.Career, pilot.primary(), pilot.Armor)
 	return reservation{
 		Real: in.Real, Gear: pilot.primary(), Armor: pilot.Armor, Grapple: pilot.Grapple, Gadget: pilot.Gadget,
 		Headlamp: headlamp, DeployBelt: usedBelt, DeployAmmo: usedAmmo,
+		WeaponMod: wMod, ArmorLinings: aLin,
 	}
 }
 

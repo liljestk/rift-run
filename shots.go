@@ -59,6 +59,7 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 	if t.Kind == "hail" {
 		count += 4
 	}
+	spread = hookWeaponModSpread(p, spread)
 	for i := range count {
 		angle := a + spread*(float64(i)-float64(count-1)/2)
 		r.spawnShot(p, p.Point, p.Gear, angle, false)
@@ -92,10 +93,16 @@ func (r *Raid) spawnShot(p *Pilot, at Point, id int, angle float64, mini bool) {
 	if mini {
 		speed = 2.3
 		banks = 1
+	} else {
+		speed = hookWeaponModSpeed(p, speed)
+	}
+	dmg := t.Damage
+	if id != handgunID {
+		dmg = hookWeaponModDamage(p, t.Damage)
 	}
 	r.serial++
 	r.shots = append(r.shots, Shot{Point: at, Gear: id, owner: p, Mini: mini, ID: r.serial,
-		VX: math.Cos(angle) * speed, VY: math.Sin(angle) * speed, banks: banks})
+		VX: math.Cos(angle) * speed, VY: math.Sin(angle) * speed, banks: banks, damage: dmg})
 }
 
 func (r *Raid) advanceShots() {

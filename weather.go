@@ -159,3 +159,10 @@ func (r *Raid) tremorEffects(at Point) {
 		}
 	}
 }
+
+func (r *Raid) coldExposureDamage(p *Pilot, dmg int) int {
+	if r != nil && r.weather.Condition == "blizzard" {
+		return hookArmorLiningResist(p, "cold", dmg)
+	}
+	return dmg
+}

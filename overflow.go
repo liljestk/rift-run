@@ -117,11 +117,13 @@ func settleOnePackItem(prof *Profile, rep *RunReport, item packItem, cap int, ro
 		return depositUnitItem(prof, rep, item, cap, routeOverflow, func() {
 			prof.Stash[item.ToolID]++
 			prof.Career.Journal.markWeapon(item.ToolID)
+			depositModCopy(prof, item)
 		})
 	}
 	if item.ArmorID > 0 && item.ArmorID <= len(armorShop) {
 		return depositUnitItem(prof, rep, item, cap, routeOverflow, func() {
 			prof.Locker[item.ArmorID-1]++
+			depositModCopy(prof, item)
 		})
 	}
 	return settleCatalogItem(prof, rep, item, def, hasDef, cap, routeOverflow)

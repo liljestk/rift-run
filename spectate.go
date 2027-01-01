@@ -12,13 +12,14 @@ type RunReport struct {
 	Parts             parts
 	PackedArmor       []int
 	Real, Grapple     bool
-	Headlamp          bool       `json:",omitempty"`
-	PackLoot          []packItem `json:",omitempty"`
-	SecureLoot        []packItem `json:",omitempty"`
-	LiquidatedAmber   int        `json:",omitempty"`
-	LiquidatedWeapons []int      `json:",omitempty"`
-	Gadget            int        `json:",omitempty"`
-	GadgetCharges     int        `json:",omitempty"`
+	Headlamp          bool         `json:",omitempty"`
+	PackLoot          []packItem   `json:",omitempty"`
+	SecureLoot        []packItem   `json:",omitempty"`
+	ExtractedMods     []moddedCopy `json:",omitempty"`
+	LiquidatedAmber   int          `json:",omitempty"`
+	LiquidatedWeapons []int        `json:",omitempty"`
+	Gadget            int          `json:",omitempty"`
+	GadgetCharges     int          `json:",omitempty"`
 	StartLevel        int
 	XP                int
 	Outcome           string
@@ -94,6 +95,7 @@ func recordExtract(p *Pilot) {
 	rep.Claim = p.winningCase()
 	if p.permit != nil {
 		rep.PackLoot, rep.SecureLoot, rep.Headlamp = collectExtractPackLoot(p)
+		rep.ExtractedMods = collectExtractedMods(p)
 	}
 	p.Report = &rep
 }

@@ -4,63 +4,18 @@ package main
 import (
 	"math"
 	"slices"
-	"strings"
 )
 
 func (r *Raid) canClaimWeaponItem(p *Pilot, item packItem) bool {
-	if item.ToolID <= 0 || item.ref.Token == "" {
-		return true
-	}
-	if p.copies != nil && item.ref.Source == "drop/"+p.copies.run {
-		return true
-	}
-	if item.release != nil && !*item.release {
-		return false
-	}
-	donor, ok := strings.CutPrefix(item.ref.Source, "drop/")
-	if !ok {
-		return true
-	}
-	for _, other := range r.Players {
-		if other != p && other.copies != nil && other.copies.run == donor && (other.release == nil || !*other.release) {
-			return false
-		}
-	}
-	return true
+	return canClaimPackItem(r, p, item)
 }
 
 func (r *Raid) assignPackWeaponRef(p *Pilot, item *packItem) {
-	if item.ToolID <= 0 {
-		return
-	}
-	if item.ref.Token == "" {
-		item.ref = r.newCopy()
-		item.release = nil
-		return
-	}
-	if p.copies == nil || item.ref.Source != "drop/"+p.copies.run {
-		item.release = nil
-		return
-	}
-	for i := len(p.copies.retired) - 1; i >= 0; i-- {
-		m := p.copies.retired[i]
-		if m.Token == item.ref.Token && m.Kind == "weapon" && m.Action == "dropped" {
-			item.ref = m.copyRef
-			item.release = nil
-			p.copies.retired = slices.Delete(p.copies.retired, i, i+1)
-			return
-		}
-	}
-	item.release = nil
+	assignPackItemRef(r, p, item)
 }
 
 func retirePackWeaponDrop(p *Pilot, item *packItem) {
-	if p.copies == nil || item.ToolID <= 0 || item.ref.Token == "" {
-		return
-	}
-	p.copies.retired = append(p.copies.retired, itemMove{item.ref, "weapon", item.ToolID, "dropped"})
-	item.ref = copyRef{item.ref.Token, "drop/" + p.copies.run}
-	item.release = p.release
+	retirePackItemDrop(p, item)
 }
 
 func (r *Raid) lootEquipPack(p *Pilot, packSlot int) bool {
@@ -81,10 +36,6 @@ func (r *Raid) lootEquipPack(p *Pilot, packSlot int) bool {
 
 func (r *Raid) equipPackWeapon(p *Pilot, packSlot int, item packItem) bool {
 	ps := &p.pilotM2.pack
-	mag := fieldMagazine(p, item.ToolID)
-	if item.HasAmmo {
-		mag = Magazine{Loaded: max(0, item.Loaded), Reserve: max(0, item.Reserve)}
-	}
 	maxBag := bagLimit
 	if r.Real && r.SectorID != "" && ps.Capacity > 0 {
 		maxBag = 1
@@ -93,15 +44,21 @@ func (r *Raid) equipPackWeapon(p *Pilot, packSlot int, item packItem) bool {
 		if _, ok := ps.removeSlot(packSlot); !ok {
 			return false
 		}
+		bagIdx := len(p.Bag)
+		p.pilotM3.bagMods[bagIdx] = item.Mods
+		p.pilotM3.bagUIDs[bagIdx] = ""
+		p.pilotM3.weaponMods = item.Mods
+		p.Gear = item.ToolID
+		mag := equipWeaponMag(p, item)
 		p.pack(item.ToolID, &mag)
-		syncEquippedWeaponRef(r, p, len(p.Bag)-1, item.ref)
+		syncEquippedWeaponRef(r, p, bagIdx, item.ref)
 		hookRecordWeaponSeen(p, item.ToolID)
 		return true
 	}
-	return r.replaceBagWeapon(p, packSlot, item, mag)
+	return r.replaceBagWeapon(p, packSlot, item)
 }
 
-func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem, mag Magazine) bool {
+func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem) bool {
 	ps := &p.pilotM2.pack
 	repIdx := p.Slot - 1
 	if repIdx < 0 || repIdx >= len(p.Bag) {
@@ -117,7 +74,7 @@ func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem, mag Magaz
 	}
 	if oldID > 0 {
 		oldItem := packItem{
-			DefID: "weapon", Category: "weapon", ToolID: oldID, Qty: 1,
+			DefID: "weapon", Category: "weapon", ToolID: oldID, Qty: 1, Mods: p.pilotM3.bagMods[repIdx],
 			Loaded: p.Ammo[repIdx].Loaded, Reserve: p.Ammo[repIdx].Reserve, HasAmmo: true,
 		}
 		if p.copies != nil {
@@ -128,10 +85,14 @@ func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem, mag Magaz
 			return false
 		}
 	}
+	p.pilotM3.bagMods[repIdx] = item.Mods
+	p.pilotM3.bagUIDs[repIdx] = ""
+	p.pilotM3.weaponMods = item.Mods
 	p.Bag[repIdx] = item.ToolID
-	p.Ammo[repIdx] = mag
+	p.Ammo[repIdx] = equipWeaponMag(p, item)
 	p.Slot = repIdx + 1
 	p.Gear = item.ToolID
+	p.syncActiveWeaponMods()
 	syncEquippedWeaponRef(r, p, repIdx, item.ref)
 	hookRecordWeaponSeen(p, item.ToolID)
 	return true
@@ -225,14 +186,19 @@ func stepStow(p *Pilot, from Point, hpBefore, firedBefore int) {
 }
 
 func dropPilotPack(r *Raid, p *Pilot) {
+	dropPilotPackWithExtra(r, p, nil)
+}
+
+func dropPilotPackWithExtra(r *Raid, p *Pilot, extra []packItem) {
 	if r == nil || p == nil || !r.Real || r.Compact {
 		return
 	}
 	dropped, keptSecure := p.pilotM2.pack.dropOnDeath()
 	p.pilotM2.pack.Secure = keptSecure
 	for i := range dropped {
-		retirePackWeaponDrop(p, &dropped[i])
+		retirePackItemDrop(p, &dropped[i])
 	}
+	dropped = append(dropped, extra...)
 	if len(dropped) == 0 || len(r.containers) >= maxContainers {
 		return
 	}
@@ -268,7 +234,11 @@ func pilotPackView(p *Pilot) *packView {
 	return &packView{
 		Capacity: ps.Capacity, Items: slices.Clone(ps.Items),
 		SecureCap: ps.SecureCap, Secure: slices.Clone(ps.Secure),
-		Belt: ps.Belt, Headlamp: ps.Headlamp, CutterTier: ps.CutterTier,
-		StowTicks: ps.StowTicks, MedTicks: ps.MedTicks,
+		Belt: ps.Belt, Headlamp: ps.Headlamp,
+		LowLightOptic: hookHasLowLightOptic(p),
+		WeaponMods:    p.pilotM3.weaponMods,
+		ArmorLinings:  p.pilotM3.armorLinings,
+		CutterTier:    ps.CutterTier,
+		StowTicks:     ps.StowTicks, MedTicks: ps.MedTicks,
 	}
 }

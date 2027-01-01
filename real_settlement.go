@@ -45,6 +45,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	p.Bank += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
 	p.Earned += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
 	hookSettleM3(p, rep)
+	hookSettleMods(p, rep)
 }
 
 // applyJournalOutcome commits run discoveries and Real-only personal records

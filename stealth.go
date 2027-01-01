@@ -4,10 +4,18 @@ package main
 import "slices"
 
 const (
-	darkSightScale   = 0.52
-	muzzleFlashTicks = hz
-	torchHitRadius   = 1.8
+	darkSightScale     = 0.52
+	muzzleFlashTicks   = hz
+	torchHitRadius     = 1.8
+	gunshotNoiseRadius = 28.0
 )
+
+func (r *Raid) alertGunshotNoise(p *Pilot) {
+	if r == nil || p == nil {
+		return
+	}
+	r.alertNearby(p.Point, p.Point, hookWeaponModNoise(p, gunshotNoiseRadius))
+}
 
 func (w World) inDarkZone(at Point) bool {
 	if w.Compact {

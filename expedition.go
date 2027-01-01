@@ -21,14 +21,16 @@ const (
 var hookApplyJournal = func(*Profile, reservation, outcome) {}
 
 type reservation struct {
-	Real       bool
-	Gear       int
-	Armor      outfit
-	Grapple    bool
-	Gadget     int      `json:",omitempty"`
-	Headlamp   bool     `json:",omitempty"`
-	DeployBelt [3]uint8 `json:",omitempty"`
-	DeployAmmo [4]uint8 `json:",omitempty"`
+	Real         bool
+	Gear         int
+	Armor        outfit
+	Grapple      bool
+	Gadget       int           `json:",omitempty"`
+	Headlamp     bool          `json:",omitempty"`
+	DeployBelt   [3]uint8      `json:",omitempty"`
+	DeployAmmo   [4]uint8      `json:",omitempty"`
+	WeaponMod    *moddedCopy   `json:",omitempty"`
+	ArmorLinings [3]moddedCopy `json:",omitempty"`
 }
 
 type outcome struct {
@@ -64,6 +66,7 @@ func (p Profile) checkout(items reservation) (Profile, error) {
 		}
 		next.Locker[id-1]--
 	}
+	checkoutModCopies(&next, items.WeaponMod, items.ArmorLinings, items.Gear, items.Armor)
 	return next, nil
 }
 
@@ -84,6 +87,9 @@ func (p *Profile) checkoutUtilities(items reservation) error {
 }
 
 func (l *ledger) begin(key, id string, expected Profile, items reservation) (Profile, error) {
+	if items.Real && items.WeaponMod == nil && items.ArmorLinings == ([armorSlots]moddedCopy{}) {
+		items.WeaponMod, items.ArmorLinings = peekModCopies(expected.Career, items.Gear, items.Armor)
+	}
 	next, err := expected.checkout(items)
 	if err != nil {
 		return expected, err
@@ -114,6 +120,7 @@ func (l *ledger) begin(key, id string, expected Profile, items reservation) (Pro
 	if err != nil {
 		return expected, err
 	}
+	checkoutModCopies(&next, items.WeaponMod, items.ArmorLinings, items.Gear, items.Armor)
 	return next, nil
 }
 
@@ -145,6 +152,7 @@ func (p *Profile) apply(items reservation, result outcome) RunReport {
 				p.Career.Gadgets[items.Gadget-1]++
 			}
 			refundM2Loadout(p, items.Headlamp, items.DeployBelt, items.DeployAmmo)
+			restoreModCopies(p, items.WeaponMod, items.ArmorLinings)
 		}
 	case rep.Cause == "disconnect":
 		// Voluntary disconnect forfeits the loadout and grants no XP.

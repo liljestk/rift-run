@@ -41,12 +41,14 @@ func (p *Pilot) equipStarter(in Input, profile Profile) {
 	p.Gear = p.Backup
 	if physicalWeapon(in.Gear) && p.canUse(weaponKey(in.Gear)) && profile.Stash[in.Gear] > 0 {
 		if in.Real && tools[in.Gear].Clip > 0 && hasDeployAmmoFor(in, profile.Career, in.Gear) {
-			mag := Magazine{Loaded: tools[in.Gear].Clip, Reserve: 0}
+			p.Gear = in.Gear
+			mag := Magazine{Loaded: hookWeaponModClip(p, tools[in.Gear].Clip), Reserve: 0}
 			p.pack(in.Gear, &mag)
 		} else {
 			p.pack(in.Gear, nil)
 		}
 	}
+	p.syncActiveWeaponMods()
 }
 
 // Reservations use zero for an empty primary, including old journals.
@@ -72,6 +74,7 @@ func (r *Raid) excavate(p *Pilot) {
 			return
 		}
 	}
+	p.syncActiveWeaponMods()
 }
 
 // A round stops on the first target or solid cell. It cannot explode, drill

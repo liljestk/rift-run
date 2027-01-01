@@ -27,7 +27,7 @@ func (in Input) validWorkshop() bool {
 		return workshop.Recipes[in.Target].Level > 0
 	case "clear_overflow", "sell_overflow":
 		return validOverflowWork(in)
-	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex":
+	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex", "install_mod", "install_lining":
 		return validM3Work(in)
 	}
 	return false
@@ -110,7 +110,7 @@ func (p *Profile) craft(in Input) bool {
 		return clearOverflow(p)
 	case "sell_overflow":
 		return sellOverflow(p, in.Target)
-	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex":
+	case "upgrade_station", "decode_schematic", "craft_m3", "claim_codex", "install_mod", "install_lining":
 		return hookApplyM3Work(p, in)
 	default:
 		return c.eligible(in.Target) && p.build(workshop.Recipes[in.Target])

@@ -185,13 +185,17 @@ func addExtractedExpected(expected *Profile, rep RunReport) error {
 
 func addPackWeaponsExpected(expected *Profile, items []packItem) error {
 	for _, item := range items {
-		if item.ToolID <= 0 {
-			continue
+		if item.ToolID > 0 {
+			if !physicalWeapon(item.ToolID) {
+				return errCustody
+			}
+			expected.Stash[item.ToolID] += item.Qty
+		} else if item.ArmorID > 0 {
+			if item.ArmorID > len(armorShop) {
+				return errCustody
+			}
+			expected.Locker[item.ArmorID-1] += item.Qty
 		}
-		if !physicalWeapon(item.ToolID) {
-			return errCustody
-		}
-		expected.Stash[item.ToolID] += item.Qty
 	}
 	return nil
 }

@@ -30,6 +30,12 @@ func validM3Work(in Input) bool {
 		return ok
 	case "claim_codex":
 		return parseCodexIndex(in.Target) >= 0
+	case "install_mod":
+		_, _, ok := parseModTarget(in.Target)
+		return ok
+	case "install_lining":
+		_, _, ok := parseLiningTarget(in.Target)
+		return ok
 	}
 	return false
 }
@@ -44,6 +50,12 @@ func applyM3Work(p *Profile, in Input) bool {
 		return craftM3Item(p, in.Target)
 	case "claim_codex":
 		return claimCodexMilestone(p, parseCodexIndex(in.Target))
+	case "install_mod":
+		id, modID, ok := parseModTarget(in.Target)
+		return ok && installWeaponMod(p, id, modID)
+	case "install_lining":
+		id, liningID, ok := parseLiningTarget(in.Target)
+		return ok && installArmorLining(p, id, liningID)
 	}
 	return false
 }

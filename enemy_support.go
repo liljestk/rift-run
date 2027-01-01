@@ -78,7 +78,7 @@ func absorbCarrierSelf(r *Raid, d *Drone, origin Point, dmg int, source *Pilot) 
 		}
 		return dmg, false
 	}
-	if mult := hookSkillWeakPoint(source); mult > 1 {
+	if mult := hookSkillWeakPoint(source) + hookWeaponModWeakPoint(source); mult > 1 {
 		dmg = max(1, int(math.Round(float64(dmg)*mult)))
 	}
 	return dmg, false

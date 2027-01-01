@@ -136,7 +136,7 @@ func (r *Raid) freeze(at cell, def elementTool, owner *Pilot) {
 	}
 	for _, p := range r.Players {
 		if p.Status == "live" && p.distance(at.center()) < 4 {
-			p.Chill = hz * 2
+			p.Chill = hookArmorLiningResist(p, "cold", hz*2)
 		}
 	}
 	r.chillEnemies(at.center(), max(6, float64(def.Radius)*0.75), owner)
@@ -178,7 +178,7 @@ func (r *Raid) blowObjects(v impact, def elementTool, lift, shards bool) {
 			if shards && p.hailWait == 0 {
 				p.hailWait = hz / 2
 				p.markHit("hail", "", 0)
-				p.hurt(12)
+				p.hurt(hookArmorLiningResist(p, "cold", 12))
 			}
 		}
 	}

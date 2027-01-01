@@ -124,11 +124,11 @@ func (p *Pilot) reloadTicks(base int) int {
 	if base <= 0 {
 		return base
 	}
-	r := p.skillRank(skillQuickHands)
-	if r == 0 {
-		return base
+	ticks := base
+	if r := p.skillRank(skillQuickHands); r > 0 {
+		ticks = max(1, int(math.Round(float64(base)*(1-quickHandsStep*float64(r)))))
 	}
-	return max(1, int(math.Round(float64(base)*(1-quickHandsStep*float64(r)))))
+	return hookWeaponModReload(p, ticks)
 }
 
 // Exact integer ceiling for base*(1 + 0.05*r) avoids IEEE-754 overshoot on exact multiples of 20.
