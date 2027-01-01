@@ -1,12 +1,18 @@
 // Terraria-style depth for Frontier districts: worm tunnels, pockets with
-// wall torches, one brick cabin with loot and torches, and ore beside walls.
-// Parameters live in content/caves.json; carving stays below cavernLine on an
-// independent RNG stream so validated surface routes never change.
+// wall torches, up to two brick cabins with loot and torches, and ore beside walls.
+// Parameters live in content/caves.json; carving stays in Stratum 2 (cavernLine..490)
+// on an independent RNG stream so validated surface routes never change.
 package main
 
 import (
 	"math"
 	"math/rand/v2"
+)
+
+const (
+	upperCaveBottom      = 490
+	maxCabinsPerDistrict = 2
+	minCabinSpacing      = 60
 )
 
 type pocket struct {
@@ -16,7 +22,7 @@ type pocket struct {
 type districtCaves struct {
 	offset  int
 	biome   biomeCaveConfig
-	cabin   bool
+	cabinX  []int
 	torches int
 }
 
@@ -51,16 +57,20 @@ func (w *World) caves() {
 	}
 }
 
-func (w *World) caveY(cfg caveConfig, y int) int {
-	return min(max(y, cfg.cavernLine()+4), w.H-cfg.FloorMargin-4)
+func (w World) upperCaveMaxY(cfg caveConfig) int {
+	return min(upperCaveBottom, w.H-cfg.FloorMargin)
 }
 
-// worm carves one winding tunnel with pockets. The first enclosed pocket site
-// in each district becomes a brick cabin; remaining pockets may hold a torch.
+func (w *World) caveY(cfg caveConfig, y int) int {
+	return min(max(y, cfg.cavernLine()+4), w.upperCaveMaxY(cfg)-4)
+}
+
+// worm carves one winding tunnel with pockets inside Stratum 2 (Upper Caves).
+// Up to two enclosed pocket sites per district become brick cabins.
 func (w *World) worm(rng *rand.Rand, cfg caveConfig, state *districtCaves) {
 	wc := cfg.Worms
 	x := float64(state.offset + 20 + rng.IntN(district-40))
-	band := max(1, w.H-cfg.cavernLine()-cfg.FloorMargin-22)
+	band := max(1, w.upperCaveMaxY(cfg)-cfg.cavernLine()-22)
 	y := float64(w.caveY(cfg, cfg.cavernLine()+10+rng.IntN(band)))
 	angle := rng.Float64() * 2 * math.Pi
 	steps := wc.MinSteps + rng.IntN(wc.MaxSteps-wc.MinSteps+1)
@@ -85,7 +95,7 @@ func (w *World) worm(rng *rand.Rand, cfg caveConfig, state *districtCaves) {
 func (w *World) stepWorm(cfg caveConfig, offset int, x, y, angle float64) (float64, float64, float64) {
 	x += math.Cos(angle) * cfg.Worms.StepX
 	y += math.Sin(angle) * cfg.Worms.StepY
-	lo, hi := float64(cfg.cavernLine()+4), float64(w.H-cfg.FloorMargin-4)
+	lo, hi := float64(cfg.cavernLine()+4), float64(w.upperCaveMaxY(cfg)-4)
 	if y < lo || y > hi {
 		angle = -angle
 		y = float64(w.caveY(cfg, int(y)))
@@ -105,8 +115,8 @@ func (w *World) carvePocket(rng *rand.Rand, cfg caveConfig, state *districtCaves
 	rx := wc.PocketMinX + rng.IntN(wc.PocketMaxX-wc.PocketMinX+1) + state.biome.RadiusBonus
 	ry := wc.PocketMinY + rng.IntN(wc.PocketMaxY-wc.PocketMinY+1)
 	p := pocket{x, y, rx, ry}
-	if !state.cabin && w.placeCabin(rng, cfg, p) {
-		state.cabin = true
+	if len(state.cabinX) < maxCabinsPerDistrict && w.spacedCabin(state.cabinX, p.x) && w.placeCabin(rng, cfg, p) {
+		state.cabinX = append(state.cabinX, p.x)
 		return
 	}
 	w.carveCave(cfg, p.x, p.y, p.rx, p.ry)
@@ -115,6 +125,15 @@ func (w *World) carvePocket(rng *rand.Rand, cfg caveConfig, state *districtCaves
 		w.Torches = append(w.Torches, pt)
 		state.torches++
 	}
+}
+
+func (w World) spacedCabin(xs []int, x int) bool {
+	for _, prev := range xs {
+		if absInt(prev-x) < minCabinSpacing {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *World) placeTunnelOre(x, y int) bool {
@@ -126,9 +145,9 @@ func (w *World) placeTunnelOre(x, y int) bool {
 	return true
 }
 
-// carveCave clears an ellipse clipped to the configured cave band.
+// carveCave clears an ellipse clipped to the Stratum 2 cave band.
 func (w *World) carveCave(cfg caveConfig, cx, cy, rx, ry int) {
-	for y := max(cfg.cavernLine(), cy-ry); y <= min(w.H-cfg.FloorMargin, cy+ry); y++ {
+	for y := max(cfg.cavernLine(), cy-ry); y <= min(w.upperCaveMaxY(cfg), cy+ry); y++ {
 		dy := float64(y-cy) / float64(ry)
 		for x := max(1, cx-rx); x <= min(w.W-2, cx+rx); x++ {
 			dx := float64(x-cx) / float64(rx)
@@ -153,16 +172,30 @@ func (w World) solidShare(x0, y0, x1, y1 int) float64 {
 	return float64(solid) / float64(max(1, total))
 }
 
+func (w World) overlapsKeep(x0, y0, x1, y1 int) bool {
+	for y := y0; y <= y1; y++ {
+		for x := x0; x <= x1; x++ {
+			if w.keep[cell{x, y}] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // placeCabin builds a room at the pocket site if the area is still mostly rock.
 func (w *World) placeCabin(rng *rand.Rand, cfg caveConfig, p pocket) bool {
 	cc := cfg.Cabin
 	x0, y0 := p.x-cc.Width/2, w.caveY(cfg, p.y-cc.Height/2)
 	x1, y1 := x0+cc.Width-1, y0+cc.Height-1
 	margin := max(8, cc.PassageLength+1)
-	if x0 < margin || x1 >= w.W-margin || y1 > w.H-cfg.FloorMargin {
+	if x0 < margin || x1 >= w.W-margin || y1 > w.upperCaveMaxY(cfg) {
 		return false
 	}
 	if w.Real && (x0/district != x1/district || x0%district < 195) {
+		return false
+	}
+	if w.overlapsKeep(x0-cc.PassageLength, y0, x1+cc.PassageLength, y1) {
 		return false
 	}
 	if w.solidShare(x0-4, y0-4, x1+4, y1+4) < cc.MinSolidShare {

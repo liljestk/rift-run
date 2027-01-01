@@ -122,6 +122,21 @@ func (r *Raid) hitElementBy(a cell, k int, vx float64, owner *Pilot) {
 }
 func (r *Raid) hitSource(at Point, vx float64) bool { return r.hitSourceBy(at, vx, nil) }
 
+func barrelElementMaterial(kind int) string {
+	switch kind {
+	case water:
+		return "barrel_water"
+	case frost:
+		return "barrel_frost"
+	case flame:
+		return "barrel_fire"
+	case gust:
+		return "barrel_gust"
+	default:
+		return "metal"
+	}
+}
+
 func (r *Raid) hitSourceBy(at Point, vx float64, owner *Pilot) bool {
 	if r.matterField == nil {
 		return false
@@ -130,6 +145,7 @@ func (r *Raid) hitSourceBy(at Point, vx float64, owner *Pilot) bool {
 		if s.Wait == 0 && s.distance(at) < 1.7 {
 			r.emitters[i].Wait = content.Elements.SourceDelay
 			r.hitElementBy(tile(s.Point), s.Kind, vx, owner)
+			hookBlastMaterial(r, s.Point, 2, barrelElementMaterial(s.Kind), owner)
 			return true
 		}
 	}

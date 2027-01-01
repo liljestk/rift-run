@@ -2,6 +2,8 @@
 // exits are fixed infrastructure, tracked separately from last-gate protection.
 package main
 
+import "math"
+
 const (
 	emergencyLift   = "lift"
 	maintenanceExit = "maintenance"
@@ -13,6 +15,9 @@ const (
 	exitRadius      = 8
 	inactive        = -1
 	realLiftX       = 471 // Between the two landmark footprints, east of the garrison.
+	deepLiftBaseID  = 100
+	deepStratumY    = 380.0
+	exitVerticalWt  = 2.5
 )
 
 func (w *World) placeExits() {
@@ -41,9 +46,7 @@ func (w *World) placeExits() {
 }
 
 func (w World) validExits() bool {
-	if w.Tier == 0 && len(w.exits) != 2*len(w.Chart) {
-		return false
-	}
+	surface := 0
 	for _, g := range w.exits {
 		if w.solid(g.X, g.Y) || !w.solid(g.X, g.Y+bodyHeight) {
 			return false
@@ -51,8 +54,15 @@ func (w World) validExits() bool {
 		if g.Kind == maintenanceExit && !w.canOpenShaft(int(g.X), roadY+11) {
 			return false
 		}
+		if g.ID >= deepLiftBaseID {
+			if g.Kind != emergencyLift {
+				return false
+			}
+			continue
+		}
+		surface++
 	}
-	return true
+	return w.Tier != 0 || surface == 2*len(w.Chart)
 }
 
 func (r *Raid) alertLiftCall(at Point) {
@@ -139,14 +149,35 @@ func (w World) knownExits() []Gate {
 	return gates
 }
 
+func sameStratum(a, b Point) bool {
+	return (a.Y < deepStratumY) == (b.Y < deepStratumY)
+}
+
+func exitScore(a, b Point) float64 {
+	return math.Hypot(a.X-b.X, (a.Y-b.Y)*exitVerticalWt)
+}
+
+func betterExit(p Point, cand, best Gate) bool {
+	if best.ID == 0 {
+		return true
+	}
+	sameCand := sameStratum(p, cand.Point)
+	sameBest := sameStratum(p, best.Point)
+	if sameCand != sameBest {
+		return sameCand
+	}
+	return exitScore(p, cand.Point) < exitScore(p, best.Point)
+}
+
 func (w World) nearest(p Point) Gate {
 	best := Gate{}
 	for _, group := range [][]Gate{w.Gates, w.exits} {
 		for _, g := range group {
-			if g.hidden || (g.Wait != 0 && !(w.Tier > 0 && g.Kind == emergencyLift)) || w.solid(g.X, g.Y) || w.wet(g.Point) {
+			callable := g.Kind == emergencyLift && (w.Tier > 0 || g.ID >= deepLiftBaseID)
+			if g.hidden || (g.Wait != 0 && !callable) || w.solid(g.X, g.Y) || w.wet(g.Point) {
 				continue
 			}
-			if best.ID == 0 || p.distance(g.Point) < p.distance(best.Point) {
+			if betterExit(p, g, best) {
 				best = g
 			}
 		}

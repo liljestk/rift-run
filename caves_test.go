@@ -23,9 +23,10 @@ func TestCavesStayInBand(t *testing.T) {
 		before := copyRows(w.Rows)
 		w.Caches = slices.Clone(w.Caches)
 		w.caves()
+		maxY := w.upperCaveMaxY(cfg)
 		for y, row := range w.Rows {
-			if (y < line || y > w.H-cfg.FloorMargin) && !slices.Equal(row, before[y]) {
-				t.Fatalf("seed %d carved row %d outside the cave band", seed, y)
+			if (y < line || y > maxY) && !slices.Equal(row, before[y]) {
+				t.Fatalf("seed %d carved row %d outside Stratum 2 cave band [%d..%d]", seed, y, line, maxY)
 			}
 		}
 	}
