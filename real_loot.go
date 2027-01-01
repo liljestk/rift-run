@@ -37,11 +37,38 @@ func pilotLevelBonus(level, tier int) int {
 	return delta * 2
 }
 
+func (w World) deepLootLine() float64 {
+	if w.SectorID != "" {
+		return float64(stratum2Y)
+	}
+	return deepLootStratumY
+}
+
+func (w World) deepVaultLine() float64 {
+	if w.SectorID != "" {
+		return float64(stratum3Y)
+	}
+	return deepVaultY
+}
+
+func (w World) abyssalVaultLine() float64 {
+	if w.SectorID != "" {
+		return float64(stratum4Y)
+	}
+	return abyssalVaultY
+}
+
 func isDeepVaultCache(w World, c Cache) bool {
+	if w.SectorID != "" {
+		return c.Y >= w.deepVaultLine()
+	}
 	return c.Y > deepVaultY || (c.gallery && c.Amber >= 8+w.tierAmberBonus(true))
 }
 
 func isSealedVaultCache(w World, c Cache) bool {
+	if w.SectorID != "" {
+		return c.Y >= w.abyssalVaultLine()
+	}
 	return c.Y > abyssalVaultY || (w.Tier == depths && c.gallery && c.Amber >= 12+w.tierAmberBonus(true))
 }
 
@@ -79,7 +106,7 @@ func keepRealWeapon(w World, c Cache, rng *rand.Rand) bool {
 		}
 		return rng.IntN(100) < odds
 	}
-	if c.buried || c.gallery || c.Y > deepLootStratumY {
+	if c.buried || c.gallery || c.Y > w.deepLootLine() {
 		odds := 8
 		if w.Tier == mines {
 			odds = 12
@@ -99,7 +126,7 @@ func keepRealWeapon(w World, c Cache, rng *rand.Rand) bool {
 
 func convertToSalvageCrate(w *World, c *Cache, rng *rand.Rand) {
 	c.Gear = -1
-	deep := c.buried || c.gallery || c.Y > deepLootStratumY
+	deep := c.buried || c.gallery || c.Y > w.deepLootLine()
 	switch {
 	case w.Tier <= foothills:
 		c.Amber += 1
@@ -139,14 +166,14 @@ func convertToSalvageCrate(w *World, c *Cache, rng *rand.Rand) {
 
 func rollRealWeapon(w World, c Cache, rng *rand.Rand) int {
 	grade := rollRealWeaponGrade(w, c, rng)
-	deep := c.buried || c.gallery || c.Y > deepLootStratumY
+	deep := c.buried || c.gallery || c.Y > w.deepLootLine()
 	fam := rollRealFamily(w.Tier, deep, rng)
 	return legacy + fam*patterns*perks + grade*perks + rng.IntN(perks)
 }
 
 func rollRealWeaponGrade(w World, c Cache, rng *rand.Rand) int {
 	roll := rng.IntN(100)
-	deep := c.buried || c.gallery || c.Y > deepLootStratumY
+	deep := c.buried || c.gallery || c.Y > w.deepLootLine()
 	switch {
 	case w.Tier <= foothills:
 		return rollFoothillsGrade(deep, roll)

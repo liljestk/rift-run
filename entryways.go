@@ -1,5 +1,5 @@
 // Organic surface-to-underground entryways for Sector sandboxes and
-// non-diggable BFS traversal verification down into Stratum 3.
+// non-diggable BFS + interior landing ledge verification down into Stratum 3.
 package main
 
 import (
@@ -23,7 +23,12 @@ var entrywayKinds = []string{
 	"bunker_stairwell",
 }
 
-func (w *World) carveSectorEntryways(rng *rand.Rand, sec sectorDef) {
+type entrywayLanding struct {
+	kind        string
+	cx, y, side int
+}
+
+func (w *World) carveSectorEntryways(rng *rand.Rand, sec sectorDef) []entrywayLanding {
 	w.Entryways = nil
 	anchors := []struct{ x, depth int }{
 		{640, 625},
@@ -35,6 +40,7 @@ func (w *World) carveSectorEntryways(rng *rand.Rand, sec sectorDef) {
 	if sec.Chapter == 1 && rng.IntN(2) == 0 {
 		count = 3
 	}
+	var landings []entrywayLanding
 	for i := range count {
 		a := anchors[i]
 		sx := a.x + rng.IntN(13) - 6
@@ -47,9 +53,10 @@ func (w *World) carveSectorEntryways(rng *rand.Rand, sec sectorDef) {
 		}
 		bx := max(80, min(w.W-80, sx+drift))
 		e := entryway{Kind: kind, SurfaceX: sx, SurfaceY: sy, BottomX: bx, BottomY: bottomY}
-		w.carveOneEntryway(rng, e)
+		landings = append(landings, w.carveOneEntryway(rng, e)...)
 		w.Entryways = append(w.Entryways, e)
 	}
+	return landings
 }
 
 func (w World) findSurfaceAirY(x int) int {
@@ -61,14 +68,12 @@ func (w World) findSurfaceAirY(x int) int {
 	return spawnY
 }
 
-func (w *World) carveOneEntryway(rng *rand.Rand, e entryway) {
+func (w *World) carveOneEntryway(rng *rand.Rand, e entryway) []entrywayLanding {
 	spanY := max(1, e.BottomY-e.SurfaceY)
-	steps := spanY / 3
-	if steps < 10 {
-		steps = 10
-	}
+	steps := max(10, spanY/3)
 	// Clear a wide surface mouth so the entryway reads cleanly from above.
 	w.clearBox(e.SurfaceX-7, e.SurfaceX+7, max(2, e.SurfaceY-10), e.SurfaceY+6)
+	var landings []entrywayLanding
 	lastLedgeY := e.SurfaceY
 	side := 1
 	for i := 0; i <= steps; i++ {
@@ -76,7 +81,7 @@ func (w *World) carveOneEntryway(rng *rand.Rand, e entryway) {
 		cx, cy := entrywayCenter(e, t)
 		w.clearBox(cx-entrywayCorridorHalf, cx+entrywayCorridorHalf, cy-3, cy+3)
 		if cy-lastLedgeY >= entrywayStepMaxY-1 || i == steps {
-			w.placeEntrywayLanding(e.Kind, cx, cy+2, side)
+			landings = append(landings, entrywayLanding{kind: e.Kind, cx: cx, y: cy + 2, side: side})
 			lastLedgeY = cy
 			side = -side
 		}
@@ -90,6 +95,15 @@ func (w *World) carveOneEntryway(rng *rand.Rand, e entryway) {
 		Point{float64(e.BottomX-9) + .5, float64(e.BottomY-2) + .5},
 		Point{float64(e.BottomX+9) + .5, float64(e.BottomY-2) + .5})
 	w.anchors[cell{e.BottomX, e.BottomY + 10}] = true
+	return landings
+}
+
+// applyEntrywayLandings stamps all recorded interior ledges AFTER corridor
+// carving, arrival ellipses, and underground tunnels finish so nothing erases them.
+func (w *World) applyEntrywayLandings(landings []entrywayLanding) {
+	for _, l := range landings {
+		w.placeEntrywayLanding(l.kind, l.cx, l.y, l.side)
+	}
 }
 
 func entrywayCenter(e entryway, t float64) (int, int) {
@@ -120,6 +134,8 @@ func (w *World) placeEntrywayLanding(kind string, cx, y, side int) {
 	}
 	for x := left; x <= right; x++ {
 		if x > 2 && x < w.W-3 && y > 2 && y < w.H-4 {
+			w.Rows[y-2][x] = '.'
+			w.Rows[y-1][x] = '.'
 			w.Rows[y][x] = mat
 		}
 	}
@@ -144,10 +160,60 @@ func (w *World) decorateEntryway(rng *rand.Rand, kind string, cx, cy int) {
 	}
 }
 
-// hasNaturalEntrywayPath confirms an unbroken open-air traversal path
-// (2-tile pilot clearance, climbable wall/ledge spacing <= 12 vertical tiles)
-// from (SurfaceX, SurfaceY) down to Y >= stratum3Y without any digging.
+// isStandableLedgeCell reports whether (x, y) is a solid cell on a horizontal
+// ledge (>= 2 adjacent solid cells with 2 tiles of open air directly above).
+func (w World) isStandableLedgeCell(x, y int) bool {
+	if x < 1 || x >= w.W-1 || y < 2 || y >= w.H-1 || w.Rows[y][x] == '.' {
+		return false
+	}
+	if w.Rows[y-1][x] != '.' || w.Rows[y-2][x] != '.' {
+		return false
+	}
+	leftOK := w.Rows[y][x-1] != '.' && w.Rows[y-1][x-1] == '.' && w.Rows[y-2][x-1] == '.'
+	rightOK := w.Rows[y][x+1] != '.' && w.Rows[y-1][x+1] == '.' && w.Rows[y-2][x+1] == '.'
+	return leftOK || rightOK
+}
+
+// entrywayLedgeYs returns sorted vertical positions of actual interior standable
+// landing ledges inside the entryway corridor from SurfaceY to BottomY+4.
+func (w World) entrywayLedgeYs(e entryway) []int {
+	spanY := max(1, e.BottomY-e.SurfaceY)
+	seen := make(map[int]bool)
+	var ys []int
+	for y := max(2, e.SurfaceY); y <= min(w.H-2, e.BottomY+4); y++ {
+		t := min(1.0, float64(y-e.SurfaceY)/float64(spanY))
+		cx, _ := entrywayCenter(e, t)
+		for x := max(1, cx-entrywayCorridorHalf); x <= min(w.W-2, cx+entrywayCorridorHalf); x++ {
+			if w.isStandableLedgeCell(x, y) && !seen[y] {
+				seen[y] = true
+				ys = append(ys, y)
+				break
+			}
+		}
+	}
+	return ys
+}
+
+func (w World) hasClimbableLandingChain(e entryway) bool {
+	ys := w.entrywayLedgeYs(e)
+	if len(ys) == 0 || ys[0]-e.SurfaceY > entrywayClimbReachY || ys[len(ys)-1] < stratum3Y {
+		return false
+	}
+	for i := 1; i < len(ys); i++ {
+		if ys[i]-ys[i-1] > entrywayClimbReachY {
+			return false
+		}
+	}
+	return true
+}
+
+// hasNaturalEntrywayPath confirms both a continuous chain of standable interior
+// landing ledges (<= 12 vertical tiles apart) and an unbroken open-air 2-tile
+// BFS traversal path from (SurfaceX, SurfaceY) down to Y >= stratum3Y.
 func (w World) hasNaturalEntrywayPath(e entryway) bool {
+	if !w.hasClimbableLandingChain(e) {
+		return false
+	}
 	minX := max(1, min(e.SurfaceX, e.BottomX)-entrywayBFSPadX)
 	maxX := min(w.W-2, max(e.SurfaceX, e.BottomX)+entrywayBFSPadX)
 	minY := max(2, e.SurfaceY-entrywayBFSPadY)
@@ -172,10 +238,7 @@ func (w World) seedEntrywayBFS(e entryway, minX, maxX, minY, maxY, spanW int, vi
 	for dy := -6; dy <= 6; dy++ {
 		for dx := -5; dx <= 5; dx++ {
 			x, y := e.SurfaceX+dx, e.SurfaceY+dy
-			if x < minX || x > maxX || y < minY || y > maxY {
-				continue
-			}
-			if !w.hasPilotClearance(x, y) {
+			if x < minX || x > maxX || y < minY || y > maxY || !w.hasPilotClearance(x, y) {
 				continue
 			}
 			idx := (y-minY)*spanW + (x - minX)
@@ -199,7 +262,7 @@ func (w World) expandEntrywayBFS(cur cell, minX, maxX, minY, maxY, spanW int, vi
 		if visited[idx] || !w.hasPilotClearance(nx, ny) {
 			continue
 		}
-		if d[1] < 0 && !w.canClimbStep(nx, ny) {
+		if d[1] < 0 && !w.canClimbFromLedge(nx, ny) {
 			continue
 		}
 		visited[idx] = true
@@ -215,17 +278,17 @@ func (w World) hasPilotClearance(x, y int) bool {
 	return w.Rows[y][x] == '.' && w.Rows[y-1][x] == '.'
 }
 
-func (w World) canClimbStep(x, y int) bool {
+func (w World) canClimbFromLedge(x, y int) bool {
 	for dx := -entrywayClimbReachX; dx <= entrywayClimbReachX; dx++ {
 		nx := x + dx
-		if nx < 0 || nx >= w.W {
+		if nx < 1 || nx >= w.W-1 {
 			continue
 		}
 		for dy := 0; dy <= entrywayClimbReachY; dy++ {
-			if y+dy < w.H && w.Rows[y+dy][nx] != '.' {
+			if y+dy < w.H-1 && w.isStandableLedgeCell(nx, y+dy) {
 				return true
 			}
-			if y-dy >= 0 && w.Rows[y-dy][nx] != '.' {
+			if y-dy >= 2 && w.isStandableLedgeCell(nx, y-dy) {
 				return true
 			}
 		}

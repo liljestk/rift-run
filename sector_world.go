@@ -52,8 +52,9 @@ func generateSectorLayout(seed uint64, sec sectorDef) World {
 	w.placeSectorStartsAndExits(tRng)
 	w.placeSectorPOIs(pRng, sec)
 	w.addHandholds()
-	w.carveSectorEntryways(eRng, sec)
+	landings := w.carveSectorEntryways(eRng, sec)
 	w.buildSectorUnderground(eRng, sec)
+	w.applyEntrywayLandings(landings)
 	w.finishSectorWorld(tRng, sec)
 	return w
 }
@@ -201,6 +202,11 @@ func (w *World) validSectorEntryways() bool {
 }
 
 func (w *World) finishSectorWorld(rng *rand.Rand, sec sectorDef) {
+	for c := range w.anchors {
+		if !w.solid(float64(c.x), float64(c.y)) {
+			delete(w.anchors, c)
+		}
+	}
 	w.sediment()
 	w.realHazards()
 	w.populateSectorEnemies(rng, sec)

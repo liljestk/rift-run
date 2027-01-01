@@ -188,6 +188,53 @@ func BenchmarkSectorStep(b *testing.B) {
 	}
 	b.ResetTimer()
 	for range b.N {
+		if r.Ticks < 2*hz {
+			r.Ticks = realFrontierSeconds * hz
+			for _, p := range r.Players {
+				p.Status, p.HP = "live", baseHP
+			}
+		}
 		r.step()
+	}
+}
+
+func TestSectorEntrywayLandings(t *testing.T) {
+	for _, sec := range content.Sectors.Entries {
+		w, ok := buildSectorWorld(7, sec.ID)
+		if !ok {
+			t.Fatalf("%s: buildSectorWorld failed", sec.ID)
+		}
+		for _, e := range w.Entryways {
+			if !w.hasClimbableLandingChain(e) {
+				t.Fatalf("%s: entryway %+v missing continuous standable landing chain (ys=%v)",
+					sec.ID, e, w.entrywayLedgeYs(e))
+			}
+			if !w.hasNaturalEntrywayPath(e) {
+				t.Fatalf("%s: entryway %+v failed strict BFS path check", sec.ID, e)
+			}
+		}
+		for c := range w.anchors {
+			if !w.solid(float64(c.x), float64(c.y)) {
+				t.Fatalf("%s: dangling anchor in empty air at %v", sec.ID, c)
+			}
+		}
+	}
+}
+
+func TestSectorLootDepthThresholds(t *testing.T) {
+	secW := World{W: sectorWidth, H: sectorHeight, Real: true, Tier: depths, SectorID: "blackout_citadel"}
+	legW := World{W: 6 * district, H: height, Real: true, Tier: depths}
+	if isDeepVaultCache(secW, Cache{Point: Point{100, 400}}) || isSealedVaultCache(secW, Cache{Point: Point{100, 400}}) {
+		t.Fatal("sector Stratum 2 cache misclassified as deep/sealed vault")
+	}
+	s3Lake := Cache{Point: Point{100, 750}}
+	if !isDeepVaultCache(secW, s3Lake) || isSealedVaultCache(secW, s3Lake) {
+		t.Fatal("sector Stratum 3 lake cache at Y=750 must be deep vault, not sealed vault")
+	}
+	if !isSealedVaultCache(secW, Cache{Point: Point{100, 880}}) || !isSealedVaultCache(secW, Cache{Point: Point{100, 1050}}) {
+		t.Fatal("sector Stratum 4 cache at Y>=880 must be sealed vault")
+	}
+	if !isDeepVaultCache(legW, Cache{Point: Point{100, 500}}) || !isSealedVaultCache(legW, Cache{Point: Point{100, 750}}) {
+		t.Fatal("legacy 900-tall vault thresholds regressed")
 	}
 }
