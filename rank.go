@@ -53,6 +53,7 @@ func (r *Raid) observeReal(p *Pilot, from Point, fired int) {
 	for _, site := range r.Chart[d].Sites {
 		if p.distance(site.Point) <= landmarkRadius || p.distance(site.Panel) <= landmarkRadius {
 			p.visited |= site.Bit
+			p.runJournal.Landmarks |= journalLandmarkBit(site.ID)
 		}
 	}
 }

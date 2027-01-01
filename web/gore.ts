@@ -2,6 +2,7 @@
 import { scale, camWidth as width, camHeight as height } from "./art";
 import { spawnGibs, stepGibs, type Gib } from "./gibs";
 import type { Frame, Point } from "./scene";
+import * as cfg from "./settings";
 import { addStain, paintStains, solidCell, type Stain } from "./splatter";
 
 type Paint = CanvasRenderingContext2D;
@@ -46,7 +47,7 @@ const maxPops = 12;
 const bloodPalette = ["#7d0511", "#a80a19", "#d41427", "#5c020a", "#f02438"];
 
 function emitMist(mists: Mist[], ev: GoreEvent, baseAngle: number) {
-  const mistCount = ev.Fatal ? 8 : 3;
+  const mistCount = cfg.goreCount(ev.Fatal ? 8 : 3);
   for (let i = 0; i < mistCount; i++) {
     if (mists.length >= maxMist) {
       mists.shift();
@@ -75,7 +76,10 @@ function emitEvent(
   ev: GoreEvent,
   visor: string,
 ) {
-  const count = ev.Fatal ? 86 : Math.min(40, 16 + ev.Amount);
+  if (!cfg.goreScale()) {
+    return;
+  }
+  const count = cfg.goreCount(ev.Fatal ? 86 : Math.min(40, 16 + ev.Amount));
   const baseAngle = Math.atan2(ev.VY, ev.VX);
   const bias = Math.hypot(ev.VX, ev.VY) > 0.25 ? 0.65 : 0;
   for (let i = 0; i < count; i++) {
@@ -105,7 +109,9 @@ function emitEvent(
     pops.shift();
   }
   pops.push({ x: ev.X, y: ev.Y, r: 28, age: 0, life: 0.22 });
+  const before = gibs.length;
   spawnGibs(gibs, ev.X, ev.Y, ev.VX, ev.VY, visor);
+  gibs.length = cfg.goreEnd(before, gibs.length);
 }
 
 function stepMistAndPops(c: Paint, mists: Mist[], pops: Pop[], dt: number) {
@@ -194,7 +200,8 @@ function paintOverlay(
   flashUntil: number,
   flashPower: number,
 ) {
-  if (now >= flashUntil || flashPower <= 0) {
+  const alpha = cfg.vignetteAlpha(flashPower);
+  if (now >= flashUntil || alpha <= 0) {
     return;
   }
   const left = Math.min(1, (flashUntil - now) / 360);
@@ -208,11 +215,11 @@ function paintOverlay(
     width * 0.62,
   );
   grad.addColorStop(0, "rgba(180, 10, 24, 0)");
-  grad.addColorStop(1, `rgba(175, 8, 22, ${left * flashPower})`);
+  grad.addColorStop(1, `rgba(175, 8, 22, ${left * alpha})`);
   c.fillStyle = grad;
   c.fillRect(0, 0, width, height);
-  c.fillStyle = `rgba(145, 6, 18, ${left * flashPower * 0.9})`;
-  for (let i = 0; i < 12; i++) {
+  c.fillStyle = `rgba(145, 6, 18, ${left * alpha * 0.9})`;
+  for (let i = 0; cfg.showSplatter() && i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 + 0.3;
     const sx = width / 2 + Math.cos(a) * (width * 0.44);
     const sy = height / 2 + Math.sin(a) * (height * 0.42);
@@ -251,15 +258,12 @@ export function createGore() {
   return {
     world(c: Paint, f: Frame, now: number) {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
-      if (seed !== f.Seed) {
-        seed = f.Seed;
-        lastID = 0;
-        drops.length =
-          mists.length =
-          gibs.length =
-          pops.length =
-          stains.length =
-            0;
+      if (seed !== f.Seed || !cfg.goreScale()) {
+        if (seed !== f.Seed) {
+          seed = f.Seed;
+          lastID = 0;
+        }
+        [drops, mists, gibs, pops, stains].forEach((list) => (list.length = 0));
       }
       lastMs = now;
       for (const ev of f.Gore ?? []) {

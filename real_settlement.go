@@ -2,6 +2,10 @@
 
 package main
 
+func init() {
+	hookApplyJournal = applyJournalOutcome
+}
+
 func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	mission := result.missionID()
 	p.scoreReal(rep, mission, result.Stage, result.StageDone, result.Moves)
@@ -38,4 +42,43 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	}
 	p.Bank += rep.Amber + rep.Bonus + rep.CoreBonus
 	p.Earned += rep.Amber + rep.Bonus + rep.CoreBonus
+}
+
+// applyJournalOutcome commits run discoveries and Real-only personal records
+// inside finishRun. Interrupted runs and voluntary disconnects commit nothing.
+func applyJournalOutcome(p *Profile, items reservation, result outcome) {
+	rep := result.Report
+	if rep.Outcome == "interrupted" || rep.Cause == "disconnect" {
+		return
+	}
+	j := &p.Career.Journal
+	mergeJournalDelta(j, result.Journal)
+	if rep.Outcome == "extracted" {
+		markSettledWeapons(j, items.Real, rep)
+	}
+	if !items.Real {
+		return
+	}
+	j.BestKills = max(j.BestKills, rep.Kills)
+	if rep.Outcome != "extracted" {
+		return
+	}
+	coreBonus := max(rep.CoreBonus, multiCoreBounty(rep.Cores))
+	j.BestAmber = max(j.BestAmber, rep.Amber+rep.Bonus+coreBonus)
+	if rep.Guardian || (rep.Breakdown != nil && rep.Breakdown.Guardian > 0) {
+		j.BossKills++
+	}
+}
+
+func markSettledWeapons(j *journalRecord, real bool, rep RunReport) {
+	if real {
+		for _, id := range rep.Weapons {
+			if physicalWeapon(id) {
+				j.markWeapon(id)
+			}
+		}
+	}
+	if rep.Claim != nil && rep.Claim.Reward.Kind == "weapon" && physicalWeapon(rep.Claim.Reward.Item) {
+		j.markWeapon(rep.Claim.Reward.Item)
+	}
 }
