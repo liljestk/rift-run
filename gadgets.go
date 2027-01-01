@@ -153,7 +153,8 @@ func (r *Raid) detonateCharge(p *Pilot, idx int) {
 	r.extinguishTorches(at, float64(chargeBlastRadius)+1)
 	r.triggerSourcesBy(at, chargeBlastRadius, p)
 	scale := chargeStructScale * hookSkillDemolition(p)
-	r.craterScaled(at, chargeBlastRadius, p, scale)
+	power, canBreach := blastBreakPower(0, true)
+	r.craterWithPower(at, chargeBlastRadius, p, scale, power, canBreach, false)
 	t := Tool{Name: "Remote Charge", Damage: chargeDamage, Blast: chargeBlastRadius}
 	s := &Shot{Point: at, owner: p}
 	// splashScaled resolves drones, hunters, pilots and blastGatesScaled (preserving final-gate 1 HP).

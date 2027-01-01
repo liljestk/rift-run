@@ -115,7 +115,7 @@ func (r *Raid) demolishScaled(p Point, radius int, owner *Pilot, structScale flo
 		}
 		for j := y - h; j <= y; j++ {
 			for i := x - span; i <= x+span; i++ {
-				if r.Rows[j][i] == 'b' {
+				if r.Rows[j][i] == 'b' && !r.isHardAnchored(cell{i, j}) {
 					r.Rows[j][i] = '.'
 					r.wake(i, j-1)
 				}
@@ -219,10 +219,13 @@ func (r *Raid) island(start cell, seen map[cell]int) []cell {
 		if len(queue) > 1200 {
 			return nil
 		}
-		if c.y == r.H-1 || r.anchors[c] {
+		if c.y == r.H-1 || r.anchors[c] || r.isHardAnchored(c) {
 			return nil
 		}
 		for _, n := range []cell{{c.x - 1, c.y}, {c.x + 1, c.y}, {c.x, c.y - 1}, {c.x, c.y + 1}} {
+			if r.isHardAnchored(n) {
+				return nil
+			}
 			if !r.rock(n) {
 				continue
 			}
@@ -244,7 +247,12 @@ func (r *Raid) release(cells []cell) { r.releaseBy(cells, nil) }
 
 func (r *Raid) releaseBy(cells []cell, owner *Pilot) {
 	iceCount := 0
+	kept := cells[:0]
 	for _, c := range cells {
+		if r.isHardAnchored(c) {
+			continue
+		}
+		kept = append(kept, c)
 		if r.substance(c) == frost {
 			iceCount++
 		}
@@ -254,13 +262,16 @@ func (r *Raid) releaseBy(cells []cell, owner *Pilot) {
 			r.breakTrees(Point{float64(c.x), float64(c.y)}, 0)
 		}
 	}
+	if len(kept) == 0 {
+		return
+	}
 	kind := "rock"
-	if iceCount*2 >= len(cells) {
+	if iceCount*2 >= len(kept) {
 		kind = "ice"
 	}
-	for i := 0; i < len(cells); i += 55 {
-		c := cells[i]
-		size := max(.7, math.Sqrt(float64(min(55, len(cells)-i)))*.57)
+	for i := 0; i < len(kept); i += 55 {
+		c := kept[i]
+		size := max(.7, math.Sqrt(float64(min(55, len(kept)-i)))*.57)
 		r.fragmentBy(Point{float64(c.x) + .5, float64(c.y) + .5}, Point{float64(c.x%7-3) * .07, 0}, kind, size, owner)
 	}
 }

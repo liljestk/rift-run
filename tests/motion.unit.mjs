@@ -100,7 +100,7 @@ test("timeline absorbs network jitter and packet bursts monotonically", () => {
 
 test("solidRows reuses unchanged row strings across snapshots", () => {
   const prev = { Materials: ["..asb..", "##..."], Rows: ["..###..", "##..."] };
-  const next = solidRows(["..asb..", "##a.."], prev);
+  const next = solidRows(["..asb..", "##av."], prev);
   assert.equal(next[0], prev.Rows[0]);
-  assert.equal(next[1], "###..");
+  assert.equal(next[1], "####.");
 });

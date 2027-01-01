@@ -221,7 +221,7 @@ func (r *Raid) pulse(p *Pilot) {
 		last = Point{p.X + d*cosA, p.Y + d*sinA}
 		if tool.Base == 3 && (r.trunk(last) || r.solid(last.X, last.Y)) {
 			p.Beam = &last
-			r.craterBy(last, 5, p)
+			r.craterForBeam(last, 5, p)
 			nova := tool
 			nova.Blast = gateMinCraterR
 			r.splashScaled(&Shot{Point: last, Gear: p.Gear, owner: p}, 6, nova, hookSkillDemolition(p))
@@ -229,7 +229,7 @@ func (r *Raid) pulse(p *Pilot) {
 		}
 		if r.solid(last.X, last.Y) {
 			p.Beam = &last
-			r.digBy(last, p)
+			r.digForBeam(last, p)
 			return
 		}
 		if r.strike(p, last, p.Gear) {

@@ -146,7 +146,7 @@ export function solidRows(materials: string[], prev?: Frame) {
   return materials.map((row, i) =>
     prevMat && prevRows && prevMat[i] === row
       ? prevRows[i]
-      : row.replace(/[asb]/g, "#"),
+      : row.replace(/[asbv]/g, "#"),
   );
 }
 

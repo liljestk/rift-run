@@ -60,7 +60,9 @@ func (r *Raid) excavate(p *Pilot) {
 	for d := 0.5; d <= digReach; d += .5 {
 		hit := Point{p.X + d*dx, p.Y + d*dy}
 		if r.solid(hit.X, hit.Y) {
-			r.digBy(hit, p)
+			if !hookDigCell(r, p, hit) {
+				r.digBy(hit, p)
+			}
 			p.Beam = &hit
 			return
 		}

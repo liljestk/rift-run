@@ -237,7 +237,7 @@ export function decodeChunkRows(bytes: Uint8Array) {
     }
     mats[y] = String.fromCharCode(...mc);
   }
-  return { mats, rows: mats.map((m) => m.replace(/[asb]/g, "#")) };
+  return { mats, rows: mats.map((m) => m.replace(/[asbv]/g, "#")) };
 }
 
 function paintChunkSlice(

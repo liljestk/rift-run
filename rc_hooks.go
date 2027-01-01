@@ -71,7 +71,8 @@ type remoteCharge struct {
 }
 
 type worldRC struct {
-	deferred []queuedEncounter
+	deferred   []queuedEncounter
+	rockDamage map[cell]uint8
 }
 
 type raidRC struct {

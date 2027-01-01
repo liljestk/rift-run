@@ -26,7 +26,8 @@ func (r *Raid) detonate(s *Shot) {
 	r.extinguishTorches(s.Point, float64(radius)+1)
 	r.triggerSourcesBy(s.Point, radius, s.owner)
 	structScale := hookNamedStructScale(s.Gear) * hookSkillDemolition(s.owner)
-	r.craterScaled(s.Point, radius, s.owner, structScale)
+	power, canBreach := blastBreakPower(s.Gear, false)
+	r.craterWithPower(s.Point, radius, s.owner, structScale, power, canBreach, !canBreach)
 	r.splashScaled(s, float64(radius)+2, t, structScale)
 	hookNamedImpact(r, s)
 }
@@ -40,7 +41,12 @@ func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 }
 
 func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale float64) {
+	r.craterWithPower(at, radius, owner, structScale, stdBlastPower, false, true)
+}
+
+func (r *Raid) craterWithPower(at Point, radius int, owner *Pilot, structScale float64, power int, canBreach, blockH4 bool) string {
 	var tally materialTally
+	hint := ""
 	rSq := float64(radius * radius)
 	masonR := radius
 	if structScale > 1 {
@@ -61,11 +67,8 @@ func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale floa
 			if d2 > rSq && (m != 'b' || d2 > mSq) {
 				continue
 			}
-			tally.record(r, x, y, m)
-			r.Rows[y][x] = '.'
-			for i := -wakeR; i <= wakeR; i++ {
-				r.wake(x+i, y-1)
-			}
+			_, ch := r.craterHitCell(x, y, m, power, canBreach, blockH4, wakeR, &tally)
+			hint = preferDigHint(hint, m, ch)
 		}
 	}
 	mat := dominantBlastMaterial(tally)
@@ -77,6 +80,7 @@ func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale floa
 		r.ejectMaterial(at, radius, mat, owner)
 	}
 	r.biomeBlastHeat(at, radius)
+	return hint
 }
 
 // miniDamage scales split sub-munitions; ricochetBonus rewards banked Skipper shots.
