@@ -55,8 +55,11 @@ func TestTierRoutes(t *testing.T) {
 			}
 			for _, c := range w.Caches {
 				grade := cacheGrade(c)
-				if grade > w.rewardGrade(4) {
-					t.Fatal("grade escaped ceiling", grade, tier)
+				if c.Armor > 0 && grade > w.rewardGrade(4) {
+					t.Fatal("armor grade escaped ceiling", grade, tier)
+				}
+				if c.Gear >= 0 && grade > realWeaponMaxGrade(tier) {
+					t.Fatal("weapon grade escaped ceiling", grade, tier)
 				}
 				counts[grade]++
 			}

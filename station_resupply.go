@@ -23,7 +23,7 @@ func (r *Raid) applyFieldResupply(operator *Pilot, s *landmark, at Point) {
 
 func resupplyPilot(p *Pilot) {
 	for i, id := range p.Bag {
-		if i < len(p.Ammo) && id >= 0 && id < len(tools) && tools[id].Clip > 0 {
+		if i < len(p.Ammo) && id >= 0 && id < len(tools) && tools[id].Clip > 0 && p.canUse(weaponKey(id)) {
 			clip := tools[id].Clip
 			p.Ammo[i].Reserve = min(clip*3, p.Ammo[i].Reserve+clip)
 		}

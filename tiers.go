@@ -19,9 +19,9 @@ type tierInfo struct {
 }
 
 var regions = []tierInfo{
-	{"Foothills", 1, 0, "Dry trails · lone scouts", "Common gear, scrap and Cores"},
-	{"Mines", 3, 15, "Flooded shafts · patrol pairs", "Uncommon gear, circuits and guarded Rare caches"},
-	{"Depths", 6, 45, "Lava caverns · squads", "Rare gear, alloy and sealed Epic vaults"},
+	{"Foothills", 1, 0, "Dry trails · lone scouts", "Salvage, scrap, Cores and rare field arms"},
+	{"Mines", 3, 15, "Flooded shafts · patrol pairs", "Uncommon arms, circuits and buried Rare caches"},
+	{"Depths", 6, 45, "Lava caverns · squads", "Rare/Epic arms, alloy and abyssal vaults"},
 }
 
 func initialTier(real bool) int {

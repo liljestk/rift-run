@@ -45,8 +45,15 @@ func assertLockedLaser(t *testing.T, p Profile, id int) {
 	pilot.takeWeapon(Cache{Gear: id})
 	pilot.input = Input{Assist: true, Fire: true, Select: 2}
 	pilot.selectLoadedSlot()
-	if pilot.Gear != handgunID || pilot.Slot != 0 || pilot.packSize() != 1 {
-		t.Fatal("locked item equipped")
+	if pilot.Gear != id || pilot.Slot != 1 || pilot.packSize() != 1 {
+		t.Fatal("field-found weapon should be usable in-run")
+	}
+	if pilot.Ammo[0].Loaded != tools[id].Clip || pilot.Ammo[0].Reserve != 0 {
+		t.Fatal("unresearched rare weapon missed scarce field ammo", pilot.Ammo[0])
+	}
+	resupplyPilot(&pilot)
+	if pilot.Ammo[0].Reserve != 0 {
+		t.Fatal("station resupply refilled unresearched weapon", pilot.Ammo[0])
 	}
 }
 
@@ -124,8 +131,12 @@ func TestLockedHaul(t *testing.T) {
 	r.pickup(&p)
 	r.pickup(&p)
 	p.hurt(10)
-	if p.HP != 90 || p.Gear != handgunID || p.packSize() != 2 || p.Finds != 1 || p.Capacity != 0 {
-		t.Fatal("inert gear")
+	clip := tools[22].Clip
+	if p.HP != 90 || p.Gear != 22 || p.Slot != 1 || p.packSize() != 2 || p.Finds != 1 || p.Capacity != 0 {
+		t.Fatal("locked armor must stay inert while field weapon is usable")
+	}
+	if p.Ammo[0].Loaded != clip || p.Ammo[0].Reserve != clip {
+		t.Fatal("unresearched common weapon wrong scarce ammo", p.Ammo[0])
 	}
 	recordExtract(&p)
 	result := outcome{Report: *p.Report, Moves: p.transfers()}

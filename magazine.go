@@ -9,24 +9,35 @@ type arsenal struct {
 	switched     int
 }
 
-func (p *Pilot) pack(id int, remaining *Magazine) {
+func fieldMagazine(p *Pilot, id int) Magazine {
 	t := tools[id]
-	m := Magazine{Loaded: t.Clip, Reserve: t.Clip * 3}
+	if t.Clip == 0 {
+		return Magazine{}
+	}
+	if p.canUse(weaponKey(id)) {
+		return Magazine{Loaded: t.Clip, Reserve: t.Clip * 3}
+	}
+	if t.Pattern <= 1 {
+		return Magazine{Loaded: t.Clip, Reserve: t.Clip}
+	}
+	return Magazine{Loaded: t.Clip, Reserve: 0}
+}
+
+func (p *Pilot) pack(id int, remaining *Magazine) {
+	m := fieldMagazine(p, id)
 	if remaining != nil {
 		m = *remaining
 	}
 	p.Bag = append(p.Bag, id)
 	p.Ammo = append(p.Ammo, m)
-	if p.canUse(weaponKey(id)) {
-		p.Slot = len(p.Bag)
-		p.Gear = id
-	}
+	p.Slot = len(p.Bag)
+	p.Gear = id
 }
 
 func (p *Pilot) selectSlot() {
 	// Input zero is idle. One is the backup, two through nine are stash slots.
 	n := p.input.Select
-	if n != p.switched && n > 0 && n <= len(p.Bag)+1 && (n == 1 || p.canUse(weaponKey(p.Bag[n-2]))) {
+	if n != p.switched && n > 0 && n <= len(p.Bag)+1 {
 		p.Slot = n - 1
 		p.Gear = p.Backup
 		if p.Slot > 0 {

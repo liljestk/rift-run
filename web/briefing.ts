@@ -116,7 +116,9 @@ function showWeapons(f: Frame) {
       const state = lock ? "locked" : "";
       return [
         v.Name,
-        lock ? "Requires " + lock : v.Detail + " · " + v.Grade,
+        lock
+          ? "Requires " + lock + " to deploy, craft & resupply"
+          : v.Detail + " · " + v.Grade,
         i < 2 || free ? "Free" : "× " + counts[i],
         v.Color,
         state,

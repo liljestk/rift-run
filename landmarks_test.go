@@ -41,10 +41,13 @@ func checkSupplies(t *testing.T, w World, i int, area districtSurvey) {
 			t.Fatal("bad landmark", w.Seed, site)
 		}
 		found := slices.ContainsFunc(w.Caches, func(c Cache) bool {
-			return c.Point == site.Point && c.Amber > 0 && tools[c.Gear].Pattern == 0 &&
-				slices.ContainsFunc(w.rotation, func(id int) bool {
-					return (id-legacy)/(patterns*perks) == (c.Gear-legacy)/(patterns*perks)
-				})
+			if c.Point != site.Point || c.Amber <= 0 {
+				return false
+			}
+			if c.Gear == -1 {
+				return c.Parts != (parts{})
+			}
+			return c.Gear >= legacy && c.Gear < storageSize && tools[c.Gear].Pattern <= realWeaponMaxGrade(w.Tier)
 		})
 		if !found {
 			t.Fatal("missing supply", w.Seed, site)
@@ -92,7 +95,7 @@ func TestExcavationReward(t *testing.T) {
 			p := deploy(Input{}, Profile{})
 			p.Point = site.Point
 			r.pickup(&p)
-			if p.Cargo != 3 || p.Gear < legacy {
+			if p.Cargo < 3 || (p.Gear < legacy && p.Parts == (parts{})) {
 				t.Fatal("no bunker reward")
 			}
 			return

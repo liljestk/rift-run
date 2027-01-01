@@ -5,16 +5,29 @@ package main
 import "math"
 
 const (
-	practiceWest   = 16
-	practiceDepth  = 8
-	scoutOffset    = 56
-	scoutLeash     = 34
-	scoutSpeed     = .15
-	scoutWindup    = hz / 2
-	firstCoreDelay = 4 * hz
-	safeRoadHeight = 65
-	safeRoadEnd    = exitX + 95
+	practiceWest       = 16
+	practiceDepth      = 8
+	scoutOffset        = 56
+	scoutLeash         = 34
+	scoutSpeed         = .15
+	scoutWindup        = hz / 2
+	firstCoreDelay     = 4 * hz
+	safeRoadHeight     = 65
+	safeRoadEnd        = exitX + 95
+	starterCacheRadius = 14.0
 )
+
+func (w *World) isStarterCache(c Cache) bool {
+	if w.Compact || c.Gear < 0 || c.Armor > 0 || c.Gadget > 0 || c.buried || c.gallery || c.Recorder || c.Amber != 1 {
+		return false
+	}
+	for _, s := range w.Starts {
+		if c.Point.distance(s) <= starterCacheRadius {
+			return true
+		}
+	}
+	return false
+}
 
 func (w *World) starterRoutes() {
 	for i := range w.Chart {
@@ -26,7 +39,7 @@ func (w *World) starterRoutes() {
 	}
 	for i := range w.Caches {
 		c := &w.Caches[i]
-		if c.Gear >= 0 && c.Amber == 1 && w.nearSpawn(c.Point) {
+		if w.isStarterCache(*c) {
 			// A Common pistol variant, independent of the guarded loot rotation.
 			c.Gear = legacy + int((w.Seed+uint64(i))%perks)
 			c.Parts.Scrap = 1
