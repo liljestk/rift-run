@@ -1,6 +1,7 @@
 // Server-confirmed Workshop Master-Detail Workbench & Supply Shop orchestration.
 import { armory } from "./armor";
 import { dupesButton, uniqueRequestId } from "./inventory_manage";
+import { requiredResearchLab, stationLevel } from "./m3_calc";
 import { command } from "./protocol";
 import * as rnk from "./rank";
 import { node } from "./recipe";
@@ -50,7 +51,10 @@ function projectMenus(
   const rec = w.Recipes[target];
   const plans = w.Projects.map((p, i) => {
     const learned = f.Career.Research[i];
-    const ready = rnk.rank(f) >= p.Level && f.Career.Cores >= p.Cores;
+    const rec0 = entries.find(([, r]) => r.Project === i)?.[1];
+    const cost = rnk.researchCoreCost(f, i, rec0);
+    const labOk = stationLevel(f.Career, 0) >= requiredResearchLab(p.Level);
+    const ready = labOk && rnk.rank(f) >= p.Level && f.Career.Cores >= cost;
     const tag = learned ? "✓ " : ready ? "Ready · " : "";
     return {
       i,

@@ -9,11 +9,14 @@ func verifyWeaponModRegressions(t *testing.T) {
 	checkStoreFieldWeaponNoClipLeak(t)
 	checkAssistPickupPreservesMods(t)
 	checkDeployWeaponModRequiresOwnership(t)
+	checkSellPrunesWeaponModCopies(t)
+	checkReplaceBagWeaponExtendedMagFromHandgun(t)
 }
 
 func verifyArmorLiningRegressions(t *testing.T) {
 	t.Helper()
 	checkBrokenAndReplacedPlateClearsLining(t)
+	checkSellPrunesArmorModCopies(t)
 }
 
 // Finding 1: Owning 2 modded copies must pop only 1 per deploy and keep in-memory next == SQLite.
@@ -139,5 +142,65 @@ func checkDeployWeaponModRequiresOwnership(t *testing.T) {
 	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: w}, prof)
 	if hasAnyMod(p.pilotM3.bagMods[0]) || p.pilotM3.bagUIDs[0] != "" || hasAnyMod(p.pilotM3.weaponMods) {
 		t.Fatalf("unowned stale ModCopy attached on deploy: bagMods=%v uid=%q active=%v", p.pilotM3.bagMods[0], p.pilotM3.bagUIDs[0], p.pilotM3.weaponMods)
+	}
+}
+
+func checkSellPrunesWeaponModCopies(t *testing.T) {
+	t.Helper()
+	w := legacy + patterns*perks
+	prof := maxedModProfile()
+	prof.Stash[w] = 1
+	prof.Career.ModCopies[0] = moddedCopy{UID: "w40-1", Kind: "weapon", ItemID: w, Mods: [4]string{"silencer"}}
+	if !sellSingle(&prof, weaponKey(w)) || prof.Career.ModCopies[0].Kind != "" {
+		t.Fatalf("sellSingle kept ghost weapon ModCopy: stash=%d mc=%+v", prof.Stash[w], prof.Career.ModCopies[0])
+	}
+	prof.Stash[w] = 1
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: w}, prof)
+	if hasAnyMod(p.pilotM3.bagMods[0]) || hasAnyMod(p.pilotM3.weaponMods) {
+		t.Fatalf("new unmodded weapon inherited sold ModCopy: bag=%v active=%v", p.pilotM3.bagMods[0], p.pilotM3.weaponMods)
+	}
+	prof.Stash[w] = 2
+	prof.Career.ModCopies[0] = moddedCopy{UID: "w40-a", Kind: "weapon", ItemID: w, Mods: [4]string{"silencer"}}
+	prof.Career.ModCopies[1] = moddedCopy{UID: "w40-b", Kind: "weapon", ItemID: w, Mods: [4]string{"compensator"}}
+	if !sellDuplicates(&prof) || prof.Career.ModCopies[0].UID != "w40-a" || prof.Career.ModCopies[1].Kind != "" {
+		t.Fatalf("sellDuplicates failed to trim trailing weapon ModCopies: stash=%d mc=%+v", prof.Stash[w], prof.Career.ModCopies[:2])
+	}
+}
+
+func checkSellPrunesArmorModCopies(t *testing.T) {
+	t.Helper()
+	prof := maxedModProfile()
+	prof.Locker[0] = 1
+	prof.Career.ModCopies[0] = moddedCopy{UID: "a1-1", Kind: "armor", ItemID: 1, Lining: "cold"}
+	if !sellSingle(&prof, plateKey(1)) || prof.Career.ModCopies[0].Kind != "" {
+		t.Fatalf("sellSingle kept ghost armor ModCopy: locker=%d mc=%+v", prof.Locker[0], prof.Career.ModCopies[0])
+	}
+	prof.Locker[0] = 2
+	prof.Career.ModCopies[0] = moddedCopy{UID: "a1-a", Kind: "armor", ItemID: 1, Lining: "cold"}
+	prof.Career.ModCopies[1] = moddedCopy{UID: "a1-b", Kind: "armor", ItemID: 1, Lining: "thermal"}
+	if !sellDuplicates(&prof) || prof.Career.ModCopies[0].UID != "a1-a" || prof.Career.ModCopies[1].Kind != "" {
+		t.Fatalf("sellDuplicates failed to trim trailing armor ModCopies: locker=%d mc=%+v", prof.Locker[0], prof.Career.ModCopies[:2])
+	}
+}
+
+func checkReplaceBagWeaponExtendedMagFromHandgun(t *testing.T) {
+	t.Helper()
+	w := legacy + patterns*perks
+	old := w + 1
+	p := modTestPilot(old, 0, "")
+	p.Slot = 0
+	p.Gear = handgunID
+	p.pilotM2.pack.Items = []packItem{{
+		DefID: "weapon", Category: "weapon", ToolID: w, Qty: 1,
+		Mods: [4]string{"", "extended_mag"}, HasAmmo: false,
+	}}
+	r := gameRoom(9, false, true)
+	r.SectorID = "outer_ridge"
+	if !r.replaceBagWeapon(p, 0, p.pilotM2.pack.Items[0]) {
+		t.Fatal("replaceBagWeapon rejected extended_mag swap from handgun")
+	}
+	wantClip := weaponModClip(p, tools[w].Clip)
+	if p.Ammo[0].Loaded != wantClip || wantClip <= tools[w].Clip {
+		t.Fatalf("extended_mag swap from handgun got clip=%d want %d (base %d)", p.Ammo[0].Loaded, wantClip, tools[w].Clip)
 	}
 }

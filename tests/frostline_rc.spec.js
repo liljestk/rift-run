@@ -76,7 +76,7 @@ function interceptRaid(page, hooks = {}) {
 
 function seedReal(p, s20, s21, lock0, g = 0) {
   p.Bank = 500;
-  p.Career.RealXP = 60004;
+  p.Career.RealXP = 60005;
   p.Career.Research = Array(29).fill(true);
   p.Career.Gadgets = [g, 0, 0];
   p.Career.Hooks = g;

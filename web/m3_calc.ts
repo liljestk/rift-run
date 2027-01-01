@@ -98,6 +98,8 @@ export function careerRankM3(f: Frame): number {
 
 export const stationLevel = (career: Career | undefined, idx: number) =>
   Math.max(1, Math.min(5, career?.Stations?.[idx] ?? 1));
+export const requiredResearchLab = (level: number) =>
+  level >= 37 ? 4 : level >= 25 ? 3 : level >= 14 ? 2 : 1;
 export const skillPointsForRank = (lv: number) =>
   Math.min(24, Math.max(0, Math.floor((lv - 1) / 2)));
 export const skillRespecCost = (lv: number) => (lv <= 15 ? 0 : 15);

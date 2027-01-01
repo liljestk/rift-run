@@ -84,6 +84,7 @@ function buildSectorMatrix(
 }
 
 function relicMeta(
+  f: Frame,
   def: NonNullable<Frame["Loot"]>["Entries"][number] | undefined,
   id: string,
   ok: boolean,
@@ -95,10 +96,13 @@ function relicMeta(
       detail: def?.Detail ?? "",
     };
   }
+  const names = (def?.Sectors ?? []).map(
+    (sid) => f.Sectors?.find((s) => s.ID === sid)?.Name ?? sid,
+  );
   return {
     label: "Unknown Relic",
     status: "Silhouette",
-    detail: `Sector: ${(def?.Sectors ?? []).join(", ") || "Frostline"}`,
+    detail: `Sector: ${names.join(", ") || "Frostline"}`,
   };
 }
 
@@ -114,7 +118,7 @@ function relicCard(
   if (ok && def?.Color) {
     card.style.setProperty("--relic-color", def.Color);
   }
-  const meta = relicMeta(def, id, ok);
+  const meta = relicMeta(f, def, id, ok);
   const top = node("div", "", "codex-card-top");
   top.append(
     node("strong", meta.label),

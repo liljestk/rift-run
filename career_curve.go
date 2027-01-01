@@ -13,7 +13,7 @@ const (
 )
 
 // buildThresholds builds a strictly increasing 50-rank curve calibrated around
-// 60-90 hrs of play (~800 XP/hr): R2=120, R10=1,908, R24=11,036, R39=34,001, R50=60,004.
+// 60-90 hrs of play (~800 XP/hr): R2=120, R10=1,908, R24=11,036, R39=34,001, R50=60,005.
 func buildThresholds() [maxLevel]int {
 	var t [maxLevel]int
 	for i := 1; i < maxLevel; i++ {

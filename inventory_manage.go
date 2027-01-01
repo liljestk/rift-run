@@ -76,6 +76,21 @@ func toggleFavorite(p *Profile, target string) bool {
 	return false
 }
 
+func pruneModCopies(c *career, kind string, itemID, keep int) {
+	kept := 0
+	for i := range c.ModCopies {
+		mc := c.ModCopies[i]
+		if mc.Kind != kind || mc.ItemID != itemID {
+			continue
+		}
+		if kept < keep {
+			kept++
+			continue
+		}
+		c.ModCopies[i] = moddedCopy{}
+	}
+}
+
 func sellSingle(p *Profile, target string) bool {
 	kind, id, ok := parseTargetID(target)
 	if !ok {
@@ -87,6 +102,7 @@ func sellSingle(p *Profile, target string) bool {
 			return false
 		}
 		p.Stash[id]--
+		pruneModCopies(&p.Career, "weapon", id, p.Stash[id])
 		p.Bank += weaponSellPrice(id)
 		return true
 	case 'a':
@@ -94,6 +110,7 @@ func sellSingle(p *Profile, target string) bool {
 			return false
 		}
 		p.Locker[id-1]--
+		pruneModCopies(&p.Career, "armor", id, p.Locker[id-1])
 		p.Bank += armorSellPrice(id)
 		return true
 	case 'g':
@@ -113,6 +130,7 @@ func sellDuplicates(p *Profile) bool {
 		if physicalWeapon(id) && p.Stash[id] > 1 && !p.Career.Favorites[id] {
 			extra := p.Stash[id] - 1
 			p.Stash[id] = 1
+			pruneModCopies(&p.Career, "weapon", id, 1)
 			amber += extra * weaponSellPrice(id)
 		}
 	}
@@ -120,6 +138,7 @@ func sellDuplicates(p *Profile) bool {
 		if p.Locker[i] > 1 && !p.Career.ArmorFav[i] {
 			extra := p.Locker[i] - 1
 			p.Locker[i] = 1
+			pruneModCopies(&p.Career, "armor", i+1, 1)
 			amber += extra * armorSellPrice(i+1)
 		}
 	}

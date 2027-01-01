@@ -1,4 +1,9 @@
 import type { ModdedCopy, PackItem } from "./catalog";
+import {
+  effectiveResearchCores,
+  requiredResearchLab,
+  stationLevel,
+} from "./m3_calc";
 import type { Frame } from "./scene";
 
 export type Parts = { Scrap?: number; Circuits?: number; Alloy?: number };
@@ -49,7 +54,6 @@ export type Career = Parts & {
   ChapterStage?: number;
   SectorsVisited?: number;
   CodexClaims?: number;
-  SecondMission?: number;
 };
 export type Recipe = Parts & {
   Kind: "weapon" | "armor" | "hook" | "gadget";
@@ -70,6 +74,19 @@ export function onlineCatalog(f: Frame) {
 export function rank(f: Frame) {
   return f.Workshop?.Thresholds.filter((x) => x <= f.Career.RealXP).length ?? 1;
 }
+export function researchCoreCost(f: Frame, projectIdx: number, rec?: Recipe) {
+  const project = f.Workshop?.Projects[projectIdx];
+  if (!project || !f.Career) {
+    return 0;
+  }
+  const kind = rec?.Kind === "weapon" ? f.Tools[rec.Item]?.Kind : undefined;
+  return effectiveResearchCores(
+    project.Cores,
+    f.Career.DecodedMask ?? 0,
+    projectIdx,
+    kind,
+  );
+}
 export function needed(f: Frame, key: string) {
   if (key.startsWith("w")) {
     const id = Number(key.slice(1));
@@ -82,10 +99,14 @@ export function needed(f: Frame, key: string) {
     return "";
   }
   const project = f.Workshop!.Projects[rec.Project];
+  const needLab = requiredResearchLab(rec.Level);
+  const cost = researchCoreCost(f, rec.Project, rec);
+  const disc = cost < project.Cores ? " (50% schematic discount)" : "";
   return [
     rank(f) < rec.Level ? "Lv " + rec.Level : "",
+    stationLevel(f.Career, 0) < needLab ? "Research Lab Lv " + needLab : "",
     !f.Career.Research[rec.Project]
-      ? project.Name + " research · " + cores(project.Cores)
+      ? project.Name + " research · " + cores(cost) + disc
       : "",
   ]
     .filter(Boolean)

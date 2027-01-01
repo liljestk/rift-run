@@ -6,6 +6,7 @@ import {
   canUpgradeStation,
   codexSummary,
   effectiveResearchCores,
+  requiredResearchLab,
   sectorLockReasonM3,
   skillPointsForRank,
   skillRespecCost,
@@ -338,6 +339,42 @@ test("effectiveResearchCores applies 50% ceil discount only when decoded schemat
   // Out of bounds project index.
   assert.equal(effectiveResearchCores(3, 1 << 5, -1), 0);
   assert.equal(effectiveResearchCores(3, 1 << 5, 29), 0);
+});
+
+test("requiredResearchLab matches server thresholds and gates discounted research", () => {
+  const cases = [
+    [0, 1],
+    [1, 1],
+    [13, 1],
+    [14, 2],
+    [24, 2],
+    [25, 3],
+    [36, 3],
+    [37, 4],
+    [50, 4],
+  ];
+  for (const [lv, want] of cases) {
+    assert.equal(requiredResearchLab(lv), want, `lv ${lv}`);
+  }
+  const f = makeFrame({
+    Career: {
+      ...makeFrame().Career,
+      RealXP: 3900,
+      Cores: 2,
+      Stations: [2, 1, 1, 1],
+      DecodedMask: 1 << 1, // schematic_rifle
+    },
+  });
+  const discounted = effectiveResearchCores(
+    4,
+    f.Career.DecodedMask,
+    5,
+    "rifle",
+  );
+  assert.equal(discounted, 2);
+  assert.equal(f.Career.Cores >= discounted, true);
+  assert.equal(stationLevel(f.Career, 0) >= requiredResearchLab(14), true);
+  assert.equal(stationLevel(f.Career, 0) >= requiredResearchLab(25), false);
 });
 
 test("skillPointsForRank and skillRespecCost follow M3 Rank 1-50 curve", () => {

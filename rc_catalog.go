@@ -32,7 +32,7 @@ func catalogSkills() []skillDef {
 		{6, "Enforcer", "quick_hands", "Quick Hands", "Faster weapon magazine reloads", 3, "-5% reload time"},
 		{7, "Enforcer", "reinforcement", "Reinforcement", "Higher deployed armor plate strength", 3, "+5% plate strength"},
 		{8, "Enforcer", "targeting", "Targeting", "Higher damage against exposed weak points", 3, "+5% weak-point damage"},
-		{9, "Excavator", "deep_auger", "Deep Auger", "+12% material & ore yield; +1 cutter hardness at Rank 3", 3, "+12% yield / R3 +1 hardness"},
+		{9, "Excavator", "deep_auger", "Deep Auger", "+12% container material yield; +1 cutter hardness at Rank 3", 3, "+12% yield / R3 +1 hardness"},
 		{10, "Excavator", "ore_vein", "Vein Sense", "+15% amber ore payout & deeper dig efficiency", 3, "+15% ore value"},
 		{11, "Ranger", "silent_tread", "Silent Tread", "-12% footstep & movement detection radius per rank", 3, "-12% stealth noise"},
 		{12, "Ranger", "rebreather", "Rebreather", "+20% underwater O2 capacity & -10% Medkit channel time", 3, "+20% O2 / -10% med time"},

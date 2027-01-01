@@ -89,9 +89,9 @@ func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem) bool {
 	p.pilotM3.bagUIDs[repIdx] = ""
 	p.pilotM3.weaponMods = item.Mods
 	p.Bag[repIdx] = item.ToolID
-	p.Ammo[repIdx] = equipWeaponMag(p, item)
 	p.Slot = repIdx + 1
 	p.Gear = item.ToolID
+	p.Ammo[repIdx] = equipWeaponMag(p, item)
 	p.syncActiveWeaponMods()
 	syncEquippedWeaponRef(r, p, repIdx, item.ref)
 	hookRecordWeaponSeen(p, item.ToolID)

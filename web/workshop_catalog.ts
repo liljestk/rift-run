@@ -1,4 +1,5 @@
 // Filterable Master-Detail visual project catalog and variant pill bar for Workshop.
+import { requiredResearchLab, stationLevel } from "./m3_calc";
 import * as rnk from "./rank";
 import { node } from "./recipe";
 import type { Frame } from "./scene";
@@ -50,6 +51,7 @@ type PlanRow = {
   i: number;
   learned: boolean;
   ready: boolean;
+  cost: number;
   order: number;
 };
 
@@ -74,11 +76,7 @@ function catalogRow(
   const meta = node("span", kindNames[kind] + (owned ? ` · ×${owned}` : ""));
   const tag = node(
     "b",
-    item.learned
-      ? "✓"
-      : item.ready
-        ? `Ready · ${item.p.Cores}C`
-        : `${item.p.Cores}C`,
+    item.learned ? "✓" : item.ready ? `Ready · ${item.cost}C` : `${item.cost}C`,
   );
   row.append(title, tag, meta);
   row.onclick = () => {
@@ -113,8 +111,11 @@ export function buildCatalogList(
   const pinnedProj = w.Recipes[f.Career.Pinned]?.Project ?? -1;
   const sorted: PlanRow[] = w.Projects.map((p, i) => {
     const learned = Boolean(f.Career.Research[i]);
-    const ready = !learned && lv >= p.Level && f.Career.Cores >= p.Cores;
-    return { p, i, learned, ready, order: ready ? 0 : learned ? 1 : 2 };
+    const rec0 = entries.find(([, r]) => r.Project === i)?.[1];
+    const cost = rnk.researchCoreCost(f, i, rec0);
+    const labOk = stationLevel(f.Career, 0) >= requiredResearchLab(p.Level);
+    const ready = !learned && labOk && lv >= p.Level && f.Career.Cores >= cost;
+    return { p, i, learned, ready, cost, order: ready ? 0 : learned ? 1 : 2 };
   }).sort((a, b) => a.order - b.order || a.p.Level - b.p.Level);
 
   for (const item of sorted) {

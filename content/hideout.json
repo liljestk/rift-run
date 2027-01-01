@@ -449,7 +449,7 @@
       "armoryLv": 2,
       "amber": 10,
       "mats": [3, 2, 0, 0, 0, 0, 0, 0],
-      "detail": "Reduces shot acoustic alert radius by 40%."
+      "detail": "-45% gunshot alert radius when firing."
     },
     {
       "id": "compensator",
@@ -458,7 +458,7 @@
       "armoryLv": 2,
       "amber": 12,
       "mats": [4, 2, 1, 0, 0, 0, 0, 0],
-      "detail": "Tightens recoil follow-through and boosts weapon damage by 5%."
+      "detail": "-35% weapon spread for tighter bursts."
     },
     {
       "id": "long_barrel",
@@ -467,7 +467,7 @@
       "armoryLv": 2,
       "amber": 12,
       "mats": [4, 1, 1, 0, 0, 0, 0, 0],
-      "detail": "Extends muzzle velocity and damage consistency by 6%."
+      "detail": "+20% projectile speed and +8% weapon damage."
     },
     {
       "id": "extended_mag",
@@ -476,7 +476,7 @@
       "armoryLv": 3,
       "amber": 16,
       "mats": [3, 2, 1, 3, 0, 0, 0, 0],
-      "detail": "Increases magazine capacity by 25%."
+      "detail": "+35% magazine capacity (min +1 round)."
     },
     {
       "id": "fast_draw",
@@ -485,7 +485,7 @@
       "armoryLv": 3,
       "amber": 16,
       "mats": [2, 3, 1, 2, 0, 1, 0, 0],
-      "detail": "Cuts weapon reload time by 15%."
+      "detail": "-25% reload time."
     },
     {
       "id": "overcharge_cell",
@@ -494,7 +494,7 @@
       "armoryLv": 3,
       "amber": 18,
       "mats": [0, 3, 3, 2, 0, 1, 0, 0],
-      "detail": "Supercharges output for +10% weapon damage."
+      "detail": "+18% weapon damage."
     },
     {
       "id": "thermal_optic",
@@ -503,7 +503,7 @@
       "armoryLv": 4,
       "amber": 26,
       "mats": [0, 2, 3, 4, 2, 2, 1, 0],
-      "detail": "Highlights targets through smoke and darkness with +6% precision damage."
+      "detail": "+15% weak-point and Guardian precision damage."
     },
     {
       "id": "low_light_optic",
@@ -512,7 +512,7 @@
       "armoryLv": 4,
       "amber": 24,
       "mats": [0, 3, 3, 3, 3, 1, 0, 0],
-      "detail": "Wide cavern visibility boost and -10% noise discipline."
+      "detail": "+20% local cave vision radius (stacks with Headlamp)."
     },
     {
       "id": "focus_emitter",
@@ -521,7 +521,7 @@
       "armoryLv": 4,
       "amber": 28,
       "mats": [0, 2, 4, 3, 2, 3, 1, 0],
-      "detail": "Stabilizes energy dispersion for +12% weapon damage."
+      "detail": "-25% weapon spread and +10% weapon damage."
     },
     {
       "id": "masterwork_frame",
@@ -530,7 +530,7 @@
       "armoryLv": 5,
       "amber": 60,
       "mats": [0, 0, 4, 4, 4, 4, 4, 3],
-      "detail": "Citadel-grade chassis granting +10% damage, -10% reload, and -15% noise."
+      "detail": "+10% weapon damage, -12% reload time, and -15% spread."
     }
   ],
   "linings": [
@@ -540,7 +540,7 @@
       "fabLv": 2,
       "amber": 12,
       "mats": [3, 2, 3, 0, 0, 0, 0, 0],
-      "detail": "Reduces frost, chill, and blizzard exposure damage by 35%."
+      "detail": "40% reduction to blizzard, cryo exposure, and frost damage, plus reduced chill slow."
     },
     {
       "id": "toxic",
@@ -548,7 +548,7 @@
       "fabLv": 3,
       "amber": 20,
       "mats": [2, 2, 2, 4, 0, 2, 0, 0],
-      "detail": "Reduces toxic spore and drowning pressure damage by 35%."
+      "detail": "40% reduction to toxic and Volatile Spore hazard damage."
     },
     {
       "id": "thermal",
@@ -556,7 +556,7 @@
       "fabLv": 4,
       "amber": 32,
       "mats": [0, 2, 3, 3, 3, 4, 2, 0],
-      "detail": "Reduces magma, fire, and thermal hazard damage by 35%."
+      "detail": "40% reduction to fire, lava, and magma hazard damage."
     }
   ]
 }

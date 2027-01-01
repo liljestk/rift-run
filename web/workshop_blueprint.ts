@@ -2,6 +2,7 @@
 import { equipRecipe, prepare, selection } from "./briefing";
 import { favButton, recipeSellPrice } from "./inventory_manage";
 import { chooseGadget, gadgetDetail } from "./loadout";
+import { requiredResearchLab, stationLevel } from "./m3_calc";
 import * as rnk from "./rank";
 import { costRows, detail, node, supplyHint } from "./recipe";
 import type { Frame } from "./scene";
@@ -81,20 +82,27 @@ function researchGate(
   const project = f.Workshop!.Projects[r.Project];
   const gate = node("div", "", "plan-gate");
   if (!c.Research[r.Project]) {
-    const missing = Math.max(0, project.Cores - c.Cores);
-    const ready = rnk.rank(f) >= project.Level && c.Cores >= project.Cores;
-    const rem = missing
-      ? "Need " + rnk.cores(missing)
-      : rnk.cores(c.Cores - project.Cores) + " left after research";
+    const cost = rnk.researchCoreCost(f, r.Project, r);
+    const needLab = requiredResearchLab(project.Level);
+    const labShort = stationLevel(c, 0) < needLab;
+    const missing = Math.max(0, cost - c.Cores);
+    const ready = !labShort && rnk.rank(f) >= project.Level && c.Cores >= cost;
+    const disc = cost < project.Cores ? " (50% schematic discount)" : "";
+    const notes = [
+      labShort ? `Requires Research Lab Lv ${needLab}` : "",
+      missing
+        ? "Need " + rnk.cores(missing)
+        : rnk.cores(c.Cores - cost) + " left after research",
+    ].filter(Boolean);
     gate.append(
       node("strong", "Requires " + lock, "gate-lock"),
       benchAction(
-        "Research · " + rnk.cores(project.Cores),
+        "Research · " + rnk.cores(cost) + disc,
         () => send("research"),
         ready,
         ready ? "btn-primary" : "",
       ),
-      node("span", rem),
+      node("span", notes.join(" · ")),
     );
     return gate;
   }

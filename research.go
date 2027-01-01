@@ -52,7 +52,6 @@ type career struct {
 	ChapterStage   uint8
 	SectorsVisited uint16
 	CodexClaims    uint32
-	SecondMission  int
 }
 
 type project struct {

@@ -12,7 +12,7 @@ const (
 	matCount        = 8
 	consumableCount = 5
 	caliberCount    = 4
-	maxModCopies    = 64
+	maxModCopies    = 180
 	maxOverflow     = 24
 	baseStashCap    = 40
 )
