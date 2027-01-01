@@ -115,7 +115,7 @@ func (r *Raid) applyOvertimeChip() {
 		}
 		p.HP = max(0, p.HP-dmg)
 		if p.HP == 0 {
-			p.lastCause = "collapse"
+			p.markHit("collapse", "", 0)
 		}
 		r.bleed(p, 0, -0.5, dmg, false)
 	}

@@ -265,7 +265,7 @@ func (r *Raid) enforceOneFinalExit(g *Gate) {
 		}
 		return
 	}
-	if !g.Sealed && r.openExitCount() > 2 {
+	if !g.Sealed && (r.openExitCount() > 2 || g.hidden) {
 		g.Sealed = true
 		g.sealTick = 0
 	}

@@ -13,12 +13,8 @@ func newSectorRaid(t *testing.T, seed uint64, sectorID string) *Raid {
 	}
 	limit := formatForRule(false, true).Seconds * hz
 	r := &Raid{
-		World:     w,
-		weather:   newEnvironment(w.Seed, false, limit),
-		Players:   make(map[string]*Pilot),
-		Ticks:     limit,
-		HoldTicks: holdTicks,
-		Hz:        hz,
+		World: w, weather: newEnvironment(w.Seed, false, limit),
+		Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz,
 	}
 	r.exits = slices.Clone(w.exits)
 	r.weather.Condition = "normal"
@@ -241,16 +237,37 @@ func TestSurgeWaveSkipsPilotOnBorder(t *testing.T) {
 	}
 }
 
+func TestSurgeCollapseChipClearsKiller(t *testing.T) {
+	r := newSectorRaid(t, 3, "outer_ridge")
+	r.Drones = nil
+	p := &Pilot{Point: Point{600, roadY - bodyHeight}, Status: "live", HP: 2, Cargo: 1}
+	p.markHit("pilot", "rival", 7)
+	r.Players["p1"] = p
+	r.Ticks = 1
+	r.step()
+	if p.Report == nil || p.Report.Cause != "collapse" || p.Report.KillerID != "" || p.Report.KillerGear != 0 {
+		t.Fatalf("expected collapse loss with cleared killer, got %+v", p.Report)
+	}
+}
+
+func TestSurgePhase3SealsHiddenHatches(t *testing.T) {
+	r := newSectorRaid(t, 3, "outer_ridge")
+	r.Drones = nil
+	r.Players["p1"] = &Pilot{Point: Point{600, roadY - bodyHeight}, Status: "live", HP: 100}
+	r.Ticks = 2*60*hz + 1
+	r.step()
+	for _, g := range r.exits {
+		if g.Kind == maintenanceExit && !slices.Contains(r.surge.finalIDs, g.ID) && !g.Sealed {
+			t.Fatalf("non-final hidden hatch %d left unsealed in Phase 3", g.ID)
+		}
+	}
+}
+
 func TestSurgeDisabledInFastAndVault(t *testing.T) {
 	cases := []struct {
-		name    string
-		compact bool
-		real    bool
-	}{
-		{"fast_frontier", false, false},
-		{"fast_vault", true, false},
-		{"real_vault", true, true},
-	}
+		name          string
+		compact, real bool
+	}{{"fast_frontier", false, false}, {"fast_vault", true, false}, {"real_vault", true, true}}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := gameRoom(11, tc.compact, tc.real)
