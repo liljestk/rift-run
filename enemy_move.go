@@ -45,7 +45,7 @@ func (r *Raid) separation(b *Drone) (float64, float64) {
 	sx, sy := 0.0, 0.0
 	for i := range r.Drones {
 		o := &r.Drones[i]
-		if o.ID == b.ID || o.Kind == "turret" {
+		if o.ID == b.ID || o.Kind == "turret" || o.Kind == outpostTurretKind {
 			continue
 		}
 		minD := b.Radius + o.Radius + 1.4

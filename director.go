@@ -25,6 +25,7 @@ var enemyCosts = map[string]int{
 	"stalker":        5,
 	"repair_drone":   5,
 	"turret":         5,
+	"outpost_turret": 0,
 	"striker":        6,
 	"sweeper":        6,
 	"shield_carrier": 6,

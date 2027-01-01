@@ -87,7 +87,7 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 		r.creditBoss(source, min(d.HP, dmg))
 	}
 	d.HP -= dmg
-	if d.Kind != "turret" && spec.Mass > 0 {
+	if !isTurretKind(d.Kind) && spec.Mass > 0 {
 		d.VX += ix / spec.Mass
 		d.VY += iy / spec.Mass
 	}
@@ -233,7 +233,7 @@ func (r *Raid) hunt() {
 			b.lastSeen = target.Point
 			b.memory = spec.MemoryTicks
 		}
-		if b.Kind == "turret" {
+		if isTurretKind(b.Kind) {
 			if !r.turretStep(b, target, dist) {
 				r.damageDroneDirect(i, b.HP, 0, 0, nil, true, true)
 			}

@@ -26,6 +26,9 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 		c.Cores += rep.Cores
 	}
 	c.parts.add(rep.Parts)
+	if rep.AlloyBonus > 0 {
+		c.MatBank[matIndex("abyssal_alloy")] += rep.AlloyBonus
+	}
 	if rep.Grapple {
 		c.Hooks++
 	}

@@ -6,8 +6,13 @@ type Contract struct {
 	Name, Goal    string
 	Target, Bonus int
 	// Site names a landmark for site contracts. Fallback replaces it when unavailable.
-	Site     string `json:",omitempty"`
-	Fallback string `json:",omitempty"`
+	Site           string `json:",omitempty"`
+	Fallback       string `json:",omitempty"`
+	TierTag        string `json:",omitempty"`
+	StandingMin    int    `json:",omitempty"`
+	StandingMax    int    `json:",omitempty"`
+	StandingReward int    `json:",omitempty"`
+	AlloyReward    int    `json:",omitempty"`
 }
 type Suit struct{ Name, Detail string }
 type kit struct {
@@ -59,6 +64,9 @@ func deploy(in Input, profile Profile) Pilot {
 	if in.Mission >= 0 && in.Mission < len(contracts) {
 		p.Mission = in.Mission
 	}
+	if in.Real && in.Mode != modeVault && contractStandingLock(profile.Career, p.Mission) != "" {
+		p.Mission = 0
+	}
 	if task := contracts[p.Mission]; in.Mode == modeVault && task.Fallback != "" {
 		p.useBackup(task)
 	}
@@ -101,7 +109,7 @@ func (p *Pilot) initM3Deploy(in Input, c career) {
 		second = backupMission(task.Fallback) + 1
 		standby = true
 	}
-	if second-1 == p.Mission {
+	if second-1 == p.Mission || (in.Mode != modeVault && contractStandingLock(c, second-1) != "") {
 		return
 	}
 	p.pilotM3.secondMission = second

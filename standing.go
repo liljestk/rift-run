@@ -229,6 +229,9 @@ func populateStandingReport(p *Pilot, rep *RunReport) {
 	gain := p.pilotM4.standingGain
 	if rep.Outcome == "extracted" && p.pilotM4.pvpKills == 0 {
 		gain += standingCleanExtract
+		if rep.ReparationDone {
+			gain += standingReparationReward
+		}
 	}
 	if rep.Cause == "disconnect" || !standingActivityMet(rep) {
 		gain = 0

@@ -37,6 +37,7 @@ type truceOffer struct {
 
 type bountyZone struct {
 	TargetID    string
+	Name        string
 	X, Y        float64
 	Radius      float64
 	ExpiresTick int // Raid.Ticks counts down; active while r.Ticks > ExpiresTick.
@@ -52,6 +53,8 @@ type raidM4 struct {
 	truceOffers    []truceOffer
 	bountyZones    []bountyZone
 	bountyTick     int
+	bountyInit     bool
+	bountySeq      uint64
 	pactExtracts   map[string]int
 	targetDamagers map[string]bool
 	pactSupport    map[string]int

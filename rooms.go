@@ -120,6 +120,11 @@ func (h *hub) canDeploySector(s *session, in *Input) bool {
 	if in.Mode == modeVault {
 		return true
 	}
+	if reason := contractDeployLock(s.profile.Career, *in); reason != "" {
+		s.feed.failure = reason
+		h.dirty = true
+		return false
+	}
 	if in.SectorID == "" {
 		in.SectorID = defaultSectorForCareer(s.profile.Career)
 	}

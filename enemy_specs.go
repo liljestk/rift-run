@@ -35,6 +35,7 @@ var (
 	specShieldCarrier = enemySpecs["shield_carrier"]
 	specRepairDrone   = enemySpecs["repair_drone"]
 	specWarden        = enemySpecs["warden"]
+	specOutpostTurret = enemySpecs["outpost_turret"]
 )
 
 func loadEnemySpecs() map[string]enemySpec {
@@ -58,7 +59,7 @@ func enemyArmor(kind string) int {
 	switch kind {
 	case "colossus":
 		return 9
-	case "turret":
+	case "turret", "outpost_turret":
 		return 6
 	default:
 		return 0

@@ -66,7 +66,7 @@ func (w *World) crownElite() {
 	}
 	for i := range w.Drones {
 		d := &w.Drones[i]
-		if d.zone == "base" && d.Kind != "turret" && !isGuardian(d.Kind) {
+		if d.zone == "base" && d.Kind != "turret" && d.Kind != outpostTurretKind && !isGuardian(d.Kind) {
 			d.Elite = content.Elites[w.Seed%uint64(len(content.Elites))]
 			d.HP *= eliteHealth
 			d.MaxHP *= eliteHealth

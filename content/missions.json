@@ -71,6 +71,38 @@
       "fallback": "finds",
       "target": 1,
       "bonus": 20
+    },
+    {
+      "id": "vanguard_escort",
+      "name": "Vanguard Escort",
+      "goal": "Recover 2 field finds and extract clean",
+      "objective": "finds",
+      "target": 2,
+      "bonus": 24,
+      "tierTag": "vanguard",
+      "standingMin": 40
+    },
+    {
+      "id": "vanguard_reparation",
+      "name": "Vanguard Reparation",
+      "goal": "Recover 2 caches with 0 PvP kills (+15 Standing)",
+      "objective": "finds",
+      "target": 2,
+      "bonus": 8,
+      "tierTag": "reparation",
+      "standingMax": -20,
+      "standingReward": 15
+    },
+    {
+      "id": "black_market_heist",
+      "name": "Black Market Heist",
+      "goal": "Extract a Rift Core for +32 amber & 2 Abyssal Alloy",
+      "objective": "cores",
+      "target": 1,
+      "bonus": 32,
+      "tierTag": "outlaw",
+      "standingMax": -50,
+      "alloyReward": 2
     }
   ]
 }

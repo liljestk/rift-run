@@ -23,6 +23,9 @@ func (r *Raid) updateAttacker(b *Drone) {
 }
 
 func (r *Raid) canRetaliate(b *Drone, p *Pilot) bool {
+	if b.Kind == outpostTurretKind {
+		return false
+	}
 	if p.Status != "live" || p.HP <= 0 || b.distance(p.Point) > trackingRange {
 		return false
 	}

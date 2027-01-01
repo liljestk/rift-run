@@ -39,6 +39,7 @@ type RunReport struct {
 	CoopExtract       bool   `json:",omitempty"`
 	CoopXPBonus       int    `json:",omitempty"`
 	ReparationDone    bool   `json:",omitempty"`
+	AlloyBonus        int    `json:",omitempty"`
 	Cores             int
 	Weapons           []int
 	Armor             outfit
@@ -105,6 +106,7 @@ func recordExtract(p *Pilot) {
 		rep.PackLoot, rep.SecureLoot, rep.Headlamp = collectExtractPackLoot(p)
 		rep.ExtractedMods = collectExtractedMods(p)
 	}
+	applyStandingContractRewards(p, &rep)
 	populateStandingReport(p, &rep)
 	p.Report = &rep
 }

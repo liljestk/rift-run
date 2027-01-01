@@ -239,6 +239,7 @@ func (w *World) finishSectorWorld(rng *rand.Rand, sec sectorDef) {
 	w.realHazards()
 	w.placeSectorCores()
 	w.populateSectorEnemies(rng, sec)
+	hookSpawnOutpostTurrets(w, rng, sec)
 	w.markBuried()
 	w.tuneDrops()
 	w.crownElite()

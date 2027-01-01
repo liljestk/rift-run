@@ -173,6 +173,7 @@ func (r *Raid) turretStep(b *Drone, target *Pilot, dist float64) bool {
 		b.Y = math.Floor(b.Y+mount+contactEpsilon) - mount
 	}
 	spec := b.combatSpec(dist, r.Real)
+	target, dist = r.resolveTurretTarget(b, target, dist)
 	if target == nil || dist > spec.AttackRange || !r.clearLine(b.Point, target.Point) {
 		holdTelegraph(b, turretWindup)
 		if b.memory > 0 {

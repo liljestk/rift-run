@@ -29,7 +29,7 @@ func retaliationArena(kind string) (*Raid, *Pilot) {
 
 func TestRetaliation(t *testing.T) {
 	for kind, spec := range enemySpecs {
-		if spec.Neutral {
+		if spec.Neutral || kind == outpostTurretKind {
 			continue
 		}
 		t.Run(kind, func(t *testing.T) {

@@ -33,6 +33,9 @@ func (w World) surfaceExposed(at Point) bool {
 }
 
 func (r *Raid) sightReach(b *Drone, p *Pilot, base float64) float64 {
+	if b.Kind == outpostTurretKind {
+		return -1
+	}
 	reach := base
 	if p.Cores > 0 && !b.Neutral {
 		reach *= 1.5

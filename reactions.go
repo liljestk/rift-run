@@ -212,7 +212,7 @@ func (r *Raid) blowEnemies(v impact, pt Point, rad float64, lift, shards bool) {
 			continue
 		}
 		mass := max(0.5, specFor(d.Kind).Mass)
-		if d.Kind != "turret" {
+		if d.Kind != "turret" && d.Kind != outpostTurretKind {
 			d.VX += float64(v.dx) * 1.4 / mass
 			if lift {
 				d.VY = min(d.VY, enemyLift/mass)

@@ -23,6 +23,7 @@ func stepM4World(r *Raid) {
 	}
 	pruneExpiredOffers(r)
 	pruneExpiredExtracts(r)
+	stepBountyZones(r)
 	clampDownedInputs(r)
 }
 
