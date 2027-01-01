@@ -3,19 +3,15 @@ import { armory } from "./armor";
 import { node, costRows, detail, supplyHint } from "./recipe";
 // Server-confirmed balances only. Selections are local until an order commits.
 import { equipRecipe, prepare, selection } from "./briefing";
-import { command } from "./protocol";
+import { chooseGadget, gadgetDetail } from "./loadout";
 import {
-  cargo,
-  cores,
-  itemName,
-  needed,
-  nextGoal,
-  onlineCatalog,
-  owned,
-  rank,
-  xpSummary,
-  type Recipe,
-} from "./rank";
+  dupesButton,
+  favButton,
+  recipeSellPrice,
+  uniqueRequestId,
+} from "./inventory_manage";
+import { command } from "./protocol";
+import * as rnk from "./rank";
 import type { Frame } from "./scene";
 import type { GameTransport } from "./transport";
 import "./workshop.css";
@@ -24,6 +20,8 @@ let target = "";
 let pending = "";
 let notice = "";
 let source: GameTransport | undefined;
+
+type Submit = (op: string, key?: string) => void;
 
 function action(text: string, doIt: () => void, enabled = true) {
   const button = node("button", text);
@@ -37,13 +35,11 @@ function picker(
   name: string,
   list: [string, string][],
   value: string,
-  change: (key: string) => void,
+  change: (k: string) => void,
 ) {
   const select = node("select");
   select.setAttribute("aria-label", name);
-  for (const [key, text] of list) {
-    select.add(new Option(text, key));
-  }
+  list.forEach(([key, text]) => select.add(new Option(text, key)));
   select.value = value;
   select.onchange = () => change(select.value);
   return select;
@@ -57,24 +53,22 @@ function projectMenus(f: Frame, choose: (key: string) => void) {
   );
   const plans = w.Projects.map((p, i) => {
     const learned = f.Career.Research[i];
-    const available = rank(f) >= p.Level && f.Career.Cores >= p.Cores;
-    const status = learned ? "✓ " : available ? "Ready · " : "";
+    const ready = rnk.rank(f) >= p.Level && f.Career.Cores >= p.Cores;
+    const tag = learned ? "✓ " : ready ? "Ready · " : "";
     return {
       i,
-      label: status + "Lv " + p.Level + " · " + p.Name,
-      order: learned ? 1 : available ? 0 : 2,
-      level: p.Level,
+      label: `${tag}Lv ${p.Level} · ${p.Name}`,
+      order: learned ? 1 : ready ? 0 : 2,
+      lv: p.Level,
     };
-  });
-  plans.sort((a, b) => a.order - b.order || a.level - b.level);
+  }).sort((a, b) => a.order - b.order || a.lv - b.lv);
   const projects = picker(
     "Research project",
     plans.map((p) => [String(p.i), p.label]),
     String(rec.Project),
     (id) => {
-      const options = entries.filter(([, r]) => r.Project === Number(id));
-      const stock = options.find(([, r]) => owned(f, r) > 0);
-      choose((stock ?? options[0])[0]);
+      const opts = entries.filter(([, r]) => r.Project === Number(id));
+      choose((opts.find(([, r]) => rnk.owned(f, r) > 0) ?? opts[0])[0]);
     },
   );
   const variants = entries.filter(([, r]) => r.Project === rec.Project);
@@ -82,7 +76,7 @@ function projectMenus(f: Frame, choose: (key: string) => void) {
     "Blueprint",
     variants.map(([k, r]) => [
       k,
-      itemName(f, r) + (owned(f, r) ? " ×" + owned(f, r) : ""),
+      rnk.itemName(f, r) + (rnk.owned(f, r) ? " ×" + rnk.owned(f, r) : ""),
     ]),
     target,
     choose,
@@ -103,79 +97,98 @@ function route(f: Frame, mission: string) {
   document.querySelector("#route-brief")?.scrollIntoView({ block: "center" });
 }
 
-type Submit = (op: string, key?: string) => void;
+function ownedControls(
+  f: Frame,
+  box: HTMLDivElement,
+  r: rnk.Recipe,
+  lock: string,
+  send: Submit,
+) {
+  if (!rnk.owned(f, r)) {
+    return;
+  }
+  if (!lock) {
+    box.append(
+      action("Equip in Real", () => {
+        if (r.Kind === "gadget") {
+          chooseGadget(true, r.Item);
+        }
+        equipRecipe(f, r);
+      }),
+    );
+  }
+  const price = recipeSellPrice(f, r);
+  if (price > 0) {
+    box.append(action(`Sell 1 (+${price} ◆)`, () => send("sell", target)));
+  }
+  const note = lock
+    ? "Stored copy · Meet the requirements to equip it. No build needed."
+    : "Equipping this copy costs no parts.";
+  box.append(node("span", note));
+}
 
 function blueprint(f: Frame, send: Submit) {
   const c = f.Career;
   const r = f.Workshop!.Recipes[target];
   const project = f.Workshop!.Projects[r.Project];
-  const learned = c.Research[r.Project];
-  const lock = needed(f, target);
-  const ready = rank(f) >= project.Level && c.Cores >= project.Cores;
+  const lock = rnk.needed(f, target);
   const box = node("div", "", "blueprint");
   const top = node("div", "", "plan-heading");
+  const controls = node("div", "", "plan-controls");
   const pin = target === c.Pinned;
-  top.append(
-    node("strong", "Lv " + r.Level + " · Owned " + owned(f, r)),
+  if (r.Kind === "weapon" || r.Kind === "armor") {
+    controls.append(
+      favButton(f, target, rnk.itemName(f, r), () => send("fav", target)),
+    );
+  }
+  controls.append(
     action(pin ? "Unpin" : "Pin goal", () => send("pin", pin ? "" : target)),
   );
-  box.append(top, node("span", detail(f, r)));
-  if (!learned) {
+  top.append(
+    node("strong", `Lv ${r.Level} · Owned ${rnk.owned(f, r)}`),
+    controls,
+  );
+  const info = r.Kind === "gadget" ? gadgetDetail(f, r.Item) : detail(f, r);
+  box.append(top, node("span", info));
+  if (!c.Research[r.Project]) {
     const missing = Math.max(0, project.Cores - c.Cores);
+    const ready = rnk.rank(f) >= project.Level && c.Cores >= project.Cores;
+    const rem = missing
+      ? "Need " + rnk.cores(missing)
+      : rnk.cores(c.Cores - project.Cores) + " left after research";
     box.append(
       node("strong", "Requires " + lock),
       action(
-        "Research · " + cores(project.Cores),
+        "Research · " + rnk.cores(project.Cores),
         () => send("research"),
         ready,
       ),
-    );
-    box.append(
-      node(
-        "span",
-        missing
-          ? "Need " + cores(missing)
-          : cores(c.Cores - project.Cores) + " left after research",
-      ),
+      node("span", rem),
     );
   } else {
     box.append(
       node("strong", lock ? "Researched · Requires " + lock : "✓ Researched"),
     );
   }
-  if (owned(f, r) && !lock) {
-    box.append(action("Equip in Real", () => equipRecipe(f, r)));
-  }
-  if (owned(f, r)) {
-    box.append(
-      node(
-        "span",
-        lock
-          ? "Stored copy · Meet the requirements to equip it. No build needed."
-          : "Equipping this copy costs no parts.",
-      ),
-    );
-  }
+  ownedControls(f, box, r, lock, send);
   buildPanel(f, box, r, lock, send);
   return box;
 }
+
 function buildPanel(
   f: Frame,
   box: HTMLDivElement,
-  r: Recipe,
+  r: rnk.Recipe,
   lock: string,
   send: Submit,
 ) {
   const costs = costRows(f, r);
   const canBuild = !lock && !costs.querySelector(".short");
+  const label = rnk.owned(f, r) ? "Build spare" : "Build";
   box.append(
     node("h2", "BUILD ONE · HAVE / COST"),
     costs,
-    action(
-      owned(f, r) ? "Build spare" : "Build",
-      () => send("build"),
-      canBuild,
-    ),
+    action(label, () => send("build"), canBuild),
   );
   if (!canBuild) {
     const [mission, hint] = supplyHint(f, r);
@@ -189,16 +202,14 @@ function buildPanel(
 function wallet(f: Frame) {
   const c = f.Career;
   const top = node("div", "", "wallet");
-  const seconds = Math.floor(c.ActiveTicks / f.Hz);
+  const sec = Math.floor(c.ActiveTicks / f.Hz);
   top.append(
-    node("strong", xpSummary(f)),
-    node("span", Math.floor(seconds / 60) + "m " + (seconds % 60) + "s active"),
+    node("strong", rnk.xpSummary(f)),
+    node("span", `${Math.floor(sec / 60)}m ${sec % 60}s active`),
+    node("span", rnk.nextGoal(f)),
+    node("strong", `${rnk.cores(c.Cores)}  ·  ${f.Bank} amber`),
+    node("span", rnk.cargo(c) || "No components stored"),
   );
-  top.append(
-    node("span", nextGoal(f)),
-    node("strong", cores(c.Cores) + "  ·  " + f.Bank + " amber"),
-  );
-  top.append(node("span", cargo(c) || "No components stored"));
   return top;
 }
 
@@ -212,16 +223,8 @@ export function openPlan(f: Frame, key: string) {
   document.querySelector<HTMLButtonElement>('#tabs [value="shop"]')?.click();
   document.querySelector<HTMLSelectElement>("#bench select")?.focus();
 }
-export function workshop(f: Frame, transport: GameTransport | undefined) {
-  const box = document.getElementById("bench")!;
-  const tab = document.querySelector<HTMLButtonElement>(
-    '#tabs [value="shop"]',
-  )!;
-  tab.disabled = !onlineCatalog(f);
-  if (tab.disabled || !transport) {
-    box.replaceChildren();
-    return;
-  }
+
+function syncSource(f: Frame, transport: GameTransport) {
   if (source !== transport) {
     source = transport;
     pending = "";
@@ -232,6 +235,19 @@ export function workshop(f: Frame, transport: GameTransport | undefined) {
     pending = "";
     notice = f.WorkError || "Saved to your profile";
   }
+}
+
+export function workshop(f: Frame, transport: GameTransport | undefined) {
+  const box = document.getElementById("bench")!;
+  const tab = document.querySelector<HTMLButtonElement>(
+    '#tabs [value="shop"]',
+  )!;
+  tab.disabled = !rnk.onlineCatalog(f);
+  if (tab.disabled || !transport) {
+    box.replaceChildren();
+    return;
+  }
+  syncSource(f, transport);
   const choose = (key: string) => {
     target = key;
     notice = "";
@@ -241,7 +257,7 @@ export function workshop(f: Frame, transport: GameTransport | undefined) {
     if (pending) {
       return;
     }
-    pending = Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+    pending = uniqueRequestId();
     notice = "Saving…";
     workshop(f, transport);
     transport.send(command("workshop", { Work, Target, Request: pending }));
@@ -252,10 +268,14 @@ export function workshop(f: Frame, transport: GameTransport | undefined) {
   feedback.setAttribute("role", "status");
   const title = node("h2", "REAL WORKSHOP");
   title.append(node("span", "RESEARCH · BUILD · EQUIP"));
-  const sell = action(
-    "Sell 1 Core for 5 amber",
-    () => send("sell", "core"),
-    f.Career.Cores > 0,
+  const sellRow = node("div", "", "bench-actions");
+  sellRow.append(
+    action(
+      "Sell 1 Core for 5 amber",
+      () => send("sell", "core"),
+      f.Career.Cores > 0,
+    ),
+    dupesButton(f, () => send("sell", "dupes")),
   );
   box.replaceChildren(
     title,
@@ -263,7 +283,7 @@ export function workshop(f: Frame, transport: GameTransport | undefined) {
     ...projectMenus(f, choose),
     feedback,
     blueprint(f, send),
-    sell,
+    sellRow,
   );
   const saving = ["saving", "retrying save"].includes(f.Players[f.ID].Status);
   box.inert = !!pending || saving;

@@ -1,5 +1,7 @@
 package main
 
+import "strconv"
+
 func (in Input) validWorkshop() bool {
 	if in.Request == "" || len(in.Request) > 48 || len(in.Target) > 24 {
 		return false
@@ -59,10 +61,10 @@ func validFavTarget(t string) bool {
 }
 
 func (in Input) validLoadout() bool {
-	if in.Request == "" || len(in.Request) > 48 || in.KitSlot < 0 || in.KitSlot >= loadoutSlots || len(in.KitName) > maxCallsign {
+	if in.Request == "" || len(in.Request) > 48 || len(in.KitName) > maxCallsign || !validKitSelection(in) {
 		return false
 	}
-	if in.Gadget < 0 || in.Gadget > gadgetSlots {
+	if in.Target != "" && in.Target != "kit"+strconv.Itoa(in.KitSlot) {
 		return false
 	}
 	return in == Input{
