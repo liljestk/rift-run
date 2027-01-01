@@ -22,7 +22,24 @@ const padBoolFields = [
   "Jump",
   "Use",
   "Boost",
+  "UseGadget",
 ] as const;
+
+const signalKeys: readonly [string, number][] = [
+  ["KeyH", 1],
+  ["KeyJ", 2],
+  ["KeyK", 3],
+  ["KeyL", 4],
+];
+
+function keyboardSignal(keys: ReadonlySet<string>): number {
+  for (const [code, kind] of signalKeys) {
+    if (keys.has(code)) {
+      return kind;
+    }
+  }
+  return 0;
+}
 
 function selectSlot(keys: ReadonlySet<string>): number {
   for (let i = 0; i < 9; i++) {
@@ -50,6 +67,8 @@ type MoveOut = {
   Climb: boolean;
   Use: boolean;
   Boost: boolean;
+  UseGadget: boolean;
+  Signal: number;
 };
 
 function mergePad(out: MoveOut, real: boolean, pad?: PadIntent) {
@@ -67,6 +86,9 @@ function mergePad(out: MoveOut, real: boolean, pad?: PadIntent) {
   }
   if (!out.Select && pad.Select) {
     out.Select = pad.Select;
+  }
+  if (!out.Signal && pad.Signal) {
+    out.Signal = pad.Signal;
   }
   for (const field of padBoolFields) {
     if (pad[field]) {
@@ -102,6 +124,8 @@ export function moveState(
     Climb: keys.has("Climb"),
     Use: keys.has("KeyE"),
     Boost: keys.has("ShiftLeft") || keys.has("ShiftRight"),
+    UseGadget: keys.has("KeyG"),
+    Signal: keyboardSignal(keys),
   };
   return mergePad(out, real, pad);
 }

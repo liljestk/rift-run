@@ -104,6 +104,8 @@ function buildFooterHints(g: PadGlyphs): HTMLElement[] {
     makeControlHint(g.pick, "Loot"),
     makeControlHint(g.reload, "Reload / Hold Use"),
     makeControlHint(g.weapon, "Weapon"),
+    makeControlHint("L3", "Utility"),
+    makeControlHint(g.mute + "+D-Pad", "Ping"),
     makeControlHint(g.jump + "/" + g.action, "Lobby Tabs"),
     makeControlHint(g.map, "Map / Drop"),
   ];

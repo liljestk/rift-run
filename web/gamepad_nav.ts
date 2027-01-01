@@ -1,18 +1,26 @@
 // Spatial gamepad navigation for Lobby, Loadout, Workshop, P2P dialog, and Spectating.
 import {
-  activeScope,
   captureAnchor,
   closeBackView,
-  cycleLobbyTab,
   elementRect,
   findAnchorMatch,
   focusables,
   isFocusable,
   markFocus,
-  scrollLobbyPanel,
   stepSelect,
   type FocusAnchor,
 } from "./gamepad_dom";
+import {
+  isDialogScope,
+  isEditableControl,
+  rcActiveScope,
+  rcCloseBackView,
+  rcCycleLobbyTab,
+  rcFocusables,
+  rcScrollLobbyPanel,
+  stepActiveTrigger,
+  stepRange,
+} from "./gamepad_rc";
 import {
   pickSpatialTarget,
   readNavDirection,
@@ -34,7 +42,7 @@ type NavState = {
   prev: boolean[];
   lastDir: Dir | null;
   nextRepeatAt: number;
-  editing: HTMLSelectElement | null;
+  editing: HTMLSelectElement | HTMLInputElement | null;
   anchor: FocusAnchor | null;
 };
 
@@ -52,16 +60,16 @@ function stopEdit(st: NavState) {
 }
 
 function restoreFocus(st: NavState) {
-  const scope = activeScope();
+  const scope = rcActiveScope();
   if (!scope || !st.anchor) {
     return;
   }
-  const list = focusables(scope);
+  const list = rcFocusables(scope, focusables(scope), isFocusable);
   if (!list.length) {
     return;
   }
   const active = document.activeElement as HTMLElement | null;
-  if (active && scope.contains(active) && isFocusable(active)) {
+  if (active && list.includes(active) && isFocusable(active)) {
     active.classList.add("pad-focus");
     return;
   }
@@ -71,7 +79,7 @@ function restoreFocus(st: NavState) {
     if (
       st.editing &&
       !document.contains(st.editing) &&
-      match instanceof HTMLSelectElement
+      isEditableControl(match)
     ) {
       st.editing = match;
       match.classList.add("pad-editing");
@@ -79,13 +87,9 @@ function restoreFocus(st: NavState) {
   }
 }
 
-function currentFocus(
-  st: NavState,
-  scope: HTMLElement,
-  list: HTMLElement[],
-): HTMLElement | null {
+function currentFocus(st: NavState, list: HTMLElement[]): HTMLElement | null {
   const active = document.activeElement as HTMLElement | null;
-  if (active && scope.contains(active) && list.includes(active)) {
+  if (active && list.includes(active)) {
     return active;
   }
   const fallback =
@@ -98,20 +102,19 @@ function currentFocus(
   return fallback ?? null;
 }
 
-function moveFocus(
-  st: NavState,
-  dir: Dir,
-  scope: HTMLElement,
-  list: HTMLElement[],
-) {
+function moveFocus(st: NavState, dir: Dir, list: HTMLElement[]) {
   if (st.editing) {
     const delta: -1 | 1 = dir === "up" || dir === "left" ? -1 : 1;
     st.anchor = captureAnchor(st.editing, list);
-    stepSelect(st.editing, delta);
+    if (st.editing instanceof HTMLSelectElement) {
+      stepSelect(st.editing, delta);
+    } else {
+      stepRange(st.editing, delta);
+    }
     queueMicrotask(() => restoreFocus(st));
     return;
   }
-  const cur = currentFocus(st, scope, list);
+  const cur = currentFocus(st, list);
   if (!cur) {
     return;
   }
@@ -125,29 +128,26 @@ function moveFocus(
 
 function switchTab(st: NavState, delta: -1 | 1) {
   stopEdit(st);
-  const first = cycleLobbyTab(delta);
-  if (first) {
+  const first = rcCycleLobbyTab(delta, focusables, markFocus);
+  const scope = rcActiveScope();
+  if (first && scope) {
     st.anchor = captureAnchor(
       first,
-      focusables(activeScope() ?? document.body),
+      rcFocusables(scope, focusables(scope), isFocusable),
     );
   }
 }
 
-function activateFocused(
-  st: NavState,
-  scope: HTMLElement,
-  list: HTMLElement[],
-) {
+function activateFocused(st: NavState, list: HTMLElement[]) {
   if (st.editing) {
     stopEdit(st);
     return;
   }
-  const cur = currentFocus(st, scope, list);
+  const cur = currentFocus(st, list);
   if (!cur) {
     return;
   }
-  if (cur instanceof HTMLSelectElement) {
+  if (isEditableControl(cur)) {
     st.editing = cur;
     cur.classList.add("pad-editing");
     return;
@@ -162,19 +162,18 @@ function activateFocused(
   queueMicrotask(() => restoreFocus(st));
 }
 
-function handleBack(st: NavState, dialogOpen: boolean) {
+function handleBack(st: NavState, scope: HTMLElement) {
   if (st.editing) {
     stopEdit(st);
     return;
   }
-  closeBackView(dialogOpen);
+  rcCloseBackView(scope, closeBackView, isFocusable, markFocus);
 }
 
 function stepDirection(
   st: NavState,
   pad: PadLike,
   now: number,
-  scope: HTMLElement,
   list: HTMLElement[],
 ) {
   const dir = readNavDirection(pad, triggerThreshold);
@@ -185,10 +184,10 @@ function stepDirection(
   if (dir !== st.lastDir) {
     st.lastDir = dir;
     st.nextRepeatAt = now + initialRepeatMs;
-    moveFocus(st, dir, scope, list);
+    moveFocus(st, dir, list);
   } else if (now >= st.nextRepeatAt) {
     st.nextRepeatAt = now + repeatCadenceMs;
-    moveFocus(st, dir, scope, list);
+    moveFocus(st, dir, list);
   }
 }
 
@@ -199,11 +198,11 @@ function handleLobbyButtons(
   scope: HTMLElement,
   list: HTMLElement[],
 ) {
-  const dialogOpen = scope.id === "p2p-dialog";
+  const dialogOpen = isDialogScope(scope);
   if (rising(0)) {
-    activateFocused(st, scope, list);
+    activateFocused(st, list);
   } else if (rising(1)) {
-    handleBack(st, dialogOpen);
+    handleBack(st, scope);
   } else if (!dialogOpen && rising(4)) {
     switchTab(st, -1);
   } else if (!dialogOpen && rising(5)) {
@@ -212,12 +211,10 @@ function handleLobbyButtons(
     stopEdit(st);
     deps.onDrop();
   }
-  const active = document.activeElement;
-  if (active instanceof HTMLSelectElement && (rising(6) || rising(7))) {
-    st.anchor = captureAnchor(active, list);
-    stepSelect(active, rising(6) ? -1 : 1);
+  stepActiveTrigger(rising, stepSelect, (sel) => {
+    st.anchor = captureAnchor(sel, list);
     queueMicrotask(() => restoreFocus(st));
-  }
+  });
 }
 
 function pollSpectateState(st: NavState, pad: PadLike, onMute: () => void) {
@@ -246,16 +243,17 @@ function pollLobbyState(
   deps: NavDeps,
 ) {
   const rising = (i: number) => btn(pad, i) && !st.prev[i];
-  const scope = activeScope();
+  const scope = rcActiveScope();
   if (scope) {
-    const list = focusables(scope);
+    const list = rcFocusables(scope, focusables(scope), isFocusable);
     restoreFocus(st);
     if (st.editing && !document.contains(st.editing)) {
       stopEdit(st);
     }
-    stepDirection(st, pad, now, scope, list);
-    handleLobbyButtons(st, rising, deps, scope, focusables(scope));
-    scrollLobbyPanel(pad.axes[3] ?? 0, scope.id === "p2p-dialog");
+    stepDirection(st, pad, now, list);
+    const fresh = rcFocusables(scope, focusables(scope), isFocusable);
+    handleLobbyButtons(st, rising, deps, scope, fresh);
+    rcScrollLobbyPanel(pad.axes[3] ?? 0, scope);
   }
   if (rising(8)) {
     deps.onMute();
@@ -277,9 +275,9 @@ export function createPadNav(deps: NavDeps): PadNav {
     seedButtons(pad: PadLike) {
       st.prev = pad.buttons.map((_, i) => btn(pad, i));
       st.lastDir = readNavDirection(pad, triggerThreshold);
-      const scope = activeScope();
+      const scope = rcActiveScope();
       if (scope) {
-        currentFocus(st, scope, focusables(scope));
+        currentFocus(st, rcFocusables(scope, focusables(scope), isFocusable));
       }
     },
     reset() {

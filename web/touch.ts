@@ -1,6 +1,14 @@
 import { disarm } from "./element_bar";
 // Multi-touch controller for iPad, tablets, and phones. Keeps desktop keyboard/mouse clean.
-import { buttons, icon, fullscreen } from "./touch_actions";
+import {
+  buttons,
+  fullscreen,
+  gadgetIcon,
+  icon,
+  installTouchRCStyle,
+  pingSignals,
+  pingToggleIcon,
+} from "./touch_actions";
 import "./touch.css";
 import { wireStick } from "./move_stick";
 import { wireAim } from "./aim_stick";
@@ -152,7 +160,100 @@ export function initTouch(api: TouchAPI) {
   }
   ui.append(pad, actions);
   main.append(ui);
+  initTouchRC(main, api);
   wireStick(pad, nub, api);
   wireAim(api, actions);
   wirePack(api);
+}
+
+const pingPulseMs = 120;
+
+function initTouchRC(main: Element, api: TouchAPI) {
+  installTouchRCStyle();
+  const root = document.createElement("div");
+  root.id = "touch-rc";
+  const row = document.createElement("div");
+  row.id = "touch-rc-row";
+  const ping = document.createElement("button");
+  ping.type = "button";
+  ping.id = "touch-ping";
+  ping.className = "rc-tbtn";
+  ping.setAttribute("aria-label", "Ping");
+  ping.setAttribute("aria-expanded", "false");
+  ping.setAttribute("aria-controls", "touch-ping-strip");
+  const pingText = document.createElement("span");
+  pingText.textContent = "Ping";
+  ping.append(icon(pingToggleIcon), pingText);
+  const gadget = document.createElement("button");
+  gadget.type = "button";
+  gadget.id = "touch-gadget";
+  gadget.className = "rc-tbtn";
+  gadget.dataset.key = "KeyG";
+  gadget.setAttribute("aria-label", "Utility");
+  gadget.hidden = true;
+  const charges = document.createElement("span");
+  charges.textContent = "0";
+  gadget.append(icon(gadgetIcon(1)), charges);
+  wireButton(gadget, "KeyG", api);
+  const strip = buildPingStrip(ping, api);
+  row.append(ping, gadget);
+  root.append(row, strip);
+  main.append(root);
+}
+
+function buildPingStrip(ping: HTMLButtonElement, api: TouchAPI) {
+  const strip = document.createElement("div");
+  strip.id = "touch-ping-strip";
+  strip.setAttribute("role", "group");
+  strip.setAttribute("aria-label", "Quick signals");
+  strip.hidden = true;
+  let timer = 0;
+  let active = "";
+  const setOpen = (open: boolean) => {
+    strip.hidden = !open;
+    ping.setAttribute("aria-expanded", String(open));
+  };
+  const pulse = (code: string) => {
+    if (timer) {
+      window.clearTimeout(timer);
+      if (active) {
+        api.keys.delete(active);
+      }
+    }
+    active = code;
+    api.keys.add(code);
+    api.send();
+    timer = window.setTimeout(() => {
+      timer = 0;
+      active = "";
+      if (api.keys.delete(code)) {
+        api.send();
+      }
+    }, pingPulseMs);
+  };
+  ping.onpointerdown = (e) => {
+    e.preventDefault();
+    api.enableSound();
+    activateTouch();
+    setOpen(Boolean(strip.hidden));
+  };
+  api.canvas.addEventListener("pointerdown", () => setOpen(false));
+  for (const [code, label, path] of pingSignals) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rc-tbtn";
+    btn.dataset.key = code;
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    btn.append(icon(path));
+    btn.onpointerdown = (e) => {
+      e.preventDefault();
+      api.enableSound();
+      activateTouch();
+      pulse(code);
+      setOpen(false);
+    };
+    strip.append(btn);
+  }
+  return strip;
 }

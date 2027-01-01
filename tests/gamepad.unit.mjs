@@ -152,7 +152,30 @@ test("pollLivePad maps left stick deadzones, sprint, vertical climb, and persist
     makeInfo(),
     40,
   );
-  assert.equal(r3.intent.Boost, true);
+  assert.equal(r3.intent.Boost, false);
+  assert.equal(r3.intent.UseGadget, true);
+
+  const r3Held = pollLivePad(
+    makePad({ axes: [0.4, 0, 0, 0], pressed: { 10: 1 } }),
+    tracker,
+    makeInfo(),
+    60,
+  );
+  assert.equal(r3Held.intent.UseGadget, false);
+});
+
+test("pollLivePad triggers L3 UseGadget cleanly alongside simultaneous Real L1+R1 jump-dig", () => {
+  const tracker = createPadTracker();
+  const combo = pollLivePad(
+    makePad({ pressed: { 4: 1, 5: 1, 10: 1 } }),
+    tracker,
+    makeInfo({ real: true }),
+    10,
+  );
+  assert.equal(combo.intent.Jump, true);
+  assert.equal(combo.intent.Dig, true);
+  assert.equal(combo.intent.UseGadget, true);
+  assert.equal(combo.intent.Boost, false);
 });
 
 test("pollLivePad maps triggers, jump, loot, and Fast dash vs Real dig suppression", () => {
@@ -353,7 +376,7 @@ test("pollLivePad handles weapon cycling, R3 backup, D-Pad elements/shortcuts, m
   assert.equal(upMap.actions.toggleMap, true);
   pollLivePad(makePad(), tracker, makeInfo({ real: true }), 270);
 
-  // Options / Touchpad map & Create mute.
+  // Options / Touchpad map & Create short tap (< 240ms) mute on release.
   const opt = pollLivePad(
     makePad({ pressed: { 9: 1, 8: 1 } }),
     tracker,
@@ -361,19 +384,90 @@ test("pollLivePad handles weapon cycling, R3 backup, D-Pad elements/shortcuts, m
     300,
   );
   assert.equal(opt.actions.toggleMap, true);
-  assert.equal(opt.actions.toggleMute, true);
-  pollLivePad(makePad(), tracker, makeInfo(), 310);
+  assert.equal(opt.actions.toggleMute, false);
+  const createTap = pollLivePad(makePad(), tracker, makeInfo(), 450);
+  assert.equal(createTap.actions.toggleMute, true);
+
+  // Create long hold (>= 240ms) without D-Pad does not toggle mute.
+  pollLivePad(makePad({ pressed: { 8: 1 } }), tracker, makeInfo(), 500);
+  const createLong = pollLivePad(makePad(), tracker, makeInfo(), 750);
+  assert.equal(createLong.actions.toggleMute, false);
+
   const touchPad = pollLivePad(
     makePad({ pressed: { 17: 1 } }),
     tracker,
     makeInfo(),
-    320,
+    800,
   );
   assert.equal(touchPad.actions.toggleMap, true);
 
   resetPadTracker(tracker);
   assert.equal(tracker.aimDir, undefined);
-  assert.deepEqual(emptyPadIntent().Select, 0);
+  assert.equal(emptyPadIntent().Select, 0);
+  assert.equal(emptyPadIntent().UseGadget, false);
+  assert.equal(emptyPadIntent().Signal, 0);
+});
+
+test("pollLivePad maps Create/View + D-Pad to quick signals without mute or D-Pad bleed", () => {
+  const tracker = createPadTracker();
+  const cases = [
+    [14, 1], // Left -> Friendly
+    [12, 2], // Up -> Danger
+    [13, 3], // Down -> Help
+    [15, 4], // Right -> Extract
+  ];
+  let now = 100;
+  for (const [btn, signal] of cases) {
+    pollLivePad(
+      makePad({ pressed: { 8: 1 } }),
+      tracker,
+      makeInfo({ real: false }),
+      now,
+    );
+    const hit = pollLivePad(
+      makePad({ pressed: { 8: 1, [btn]: 1 } }),
+      tracker,
+      makeInfo({ real: false }),
+      now + 30,
+    );
+    assert.equal(hit.intent.Signal, signal);
+    assert.equal(hit.actions.toggleMute, false);
+    assert.equal(hit.actions.elementCode, "");
+    const held = pollLivePad(
+      makePad({ pressed: { 8: 1, [btn]: 1 } }),
+      tracker,
+      makeInfo({ real: false }),
+      now + 50,
+    );
+    assert.equal(held.intent.Signal, 0);
+    // Releasing within < 240ms after a signal must NOT toggle mute.
+    const release = pollLivePad(
+      makePad(),
+      tracker,
+      makeInfo({ real: false }),
+      now + 90,
+    );
+    assert.equal(release.actions.toggleMute, false);
+    now += 200;
+  }
+
+  // Real mode Create + D-Pad Up emits Signal 2 without toggling Map or selecting weapon.
+  const realChord = pollLivePad(
+    makePad({ pressed: { 8: 1, 12: 1 } }),
+    tracker,
+    makeInfo({ real: true }),
+    now,
+  );
+  assert.equal(realChord.intent.Signal, 2);
+  assert.equal(realChord.actions.toggleMap, false);
+  assert.equal(realChord.intent.Select, 0);
+  const realRelease = pollLivePad(
+    makePad(),
+    tracker,
+    makeInfo({ real: true }),
+    now + 60,
+  );
+  assert.equal(realRelease.actions.toggleMute, false);
 });
 
 test("reticlePoint stops on solid terrain or caps at max distance", () => {
@@ -421,13 +515,16 @@ test("stepSelectIndex skips disabled options and wraps cleanly", () => {
 
 test("seedPadButtons suppresses held-button rising edges across mode transitions", () => {
   const tracker = createPadTracker();
-  const held = makePad({ pressed: { 0: 1, 3: 1, 8: 1, 9: 1 } });
+  const held = makePad({ pressed: { 0: 1, 3: 1, 8: 1, 9: 1, 10: 1 } });
   seedPadButtons(tracker, held);
   const res = pollLivePad(held, tracker, makeInfo(), 50);
   assert.equal(res.actions.toggleMap, false);
   assert.equal(res.actions.toggleMute, false);
   assert.equal(res.actions.disarmElement, false);
   assert.equal(res.intent.Select, 0);
+  assert.equal(res.intent.UseGadget, false);
+  const released = pollLivePad(makePad(), tracker, makeInfo(), 100);
+  assert.equal(released.actions.toggleMute, false);
 });
 
 test("observePadRumble gates fire haptics on server Fired delta and ignores non-live transitions", () => {
@@ -572,4 +669,32 @@ test("moveState merges keyboard and gamepad non-destructively with Dig suppressi
   assert.equal(neutral.Fire, false);
   assert.equal(neutral.Hook, false);
   assert.equal(neutral.Select, 0);
+  assert.equal(neutral.UseGadget, false);
+  assert.equal(neutral.Signal, 0);
+
+  const keyGadget = moveState(
+    new Set(["KeyG", "KeyJ"]),
+    true,
+    false,
+    false,
+    emptyPadIntent(),
+  );
+  assert.equal(keyGadget.UseGadget, true);
+  assert.equal(keyGadget.Signal, 2);
+
+  const padGadget = moveState(new Set(), false, false, false, {
+    ...emptyPadIntent(),
+    UseGadget: true,
+    Signal: 4,
+  });
+  assert.equal(padGadget.UseGadget, true);
+  assert.equal(padGadget.Signal, 4);
+
+  const keySignalWins = moveState(new Set(["KeyH"]), false, false, false, {
+    ...emptyPadIntent(),
+    Signal: 3,
+  });
+  assert.equal(keySignalWins.Signal, 1);
+  assert.equal(moveState(new Set(["KeyK"]), false, false, false).Signal, 3);
+  assert.equal(moveState(new Set(["KeyL"]), false, false, false).Signal, 4);
 });
