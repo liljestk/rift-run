@@ -118,7 +118,7 @@ func (w *World) trySpawnBudgeted(p Point, kind, zone string, budget *int) bool {
 	if !ok {
 		return false
 	}
-	if isOrdinaryKind(kind) && ordinaryHostileCount(w.Drones) >= maxOrdinaryHostiles {
+	if isOrdinaryKind(kind) && zone != "case" && ordinaryHostileCount(w.Drones) >= maxOrdinaryHostiles {
 		w.deferred = append(w.deferred, queuedEncounter{at: d.Point, kind: kind, zone: zone, budget: cost})
 		if budget != nil {
 			*budget -= cost

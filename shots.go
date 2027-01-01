@@ -30,6 +30,7 @@ type Shot struct {
 type Blast struct {
 	Point
 	Radius, ID, Age int
+	Material        string `json:",omitempty"`
 }
 type ballistics struct {
 	shots  []Shot

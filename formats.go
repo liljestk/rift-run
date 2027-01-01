@@ -7,15 +7,28 @@ import (
 
 // Format indices in content.Formats and Input.Mode.
 const (
-	modeFrontier = 0
-	modeVault    = 1
+	modeFrontier        = 0
+	modeVault           = 1
+	realFrontierSeconds = 1500
+	realFrontierAdmit   = 1200
 )
 
+var frontierOverridden bool
+
 func formatFor(compact bool) raidFormat {
+	return formatForRule(compact, false)
+}
+
+func formatForRule(compact, real bool) raidFormat {
 	if compact {
 		return content.Formats[modeVault]
 	}
-	return content.Formats[modeFrontier]
+	f := content.Formats[modeFrontier]
+	if real && !frontierOverridden {
+		f.Seconds = realFrontierSeconds
+		f.AdmitSeconds = realFrontierAdmit
+	}
+	return f
 }
 
 // Only the native host calls this, before constructing the lobby or serving
@@ -34,6 +47,7 @@ func configureFrontier(value string) error {
 		f.AdmitSeconds = max(holdTicks/hz+1, (seconds*f.AdmitSeconds+f.Seconds-1)/f.Seconds)
 	}
 	f.Seconds = seconds
+	frontierOverridden = true
 	return nil
 }
 

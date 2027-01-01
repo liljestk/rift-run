@@ -44,7 +44,7 @@ func TestRoomCapacityAndDisposal(t *testing.T) {
 		if len(pool.active) != 2 || pool.active[0].occupancy() != count {
 			t.Fatal("capacity", mode)
 		}
-		if mode == 0 && (pool.active[0].W != 4*district || pool.active[1].W != 8*district) {
+		if mode == 0 && (pool.active[0].W != 6*district || pool.active[1].W != 8*district) {
 			t.Fatal("sizing")
 		}
 		r := pool.active[0]
@@ -73,10 +73,10 @@ func TestOfflineLateArrival(t *testing.T) {
 		h.submit(id, Input{Join: true, Real: true})
 		h.step()
 		r := h.pool.locate(id)
-		if r.Ticks != 420*hz-1 || !r.Real {
+		if r.Ticks != 1500*hz-1 || !r.Real {
 			t.Fatal("incorrect offline timer")
 		}
-		r.Ticks = 299 * hz
+		r.Ticks = 1199 * hz
 	}
 	if len(h.pool.active) != 2 {
 		t.Fatal("late offline player joined old raid")

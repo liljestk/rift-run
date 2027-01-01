@@ -9,8 +9,8 @@ import (
 
 const (
 	district         = 640
-	defaultDistricts = 4
-	height           = 450
+	defaultDistricts = 6
+	height           = 900
 	spawnX           = 60
 	spawnY           = 214
 	exitX            = spawnX + 100
@@ -109,6 +109,7 @@ func regionLayout(seed uint64, compact, real bool, districts, tier int) World {
 		}
 	}
 	w.geology()
+	hookUndergroundExplore(&w)
 	w.populateEnemies(rng)
 	w.markBuried()
 	if real {
@@ -121,6 +122,7 @@ func regionLayout(seed uint64, compact, real bool, districts, tier int) World {
 		hookPlaceRecorder(&w)
 	}
 	if real {
+		hookRealLootTune(&w)
 		w.tuneGuards()
 	}
 	w.plant()
@@ -161,6 +163,7 @@ func (w *World) frontier(rng *rand.Rand, offset int) {
 	w.clearBox(x+236, x+334, spawnY-30, spawnY+3)
 	w.base(offset+baseX, spawnY, rng)
 	w.placeDistrictExtras(rng, x)
+	w.clearBox(x+175, x+181, spawnY-20, spawnY+3)
 }
 
 func (w *World) placeDistrictExtras(rng *rand.Rand, x int) {

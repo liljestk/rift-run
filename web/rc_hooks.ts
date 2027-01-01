@@ -91,6 +91,7 @@ type EnemyDrawHook = (
   pose: EnemyPose,
   now: number,
 ) => void;
+type OreDrawHook = (c: Paint, ore: Point, now: number) => void;
 
 const lobbyHooks: LobbyHook[] = [];
 const worldDrawHooks: WorldDrawHook[] = [];
@@ -99,6 +100,7 @@ const overlayHudHooks: OverlayHudHook[] = [];
 const enemyRenderers = new Map<string, EnemyDrawHook>();
 const settingsInits: (() => void)[] = [];
 let gadgetPicker: (real: boolean) => number = () => 0;
+let oreDrawer: OreDrawHook | undefined;
 
 export function registerLobbyTab(fn: LobbyHook) {
   lobbyHooks.push(fn);
@@ -126,6 +128,18 @@ export function registerGadgetPicker(fn: (real: boolean) => number) {
 
 export function registerSettingsInit(fn: () => void) {
   settingsInits.push(fn);
+}
+
+export function registerOreDraw(fn: OreDrawHook) {
+  oreDrawer = fn;
+}
+
+export function runOreDraw(c: Paint, ore: Point, now: number): boolean {
+  if (!oreDrawer) {
+    return false;
+  }
+  oreDrawer(c, ore, now);
+  return true;
 }
 
 export function runLobbyTabs(f: Frame, transport: GameTransport | undefined) {

@@ -252,4 +252,8 @@ var (
 	hookShieldAbsorb         = func(_ *Raid, _ int, _ Point, dmg int, _ *Pilot, _ bool) (int, bool) { return dmg, false }
 	hookScaleGuardian        = func(*Raid, *Drone) {}
 	hookWardenWeakPoint      = func(_ *Raid, _ *Drone, _ Point, dmg int, _ *Pilot) int { return dmg }
+	hookRealLootTune         = func(*World) {}
+	hookUndergroundExplore   = func(*World) {}
+	hookEnemyWreck           = func(*Raid, Point, string) {}
+	hookBlastMaterial        = func(*Raid, Point, int, string, *Pilot) {}
 )

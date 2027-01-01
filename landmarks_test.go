@@ -65,7 +65,7 @@ func TestSurveyIndependentOfLoot(t *testing.T) {
 	p := deploy(Input{}, Profile{})
 	a.Players["1"] = &p
 	first := f.publish(a, "1", &Profile{}, false, false)
-	if len(first[1].Chart) != 4 || f.publish(a, "1", &Profile{}, false, false)[0].Chart != nil {
+	if len(first[1].Chart) != defaultDistricts || f.publish(a, "1", &Profile{}, false, false)[0].Chart != nil {
 		t.Fatal("map delivery")
 	}
 }

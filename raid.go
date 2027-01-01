@@ -84,7 +84,7 @@ func sizedRaid(seed uint64, compact, real bool, districts int) *Raid {
 }
 func regionalRaid(seed uint64, key roomKey, districts int) *Raid {
 	compact := key.compact
-	limit := formatFor(compact).Seconds * hz
+	limit := formatForRule(compact, key.real).Seconds * hz
 	world := buildRegion(seed, key, districts)
 	return &Raid{World: world, weather: newEnvironment(world.Seed, compact, limit),
 		Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz}

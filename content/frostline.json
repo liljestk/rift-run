@@ -22,8 +22,8 @@
     {
       "id": "frontier",
       "name": "Frontier",
-      "seconds": 420,
-      "admitSeconds": 300,
+      "seconds": 720,
+      "admitSeconds": 540,
       "capacity": 10
     },
     {

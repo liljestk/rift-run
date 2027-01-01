@@ -60,14 +60,11 @@ func estimatedDistricts(population int) int {
 	if population > 8 {
 		return 8
 	}
-	if population > 4 {
-		return 6
-	}
 	return defaultDistricts
 }
 
 func (pool *roomPool) destination(key roomKey, post string) (*Raid, Point) {
-	f := formatFor(key.compact)
+	f := formatForRule(key.compact, key.real)
 	expected := pool.recent[key]
 	var best *Raid
 	var spawn Point
