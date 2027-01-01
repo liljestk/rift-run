@@ -23,6 +23,7 @@ export function hasCargo(f: Frame) {
     me.Cores > 0 ||
     Boolean(
       me.Grapple ||
+      (me.Gadget && me.GadgetCharges) ||
       me.PackedArmor?.length ||
       Object.values(me.Parts ?? {}).some(Boolean),
     ) ||

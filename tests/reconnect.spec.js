@@ -121,6 +121,8 @@ test("mid-raid socket drop enters reconnect UI and renders recovery debrief on r
   page.on("pageerror", (e) => errors.push(e.message));
   let conn = 0;
   let active;
+  let closedResolve;
+  const closed = new Promise((r) => (closedResolve = r));
   await page.routeWebSocket("**/raid", (ws) => {
     conn += 1;
     const id = conn;
@@ -129,10 +131,11 @@ test("mid-raid socket drop enters reconnect UI and renders recovery debrief on r
     let injected = false;
     if (id === 1) {
       active = { ws, server };
+      server.onClose(() => closedResolve());
     }
     server.onMessage((raw) => {
       const msg = JSON.parse(String(raw));
-      if (id === 2 && !injected && msg.Type === "lobby") {
+      if (id >= 2 && !injected && msg.Type === "lobby") {
         injected = true;
         const pkt = { V: 2, Seq: msg.Seq + offset, Revision: msg.Revision };
         ws.send(JSON.stringify({ ...pkt, Type: "receipt", Receipt: report }));
@@ -147,9 +150,11 @@ test("mid-raid socket drop enters reconnect UI and renders recovery debrief on r
   await expect(page.locator("body")).toHaveClass(/live/, { timeout: 10000 });
   active.ws.close();
   active.server.close();
+  await closed;
   await expect(page.locator("body")).not.toHaveClass(/live/);
   await expect(page.locator("#info")).toContainText("Disconnected");
   await expect(page.locator("#drop")).toHaveText("Reconnect");
+  await page.waitForTimeout(350);
   await page.locator("#drop").click();
   await expect(page.locator("#drop")).toHaveText("Drop in", { timeout: 10000 });
   await expect(page.locator("#info")).toContainText(
@@ -273,6 +278,7 @@ test("gamepad RC parity: footer hints, tabs, settings dialog, L3 utility, Create
   await tapButton(page, 14, 40);
   await page.evaluate(() => window.__pad.setButton(8, 0));
   await expect.poll(() => sent.some((m) => m.Signal === 1)).toBe(true);
+  await page.waitForTimeout(50);
   await expect(page.locator("#sound")).toHaveText("");
   await tapButton(page, 8, 60);
   await expect(page.locator("#sound")).toContainText("MUTED");

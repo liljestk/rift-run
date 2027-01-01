@@ -71,10 +71,14 @@ func (r *Raid) damageDroneImpulse(i, dmg int, ix, iy float64, source *Pilot, awa
 }
 
 func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awardKill, pierce bool) bool {
+	return r.damageDroneAt(i, dmg, ix, iy, Point{}, source, awardKill, pierce)
+}
+
+func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilot, awardKill, pierce bool) bool {
 	d := &r.Drones[i]
 	spec := specFor(d.Kind)
 	var blocked bool
-	if dmg, blocked = r.applyRCDroneDamage(i, d, dmg, source, pierce); blocked {
+	if dmg, blocked = r.applyRCDroneDamage(i, d, hit, dmg, source, pierce); blocked {
 		return false
 	}
 	if !pierce && dmg > 0 {
@@ -101,11 +105,11 @@ func (r *Raid) damageDroneDirect(i, dmg int, ix, iy float64, source *Pilot, awar
 			source.record.EliteKills++
 		}
 	}
-	if !awardKill {
-		source = nil
-	}
 	if source != nil {
 		hookRecordEnemyKill(source, kind)
+	}
+	if !awardKill {
+		source = nil
 	}
 	r.onEnemyDestroyed(pos, kind, source)
 	return true
@@ -129,7 +133,7 @@ const oreDropSpacing = 1.4
 
 func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot) {
 	if isGuardian(kind) {
-		r.bossWreck(pos)
+		r.bossWreckKind(pos, kind)
 		return
 	}
 	if r.Tier >= mines && kind != "drifter" && len(r.Caches) < maxDrops {

@@ -209,7 +209,7 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 
 - Withdrawing with only checked-out gear returns surviving copies and counts active time without a win or XP.
   New equipment from world or drop custody, cargo, parts, Cores, combat, discovery or objective credit qualify as field gains.
-- research.go publishes 26 stable projects and 356 recipes. Spend intact Cores once per family, armor grade or hook.
+- research.go publishes 29 stable projects (20 weapon families, 5 armor grades, grappling hook, and 3 active utilities) and 359 recipes. Spend intact Cores once per family, armor grade, hook, or utility.
   A copy requires both research and the higher of its family and grade levels. The grade floors are 1, 3, 5, 8 and 10.
   The server freezes these permissions at deployment. Locked finds consume pack space, can extract and drop,
   and cannot fire, auto-equip or protect. Locked weapons count for Salvage.
@@ -219,7 +219,10 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 - At level 4, research a grappling hook for two Cores. Each copy costs two scrap, one circuit and six amber.
   Equipping one replaces the rope with an 88-tile swing and reel. Real walking, digging and fall damage still apply.
   Extraction returns the hook. A failed expedition destroys it. The basic rope and learned projects remain available.
-- web/workshop.ts shows requirements, sources, owned copies and a persistent goal. Select a related contract or equip
+- Separate from the Traversal rope/hook slot, `gadgets.go` and `web/gadgets.ts` add three consumable **Active Utilities** (`G`, touch Gadget button, or gamepad `L3`) — free in Fast and researched/crafted in Real (1 Core each; Medical Injector at Lv 1 / 2 charges / +30 HP refusing at full HP, Survey Pulse at Lv 2 / 3 charges / 6s buried-cache & hatch scan within 60 tiles, Remote Charge at Lv 3 / 2 charges / sticky directional breach charge with `blast: 7`, `structScale: 1.5`). Dropped gadgets preserve remaining charges and obey `transfer.go` custody; pickup requires an empty or 0-charge slot so manual `F` and touch Assist never overwrite a charged gadget; locked dropped gadgets travel inert and bank on extraction; extracting with `>= 1` charge returns the copy replenished to stash while spending the last charge retires it as `"consumed"`.
+- `inventory_manage.go`, `web/inventory_manage.ts` and `web/saved_loadouts.ts` add single-item resale (strictly below craft/supply cost, blocking loaners), atomic bulk `"sell dupes"` preserving favorited items and keeping 1 copy of non-favorited items, weapon/armor favorites, and 3 saved Real loadouts (`Type: "loadout"`) that substitute free starters on restore without auto-purchasing.
+- `skills.go` and `web/skills.ts` add three **Real-only skill trees** (*Excavator*, *Ranger*, *Enforcer* — 9 nodes × 3 ranks, `max(0, level − 2)` points up to 8 at level 10, free respec through level 10, frozen at deployment and excluded from Fast/P2P): *Cutting Edge* (`8 → 7 → 6 → 5` tick dig cadence), *Reinforced Suit* (`-5%`/rank blast damage), *Demolition* (`+10%`/rank structural collapse/masonry/gate power), *Rope Handling* (`+8%`/rank throw/payout speed), *Sure Footing* (`+5%`/rank safe fall speed), *Ascender* (`+8%`/rank climb speed), *Quick Hands* (`-5%`/rank reload ticks), *Reinforcement* (`+5%`/rank deployed plate strength), and *Targeting* (`+5%`/rank weak-point damage).
+- web/workshop.ts shows requirements, sources, owned copies, favorites, resale and a persistent goal. Select a related contract or equip
   an eligible copy for Real. Fast remains independent. web/rank.ts drives XP, unlocks and goal markers.
 
 ## Movement and combat
@@ -240,9 +243,11 @@ and attract a recurring hunter whose HP scales with repeated interceptions (16 u
 In Real Frontier a Core carrier can hold Use for one second at an unused landmark console to jam the hunter.
 The operator keeps all Cores and remains visible to rivals. Nearby allies share site credit only. A new Core restarts pursuit
 after four seconds. The jam still counts toward extraction XP. At a bunker, cancel the hold to dodge or shoot during the hold.
-A timely dash avoids the dive. Ten hostile enemy archetypes (`mite`, `scout`, `leaper`, `walker`, `digger`, `sentry`, `striker`, `sniper`, `turret`, `colossus`
-in enemy_specs.go, enemies.go, enemy_env.go, enemy_move.go, enemy_ai.go and enemy_ground.go) plus neutral alpine `drifter` NPCs
+A timely dash avoids the dive. Twelve hostile enemy archetypes (`mite`, `scout`, `leaper`, `walker`, `digger`, `sentry`, `striker`, `sniper`, `turret`, `colossus`, plus tactical support units `shield_carrier` with a `±60°` directional front barrier / 10-tile ally cover / 5s break stagger and `repair_drone` with a `3 HP/s` 22-tile LOS repair beam in `enemy_support.go` and `web/enemy_support.ts`) plus neutral alpine `drifter` NPCs
 span tiny swarmers to towering siege mechs with size-scaled hitboxes, knockback mass, and sight/attack ranges from 22 to 64 tiles.
+`director.go` enforces Frostline encounter budgets (10 standard, 24 fortified, 96 ordinary active hostiles max per Frontier room with deferred overflow draining as hostiles die) and Real tier gating (Foothills stays beginner-safe; Mines opens `shield_carrier`/`repair_drone`).
+`dynamic_events.go` and `web/events_world.ts` trigger up to two distinct seeded Frontier events at 25% and 60% of raid time outside quiet roads (*Crashed Supply Transport*, *Exposed Underground Vault*, *Escaped Elite Machine*), clamped to Real tier ceilings.
+`signals.go` and `web/signals.ts` add four quick alliance pings (`Friendly`, `Danger`, `Help`, `Extract` via `H/J/K/L`, touch Ping strip, or gamepad `Create/View + D-Pad`) visible for 3s within 160 tiles with a 2s per-pilot cooldown.
 Terrain collision uses scaled body bounds separate from combat radii. Ground units sweep in half-tile steps,
 rest on their soles, clear one-tile rises with headroom, and fall when support is removed. Turret bases sit flush
 against their mounting tile. Flyers use momentum steering with obstacle whiskers and pack separation; ground units jump small gaps and ledges; shooters
@@ -262,7 +267,7 @@ Frontier buries select high-value weapon, armor and ore caches inside rock that 
 In Fast, buried armor rolls any slot at Common or Uncommon grade. Base armor caches roll any slot up to Rare.
 Pulses drill rock or hit the first target in range.
 The first twenty IDs preserve existing pulse gear and saves. IDs 20 through 339 combine sixteen projectile
-families, five firing patterns (`Solo` single, `Skipper` +3 bounces with +25% ricochet damage, `Duet` tight twin shots at 0.78× per bolt, `Titan` 1.55× damage / +5 blast / halved clip heavy siege ordnance, and `Carnival` triple fan at 0.68× per bolt) and four perks (`Vampire` +12 HP on kill, `Popcorn` +2 amber on kill, `Comet` recoil jump with +20% shot speed and 1.6× knockback, and `Static` bounded 28-damage chain lightning, 42 against wet enemies). Catalog order is persistent. Append new families without
+families, five firing patterns (`Solo` single, `Skipper` +3 bounces with +25% ricochet damage, `Duet` tight twin shots at 0.78× per bolt, `Titan` 1.55× damage / +5 blast / halved clip heavy siege ordnance, and `Carnival` triple fan at 0.68× per bolt) and four perks (`Vampire` +12 HP on kill, `Popcorn` +2 amber on kill, `Comet` recoil jump with +20% shot speed and 1.6× knockback, and `Static` bounded 28-damage chain lightning, 42 against wet enemies). IDs `343–345` (`named_gear.go`) append three source-specific **Named Legendaries** usable at Real level 10 without Core research (and immediately when found in Fast): *Last Avalanche* (`343`, The Warden wreckage — triggers overhead avalanche/overhang fracture), *Landlord* (`344`, Frontier `machine_depot` cache — `2×` structural collapse/masonry/gate power), and *Dinner Bell* (`345`, Frontier `research_bunker` cache — every 2 kills within 6s releases 2 homing explosive mechanical chickens). Catalog order is persistent. Append new families without
 reordering existing entries. The browser requests the catalog once and snapshots use numeric IDs.
 The server rolls twelve distinct families per seed. Common and uncommon appear outside strongholds.
 In Fast, guarded caches roll rare and epic variants with a one-in-three chance of one legendary cache per world. Real applies the tier table.
@@ -273,20 +278,19 @@ and recent blast effects at 100. Explosions excavate, displace pilots and damage
 ride the knockback. Despawning a pilot removes their active shots. Magazines belong to individual copies.
 Field pickups retain remaining ammo from the previous owner. Redeploying from storage replenishes it.
 
-## Leviathan
+## Guardians (The Warden & Leviathan)
 
-Fast and Real Depths each have one hovering Leviathan above the second Frontier base (1,400 HP) or central Vault base (750 HP).
-A global beacon points to it and a health bar appears within 140 tiles. Frontier limits pursuit to 220 tiles from home.
-The boss telegraphs alternating siege salvos and piercing beam sweeps, with a seismic slam against nearby pilots (16-tile trigger, 17.5-tile shockwave so stationary hovering inside trigger range cannot dodge it).
-Below half health it fires more often and adds two shots per salvo and sweep. Terrain impacts use normal collapse
-and gate protection. Falling debris, gates and chain kills cannot instantly remove it.
+`guardian.go`, `warden.go`, `boss.go`, `boss_rewards.go`, `web/warden.ts` and `web/boss.ts` run regional guardians in Fast and Real Depths (pruned in Real Foothills and Mines across both formats):
+- **The Warden (Frostline Frontier):** Heavy industrial walker mech anchored to `machine_depot` (west depot yard in Real Depths outside `quietRoad`, depot roof in Fast). Spawns at 900 HP solo and locks participant scaling once on first hit (+40% / +360 HP per additional live pilot within 80 tiles, capped at 4 pilots = 1,980 HP). Phase 1 patrols with safe thruster recovery over collapsed floors, firing telegraphed 4-round kinetic bursts (exposing `1.5×` leg weak points) and short-range seismic stomps. Below 50% HP, Phase 2 breaches nearby depot masonry, fires 5-shell arcing barrages, and vents its central reactor (`1.75×` weak point). Its wreckage guarantees **Last Avalanche (`343`)**, grade 5 armor, one Core and six amber.
+- **Leviathan (Vault Run):** Hovering central-vault guardian (750 HP) telegraphing alternating siege salvos, piercing beam sweeps, and close-range seismic slams (16-tile trigger, 17.5-tile shockwave), firing more often below half health.
 
+Terrain impacts obey normal collapse and final-gate protection. Falling debris, gates and chain kills cannot instantly remove either guardian.
 The server credits actual HP removed per deployment. Live pilots with at least 5% of surviving damage split
 36 amber (Vault 24) by qualifying damage, rounded individually with a minimum of two. Each gets kill credit,
 a dash refresh, one Core and a Rare weapon (Epic at 20%, Legendary at 35%). The leader always gets Legendary gear.
 The leader and anyone with at least 40% receive a second Core. Pilot ID breaks ties. Full packs spill the weapon.
 An empty armor slot earns a matching grade 3–4 plate at the pilot’s feet (4–5 for the leader).
-The wreck scatters a Legendary weapon, grade 5 armor, one Core and six amber. All rewards require extraction.
+All rewards require extraction.
 
 ## Profile persistence
 
@@ -313,6 +317,7 @@ outstanding storage operation per session. Only the hub mutates simulation state
   receives a `Completed` mask projected onto current catalog positions.
 
 - Schema 5 adds prize_claims with unique room and expedition IDs. Journaled rewards survive restarts and rotation changes.
+- Schema 6 (`ledger.go`, `rc_hooks.go`, `journal.go`) adds comparable `Profile` fields for Real skill ranks, gadget stash, favorites, 3 saved loadouts, and authoritative Journal records, backfilling `Journal.WeaponsSeen` from owned stash items on v5 → v6 upgrade and journaling per-run discoveries in `outcome.Journal` (committed on extraction/death/timeout across Fast & Real excluding Fast loaners and disconnects; personal records Real-only).
 - Schema 4 adds work_orders to SQLite. Legacy profiles read with zero Real progress and keep Fast XP and owned gear.
   The server stores Workshop order IDs, actions and targets atomically with balances, including denied requests.
   Replays return the original decision and current balance. Interrupted checkouts also restore utility copies.
@@ -321,7 +326,7 @@ outstanding storage operation per session. Only the hub mutates simulation state
 ## Campaign
 
 campaign.go and content/campaign.json define five fixed stages: First Light (find), Dead Air (relay site),
-Something Below (buried cache), Structural Problems (depot collapse) and The Warden (guardian contribution).
+Something Below (authored buried recorder cache in `events.go` with buried-cache fallback), Structural Problems (depot collapse crediting both nearby pilots and distant cutters in `station_terrain.go`) and The Warden (guardian contribution).
 The profile stores the committed stage index. A pilot deploys with that stage, and the raid marks it done once the
 objective credit exists. Any successful Fast or Real server extraction with the stage done advances it by one.
 Loss, disconnect, an unfinished objective or a stale stage changes nothing, and replayed receipts cannot advance it
@@ -466,10 +471,10 @@ aim control between firing and excavation. It resets on deployment and focus los
 ### Native Gamepad API (couch play)
 
 Standard-mapped W3C Gamepad controllers (`mapping === "standard"`, auto-detecting PlayStation DualSense vs. Xbox
-glyphs from `gamepad.id`) run end-to-end across lobby, Loadout, Workshop, P2P dialog, raids and spectating with zero Go
-server changes (`web/gamepad_map.ts`, `web/gamepad_focus.ts`, `web/gamepad_hud.ts`, `web/gamepad_dom.ts`,
+glyphs from `gamepad.id`) run end-to-end across lobby (`Deploy`, `Loadout`, `Workshop`, `Skills`, `Journal`), `#settings-dialog`, P2P dialog, raids and spectating with zero Go
+server changes (`web/gamepad_map.ts`, `web/gamepad_rc.ts`, `web/gamepad_focus.ts`, `web/gamepad_hud.ts`, `web/gamepad_dom.ts`,
 `web/gamepad_nav.ts`, `web/gamepad_haptics.ts`, `web/gamepad.ts`). Live controller intents merge non-destructively with
-keyboard state in `web/field_input.ts`. Activating a controller suspends `body.touch` (`Assist: false` on join and move)
+keyboard state in `web/field_input.ts` (`L3` activates Active Utilities with zero Jump/Dash latency while auto-sprint stays on Left Stick > 72%; holding `Create`/`View` + D-Pad emits quick signals while a short `< 240ms` tap toggles mute). `web/settings.ts` persists accessibility & audio preferences (`rift.settings.v1`: SFX/ambient volume, camera shake, reduced flashes, gore level, and `prefers-reduced-motion` defaults) wired into `web/sound.ts`, `web/collapse.ts`, `web/effects.ts` and `web/gore.ts`. `web/journal.ts` renders the Journal tab. Activating a controller suspends `body.touch` (`Assist: false` on join and move)
 for full 16:9 HUD, pack visibility, adaptive button prompts and a native-DPI overlay aim reticle; real keyboard, mouse
 (>12 px) or touch input exits gamepad mode seamlessly. Spatial D-pad/stick focus navigation preserves focus across
 `replaceChildren()` lobby/Workshop rebuilds and steps `<select>` menus inline (`Cross`/`A` edit mode or `L2`/`R2`).

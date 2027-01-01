@@ -226,7 +226,7 @@ function buildDialog(dialog: HTMLDialogElement): () => void {
   const syncAll = () => syncs.forEach((fn) => fn());
   const head = document.createElement("div");
   head.className = "set-dialog-head";
-  const title = document.createElement("h1");
+  const title = document.createElement("h2");
   title.id = "settings-title";
   title.textContent = "Settings";
   head.append(title);

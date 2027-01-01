@@ -75,6 +75,9 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 	if p.HP > 0 {
 		r.bleed(p, vx, vy, dmg, false)
 	} else {
+		if killer := r.Players[killerID]; killer != nil && killerGear == dinnerBellID {
+			hookNamedKill(r, killer, p.Point)
+		}
 		r.eliminate(p)
 	}
 }

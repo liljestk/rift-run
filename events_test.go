@@ -144,8 +144,8 @@ func TestCollapseAndGuardianCredit(t *testing.T) {
 	near.Stage = 4
 	r.creditBoss(near, 500)
 	for i, d := range r.Drones {
-		if d.Kind == leviathan {
-			r.damageDrone(i, d.HP, near)
+		if isGuardian(d.Kind) {
+			r.damageDrone(i, d.HP+2000, near)
 			break
 		}
 	}

@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("Leviathan beacon and enraged encounter", async ({ page }, info) => {
+test("Warden beacon and enraged encounter in Frontier", async ({
+  page,
+}, info) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -11,7 +13,7 @@ test("Leviathan beacon and enraged encounter", async ({ page }, info) => {
         if (label.endsWith(" tiles")) {
           window.beacon = label;
         }
-        if (label.startsWith("LEVIATHAN")) {
+        if (label.startsWith("THE WARDEN") || label.startsWith("LEVIATHAN")) {
           window.bossTitle = label;
         }
       }
@@ -28,15 +30,17 @@ test("Leviathan beacon and enraged encounter", async ({ page }, info) => {
         Object.assign(f.Boss, {
           X: f.Origin.X + 94,
           Y: f.Origin.Y + 28,
-          HP: 480,
+          HP: 400,
           Phase: 2,
-          State: "beam",
+          State: "vent",
+          WeakKind: "reactor",
+          WeakPoint: { X: f.Origin.X + 94, Y: f.Origin.Y + 28 },
         });
         f.Drones.push({
           ...f.Boss,
-          Kind: "leviathan",
+          Kind: f.Boss.Kind || "warden",
           ID: 99999,
-          Scale: 3.8,
+          Scale: 2.6,
           Angle: 2,
           Lock: f.Players[f.ID],
         });
@@ -52,7 +56,7 @@ test("Leviathan beacon and enraged encounter", async ({ page }, info) => {
   nearby = true;
   await expect
     .poll(() => page.evaluate(() => window.bossTitle))
-    .toContain("II   480 HP");
-  await page.screenshot({ path: info.outputPath("leviathan.png") });
+    .toContain("THE WARDEN  /  II   400 HP");
+  await page.screenshot({ path: info.outputPath("warden.png") });
   expect(errors).toEqual([]);
 });

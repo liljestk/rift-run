@@ -45,10 +45,15 @@ func (r *Raid) contributors() ([]string, int, string) {
 }
 
 func (r *Raid) bossWreck(at Point) {
+	r.bossWreckKind(at, guardianForFormat(r.Compact).Kind)
+}
+
+func (r *Raid) bossWreckKind(at Point, kind string) {
 	rng := rand.New(rand.NewPCG(r.Seed, bossLootStream))
 	ids, total, top := r.contributors()
 	for _, id := range ids {
 		r.Players[id].credits.guardian = true
+		hookRecordEnemyKill(r.Players[id], kind)
 		r.bossShare(r.Players[id], float64(r.bossDamage[id])/float64(total), id == top, rng)
 	}
 	r.bossDamage = nil
@@ -108,6 +113,7 @@ func (r *Raid) bossShare(p *Pilot, share float64, top bool, rng *rand.Rand) {
 	gear := r.bossGear(grade, rng)
 	if p.packSize() < bagLimit {
 		p.takeWeapon(Cache{Gear: gear, ref: r.newCopy()})
+		hookRecordWeaponSeen(p, gear)
 		p.Finds++
 	} else {
 		r.bossCache(Cache{Point: p.Point, Gear: gear})

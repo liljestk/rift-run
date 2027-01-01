@@ -115,7 +115,7 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 		if !s.Mini && t.Blast >= gateMinCraterR {
 			dmg += enemyArmor(kind) / 2
 		}
-		if r.damageDroneImpulse(i, dmg, ix, iy, s.owner, false) && !specFor(kind).Neutral && !isGuardian(kind) {
+		if r.damageDroneAt(i, dmg, ix, iy, s.Point, s.owner, false, false) && !specFor(kind).Neutral && !isGuardian(kind) {
 			kills++
 		}
 	}

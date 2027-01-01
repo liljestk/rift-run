@@ -124,12 +124,16 @@ function buildRecords(f: Frame) {
 }
 
 function buildWeapons(f: Frame) {
-  const total = f.Tools.length;
   const byGrade = new Map<string, [number, number]>(
     GRADES.map((g) => [g, [0, 0]]),
   );
+  let total = 0;
   let discovered = 0;
-  for (let id = 0; id < total; id++) {
+  for (let id = 2; id < f.Tools.length; id++) {
+    if (id === f.RealStarter) {
+      continue;
+    }
+    total++;
     const seen = weaponSeen(f, id);
     if (seen) {
       discovered++;

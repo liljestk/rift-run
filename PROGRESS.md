@@ -197,6 +197,19 @@ Generated cache counts from the sweep, including supply-only caches in the first
 - [ ] Collect human match data to tune time to first craft, tier pacing, prize value per hour and Vault Run versus Frontier.
 - [ ] Profile sustained elemental effects on physical phones.
 
+## Frostline Complete RC (M6–M10) · Implemented
+
+[Design spec](docs/superpowers/specs/2027-01-01-frostline-rc-design.md) ·
+[Swarmable plan](docs/superpowers/plans/2027-01-01-frostline-rc.md)
+
+- **Wave 0 (Schema v6 & Protocol v2 spine):** `rc_hooks.go`, `web/rc_hooks.ts`, `web/rc_boot.ts`, `schema6_test.go`. Extended `storageSize` to 346 (`343–345` Named Legendaries) and `projects` to 29 (`+3` utilities) while preserving `TestContentParity` on `tools[:340]`, `armorShop`, and the original 12 enemies. Schema v5 → v6 backfills `Journal.WeaponsSeen` from owned stash while keeping `Profile` Go-comparable.
+- **WP1 (Combat, Director, Dynamic Events, Support & Signals):** `director.go` (10/24 site budgets, 96-hostile cap, overflow queue, Real tier gating), `dynamic_events.go` (3 seeded Frontier events: Supply Transport, Exposed Vault, Escaped Elite), `enemy_support.go` (Shield Carrier `±60°` barrier & Repair Drone `3 HP/s` LOS beam), `signals.go` (4 quick pings `H/J/K/L`), and `web/enemy_support.ts`, `web/signals.ts`, `web/events_world.ts`.
+- **WP2 (Guardian Framework & The Warden):** `guardian.go`, `warden.go`, `web/warden.ts`, `web/boss.ts`. *The Warden* guards Frostline Frontier's `machine_depot` (Fast & Real Depths; 900 HP solo + 40%/extra pilot up to 4; Phase 1 bursts/stomps/leg weak points `1.5×`; Phase 2 breach/barrages/reactor weak point `1.75×`; guaranteed *Last Avalanche* drop); *Leviathan* stays in Vault Run.
+- **WP3 (Active Utilities, Named Legendaries & Inventory QoL):** `gadgets.go` (`G` Medical Injector, Survey Pulse, Remote Charge separate from Traversal rope/hook, persistent drop charges, overwrite-safe custody), `named_gear.go` (*Last Avalanche*, *Landlord*, *Dinner Bell*), `inventory_manage.go` (single/duplicate resale, favorites, 3 saved Real loadouts with safe starter fallback), and `web/gadgets.ts`, `web/saved_loadouts.ts`, `web/inventory_manage.ts`.
+- **WP4 (Real Skill Trees):** `skills.go`, `web/skills.ts` — Excavator, Ranger, Enforcer (9 nodes × 3 ranks, `max(0, level − 2)` points up to 8 at level 10, free respec, Real-only isolation).
+- **WP5 (Journal, Settings & M5 Polish):** `journal.go`, `web/journal.ts`, `web/settings.ts` (SFX/ambient volume, camera shake, reduced flashes, gore level, `prefers-reduced-motion` wired into `sound.ts`/`collapse.ts`/`effects.ts`/`gore.ts`), authored buried recorder (`events.go`), and distant depot-collapse cutter credit (`station_terrain.go`).
+- **WP6 (Touch/Gamepad Parity & E2E Hardening):** `web/gamepad_rc.ts` (`L3` Utility, `Create/View + D-Pad` quick signals, `< 240ms` mute tap, Settings/Skills/Journal nav), touch Gadget & Ping controls (`>= 44px`), `tests/frostline_rc.spec.js`, and `tests/reconnect.spec.js` (disconnect/reconnect, save-failure lockouts, narrow-landscape a11y).
+
 **Development deployment · 18 December 2026**
 Restarted the local game at [127.0.0.1:8080](http://127.0.0.1:8080) and verified the hourly board, next reward
 and Real starter loadout in the running browser. No public release.

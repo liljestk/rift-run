@@ -165,7 +165,7 @@ func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
 }
 
 func (r *Raid) fractureScaled(p Point, radius int, owner *Pilot, structScale float64) {
-	r.cutStations(p, radius)
+	r.cutStationsBy(p, radius, owner)
 	if radius >= 3 && len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{p, float64(radius + 5)})
 	}

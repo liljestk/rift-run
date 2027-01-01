@@ -50,6 +50,8 @@ func TestImportAndRecovery(t *testing.T) {
 	before.recordMission("blackout")
 	before.Locker[0] = 1
 	before.Stash[2], before.Stash[3] = 2, 1
+	before.Career.Journal.markWeapon(2)
+	before.Career.Journal.markWeapon(3)
 	var backup string
 	if err = l.db.QueryRow("SELECT legacy_backup FROM profiles WHERE id=?", key).Scan(&backup); err != nil || backup != raw {
 		t.Fatal("missing backup", err)
@@ -110,6 +112,8 @@ func TestAtomicReceipt(t *testing.T) {
 	p, rep, err := l.settle("key", "id", outcome{})
 	expected := Profile{Bank: 9, Earned: 9, Runs: 1}
 	expected.Career.RealXP = 60
+	expected.Career.Journal.BestAmber = 9
+	expected.Career.Journal.markWeapon(2)
 	expected.recordMission("blackout")
 	expected.Locker[0] = 1
 	expected.Stash[2] = 1

@@ -39,8 +39,12 @@ func (w *World) openHatch(x int) {
 }
 
 func (r *Raid) cutStations(p Point, radius int) {
-	var cutter *Pilot
-	lookedUp := false
+	r.cutStationsBy(p, radius, nil)
+}
+
+func (r *Raid) cutStationsBy(p Point, radius int, owner *Pilot) {
+	cutter := owner
+	lookedUp := owner != nil
 	for _, d := range r.Chart {
 		for _, s := range d.Sites {
 			if len(s.Cuts) == 0 || r.stations.FallenSites&s.Bit != 0 || s.distance(p) > float64(radius+16) {

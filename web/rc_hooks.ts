@@ -91,19 +91,12 @@ type EnemyDrawHook = (
   pose: EnemyPose,
   now: number,
 ) => void;
-type EnemyOverlayHook = (
-  c: Paint,
-  bot: Drone,
-  all: readonly Drone[],
-  now: number,
-) => void;
 
 const lobbyHooks: LobbyHook[] = [];
 const worldDrawHooks: WorldDrawHook[] = [];
 const overlayWorldHooks: OverlayWorldHook[] = [];
 const overlayHudHooks: OverlayHudHook[] = [];
 const enemyRenderers = new Map<string, EnemyDrawHook>();
-const enemyOverlays: EnemyOverlayHook[] = [];
 const settingsInits: (() => void)[] = [];
 let gadgetPicker: (real: boolean) => number = () => 0;
 
@@ -125,10 +118,6 @@ export function registerOverlayHud(fn: OverlayHudHook) {
 
 export function registerEnemyDraw(kind: string, fn: EnemyDrawHook) {
   enemyRenderers.set(kind, fn);
-}
-
-export function registerEnemyOverlay(fn: EnemyOverlayHook) {
-  enemyOverlays.push(fn);
 }
 
 export function registerGadgetPicker(fn: (real: boolean) => number) {
@@ -187,17 +176,6 @@ export function runEnemyDraw(
   }
   fn(c, bot, pose, now);
   return true;
-}
-
-export function runEnemyOverlays(
-  c: Paint,
-  bot: Drone,
-  all: readonly Drone[],
-  now: number,
-) {
-  for (const fn of enemyOverlays) {
-    fn(c, bot, all, now);
-  }
 }
 
 export function gadgetJoinField(real: boolean): { Gadget?: number } {

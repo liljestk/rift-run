@@ -99,7 +99,7 @@ func initLedgerSchema(tx *sql.Tx, dir string) error {
 			return err
 		}
 	}
-	if version > 0 && version < journalBackfillSchema {
+	if version < journalBackfillSchema {
 		if err := migrateJournalWeapons(tx); err != nil {
 			return err
 		}
@@ -143,6 +143,10 @@ func migrateJournalWeapons(tx *sql.Tx) error {
 			}
 		}
 		list = append(list, entry{id, p})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
 	}
 	if err := rows.Close(); err != nil {
 		return err

@@ -214,7 +214,7 @@ func (r *Raid) pulse(p *Pilot) {
 			r.craterBy(last, 5, p)
 			nova := tool
 			nova.Blast = gateMinCraterR
-			r.splash(&Shot{Point: last, Gear: p.Gear, owner: p}, 6, nova)
+			r.splashScaled(&Shot{Point: last, Gear: p.Gear, owner: p}, 6, nova, hookSkillDemolition(p))
 			return
 		}
 		if r.solid(last.X, last.Y) {
@@ -249,7 +249,7 @@ func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 		dx, dy := bot.X-source.X, bot.Y-source.Y
 		d := max(0.5, math.Sqrt(dx*dx+dy*dy))
 		at, kind := bot.Point, bot.Kind
-		killed := r.damageDroneImpulse(hitIdx, tools[gear].Damage, dx/d*0.9, dy/d*0.9-0.25, source, false)
+		killed := r.damageDroneAt(hitIdx, tools[gear].Damage, dx/d*0.9, dy/d*0.9-0.25, hit, source, false, false)
 		if killed && !isGuardian(kind) && !specFor(kind).Neutral {
 			r.killEffect(source, at, tools[gear].Effect)
 		}

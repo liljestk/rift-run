@@ -3,6 +3,7 @@
 import { scale } from "./art";
 import { cacheLoot } from "./chase";
 import { light } from "./effects";
+import { isGamepadMode } from "./gamepad_hud";
 import { drawKeyPrompt, project, type Paint } from "./marker_icons";
 import { needed } from "./rank";
 import type { RCLayer } from "./rc_hooks";
@@ -57,7 +58,8 @@ function syncGadgetHud(f: Frame) {
     return;
   }
   const view = gadgetHudView(f, gid, charges, armed);
-  const key = `${view.mode}:${view.title}:${view.badge}`;
+  const kbdText = isGamepadMode() ? "L3" : "G";
+  const key = `${kbdText}:${view.mode}:${view.title}:${view.badge}`;
   if (el.dataset.state === key) {
     return;
   }
@@ -65,7 +67,7 @@ function syncGadgetHud(f: Frame) {
   el.hidden = false;
   el.className = view.mode;
   const kbd = document.createElement("kbd");
-  kbd.textContent = "G";
+  kbd.textContent = kbdText;
   const name = document.createElement("strong");
   name.textContent = view.title;
   const info = document.createElement("span");
@@ -192,7 +194,14 @@ export function drawGadgetOverlayWorld(
   for (const ch of f.Charges ?? []) {
     if (ch.Armed && ch.Owner === f.ID) {
       const pt = project(ch.X, ch.Y, layer.eye, layer.kick, layer.sx, layer.sy);
-      drawKeyPrompt(c, pt.x, pt.y - 20 * layer.sy, "G", "DETONATE", "#ff688c");
+      drawKeyPrompt(
+        c,
+        pt.x,
+        pt.y - 20 * layer.sy,
+        isGamepadMode() ? "L3" : "G",
+        "DETONATE",
+        "#ff688c",
+      );
     }
   }
   if ((f.ScanUntil ?? 0) > 0 && f.Players[f.ID].Status === "live") {

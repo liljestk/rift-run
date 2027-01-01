@@ -50,7 +50,7 @@ test("Vault previews the actual job and payout on touch", async ({
   await page.screenshot({ path: info.outputPath("vault-choices.png") });
   await page.locator("#Mode label").first().tap();
   await expect(checked).toContainText("High Voltage");
-  await page.getByText("Demolition", { exact: true }).tap();
+  await page.locator("#Mission").getByText("Demolition", { exact: true }).tap();
   await page.getByText("Vault Run", { exact: true }).tap();
   await expect(checked).toContainText("Blackout");
   await page.locator("#drop").tap();

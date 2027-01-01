@@ -215,11 +215,7 @@
 }
 
 .touch.live #gadget-hud:not([hidden]) {
-  bottom: auto;
-  top: calc(var(--top) + 52px);
-  right: var(--right);
-  padding: 4px 8px;
-  font-size: 11px;
+  display: none;
 }
 
 @media (max-width: 480px) {

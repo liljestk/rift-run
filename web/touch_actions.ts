@@ -95,6 +95,15 @@ export function updateTouch(f: Frame) {
   showGadget(f);
 }
 
+function gadgetBtnMeta(f: Frame, id: number, charges: number, armed: boolean) {
+  const name = f.Gadgets?.find((g) => g.ID === id)?.Name ?? "Utility";
+  return {
+    label: armed ? "Detonate Remote Charge" : `${name} (${charges})`,
+    count: armed ? "DET" : String(charges),
+    glyphId: armed ? 3 : id,
+  };
+}
+
 function showGadget(f: Frame) {
   const btn = document.querySelector<HTMLButtonElement>("#touch-gadget");
   if (!btn) {
@@ -103,23 +112,22 @@ function showGadget(f: Frame) {
   const me = f.Players[f.ID];
   const id = me.Gadget ?? 0;
   const charges = me.GadgetCharges ?? 0;
-  btn.hidden = !id || !charges;
+  const armed = f.Charges?.some((c) => c.Armed && c.Owner === f.ID) ?? false;
+  btn.hidden = !armed && (!id || !charges);
   if (btn.hidden) {
     return;
   }
-  const name = f.Gadgets?.find((g) => g.ID === id)?.Name ?? "Utility";
-  const label = `${name} (${charges})`;
+  const { label, count, glyphId } = gadgetBtnMeta(f, id, charges, armed);
   if (btn.getAttribute("aria-label") !== label) {
     btn.setAttribute("aria-label", label);
   }
   const span = btn.querySelector("span");
-  const count = String(charges);
   if (span && span.textContent !== count) {
     span.textContent = count;
   }
-  if (btn.dataset.gadget !== String(id)) {
-    btn.dataset.gadget = String(id);
-    btn.querySelector("svg")?.replaceWith(icon(gadgetIcon(id)));
+  if (btn.dataset.gadget !== String(glyphId)) {
+    btn.dataset.gadget = String(glyphId);
+    btn.querySelector("svg")?.replaceWith(icon(gadgetIcon(glyphId)));
   }
 }
 

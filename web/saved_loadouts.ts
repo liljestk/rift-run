@@ -152,7 +152,10 @@ function saveSlot(
     command("loadout", {
       Request: pending,
       KitSlot: slot,
-      KitName: name.trim().slice(0, 18),
+      KitName: name
+        .replace(/[^\x20-\x7e]/g, "")
+        .trim()
+        .slice(0, 18),
       Gear: selection.Gear,
       Armor: [...armor],
       Suit: selection.Suit,

@@ -63,6 +63,7 @@ func (p *Profile) buyStock(key string) bool {
 		p.Locker[r.Item-1]++
 	} else {
 		p.Stash[r.Item]++
+		p.Career.Journal.markWeapon(r.Item)
 	}
 	return true
 }

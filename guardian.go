@@ -43,6 +43,7 @@ func init() {
 	hookStepGuardian = func(r *Raid, b *Drone) { r.stepGuardian(b) }
 	hookGuardianHUD = func(r *Raid) *BossHUD { return r.guardianHUD() }
 	hookGuardianWreckWeapon = func(r *Raid, rng *rand.Rand) int { return r.guardianWreckWeapon(rng) }
+	hookScaleGuardian = func(r *Raid, b *Drone) { r.wardenScaleHP(b) }
 	hookWardenWeakPoint = func(r *Raid, d *Drone, at Point, dmg int, source *Pilot) int {
 		return r.wardenWeakPointDamage(d, at, dmg, source)
 	}
@@ -195,8 +196,8 @@ func (r *Raid) wardenWeakPointDamage(d *Drone, at Point, dmg int, source *Pilot)
 }
 
 func hitsWardenWeakPoint(wp, at Point, source *Pilot) bool {
-	if at.distance(wp) <= wardenWeakRadius {
-		return true
+	if at != (Point{}) {
+		return at.distance(wp) <= wardenWeakRadius
 	}
 	if source == nil || source.input.Aim == (Point{}) {
 		return false

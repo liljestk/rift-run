@@ -271,8 +271,8 @@ func (r *Raid) makeEventCache(rng *rand.Rand, at Point, kind string) Cache {
 	p := r.eventCacheParts(kind)
 	if rng.IntN(3) == 0 {
 		id := armorID(rng.IntN(armorSlots), grade+1)
-		return Cache{Point: at, Gear: -1, Armor: id, Strength: armorShop[id-1].Strength, Amber: 2 + grade, Parts: p}
+		return Cache{ref: r.newCopy(), Point: at, Gear: -1, Armor: id, Strength: armorShop[id-1].Strength, Amber: 2 + grade, Parts: p}
 	}
 	gear := legacy + rng.IntN(len(families))*patterns*perks + grade*perks + rng.IntN(perks)
-	return Cache{Point: at, Gear: gear, Amber: 2 + grade, Parts: p}
+	return Cache{ref: r.newCopy(), Point: at, Gear: gear, Amber: 2 + grade, Parts: p}
 }

@@ -11,7 +11,7 @@
     "volcanic",
     "ruins"
   ],
-  "guardian": "leviathan",
+  "guardian": "warden",
   "elites": ["Frostjaw", "Whiteout", "Rimebreaker", "Old Static"],
   "conditions": [
     { "id": "normal", "weight": 4 },
