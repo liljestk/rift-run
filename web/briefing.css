@@ -30,10 +30,11 @@ body:not(.real) .real-only {
     sans-serif;
 }
 #board #rules-help {
-  font-size: 0.92em;
+  font-size: max(0.78rem, 0.92em);
   line-height: 1.4;
   margin: 0.65em 0 1.15em;
   max-width: none;
+  text-wrap: pretty;
   color: var(--ink);
 }
 #board #Rules span {
@@ -61,7 +62,7 @@ body:not(.real) .real-only {
   display: flex;
   justify-content: space-between;
   margin: 0 0 0.85em;
-  font-size: 0.86em;
+  font-size: max(0.75rem, 0.86em);
   letter-spacing: 0.16em;
   color: #d0dde3;
 }
@@ -95,7 +96,7 @@ body:not(.real) .real-only {
   position: absolute;
   opacity: 0;
 }
-#board label:has(:checked) {
+#board label:has(input:checked) {
   background: #ff98361f;
   border-color: #ff9e4f;
   box-shadow: inset 3px 0 #ff9e4f;
@@ -117,7 +118,7 @@ body:not(.real) .real-only {
   grid-row: 2;
   color: #b8cacf;
   font:
-    500 clamp(11px, 0.94vw, 16px)/1.4 "Space Grotesk",
+    500 clamp(0.78rem, 0.7rem + 0.35vw, 1rem)/1.4 "Space Grotesk",
     sans-serif;
 }
 #board b {

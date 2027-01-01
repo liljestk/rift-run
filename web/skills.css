@@ -26,8 +26,11 @@
   min-inline-size: 0;
 }
 
-#board .skills-summary strong {
+#board .skills-summary h2 {
+  display: block;
+  margin: 0;
   color: var(--gold);
+  letter-spacing: normal;
   font:
     700 1.02em/1.3 "Space Grotesk",
     sans-serif;
@@ -36,7 +39,7 @@
 #board .skills-summary span {
   color: #c8eafa;
   font:
-    500 0.88em/1.35 "Space Grotesk",
+    500 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
     sans-serif;
 }
 
@@ -146,7 +149,7 @@
 
 #board .skill-detail {
   font:
-    500 0.85em/1.35 "Space Grotesk",
+    500 max(0.78rem, 0.85em)/1.35 "Space Grotesk",
     sans-serif;
   color: #364d5e;
   overflow-wrap: break-word;
@@ -154,7 +157,7 @@
 
 #board .skill-effect {
   font:
-    700 0.82em/1.35 "IBM Plex Mono",
+    700 max(0.76rem, 0.82em)/1.35 "IBM Plex Mono",
     monospace;
   color: var(--ink);
   overflow-wrap: break-word;

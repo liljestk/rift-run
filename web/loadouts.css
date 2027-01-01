@@ -32,8 +32,9 @@
 
 #board #gadget-slot .gadget-hint {
   color: #405465;
+  letter-spacing: normal;
   font:
-    500 0.88em/1.35 "Space Grotesk",
+    500 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
     sans-serif;
 }
 
@@ -70,8 +71,9 @@
 #board #loadout-kits small,
 #board #inv-manage .inv-status {
   color: #314859;
+  letter-spacing: normal;
   font:
-    500 0.88em/1.35 "Space Grotesk",
+    500 max(0.78rem, 0.88em)/1.35 "Space Grotesk",
     sans-serif;
 }
 

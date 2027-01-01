@@ -107,3 +107,41 @@ test("a fresh Fast pilot can borrow a laser and Legendary armor without Real unl
   );
   await expect(page.locator("#shield")).toHaveText("Armor 36");
 });
+
+test("lobby menus keep readable typography, contrast, touch targets and heading levels", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#drop")).toBeEnabled();
+  const identity = await page.evaluate(() => {
+    const input = document.querySelector("#identity input");
+    const button = document.querySelector("#identity button");
+    return {
+      inputH: input.getBoundingClientRect().height,
+      buttonH: button.getBoundingClientRect().height,
+      buttonFont: parseFloat(getComputedStyle(button).fontSize),
+    };
+  });
+  expect(identity.inputH).toBeGreaterThanOrEqual(44);
+  expect(identity.buttonH).toBeGreaterThanOrEqual(44);
+  expect(identity.buttonFont).toBeGreaterThanOrEqual(12);
+
+  await page.getByText("Real", { exact: true }).click();
+  await page.getByRole("button", { name: "Loadout", exact: true }).click();
+  const gadget = await page.evaluate(() => {
+    const label = document.querySelector("#gadget-slot label");
+    const hint = document.querySelector("#gadget-slot .gadget-hint");
+    return {
+      bg: getComputedStyle(label).backgroundColor,
+      tracking: getComputedStyle(hint).letterSpacing,
+      font: parseFloat(getComputedStyle(hint).fontSize),
+    };
+  });
+  expect(gadget.bg).toBe("rgb(255, 255, 255)");
+  expect(gadget.tracking).toBe("normal");
+  expect(gadget.font).toBeGreaterThanOrEqual(12);
+
+  await page.getByRole("button", { name: "Skills", exact: true }).click();
+  await expect(page.locator("#skills-panel h2")).toBeVisible();
+  await expect(page.locator("#skills-panel h3").first()).toBeVisible();
+});

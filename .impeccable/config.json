@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "designSystem": {
+      "enabled": false
+    },
+    "ignoreRules": [
+      "dark-glow",
+      "hard-offset-shadow",
+      "side-tab",
+      "nested-cards",
+      "border-accent-on-rounded"
+    ],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "createdAt": "2027-01-01T17:54:15.642Z",
+        "reason": "Frostline UI body font paired with Barlow Condensed and IBM Plex Mono"
+      }
+    ]
+  }
+}

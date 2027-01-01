@@ -32,7 +32,7 @@ body:not(.live) :is(#element-bar, #case-tracker) {
 #posting small {
   color: var(--gold);
   font:
-    600 0.85em "IBM Plex Mono",
+    600 max(0.75rem, 0.85em) "IBM Plex Mono",
     monospace;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -45,7 +45,7 @@ body:not(.live) :is(#element-bar, #case-tracker) {
 }
 #posting em {
   font-style: normal;
-  font-size: 0.95em;
+  font-size: max(0.78rem, 0.95em);
   border-top: 1px solid #ffffff36;
   padding-top: 6px;
   margin-top: 3px;

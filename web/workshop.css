@@ -192,6 +192,13 @@ section:has(#debrief:not([hidden])) #debrief dl {
   opacity: 0.82;
 }
 @media (max-width: 420px) {
+  #board #tabs {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  #board #tabs button {
+    padding: 8px 2px;
+  }
   #board .wallet {
     grid-template-columns: 1fr;
   }

@@ -14,7 +14,7 @@
   flex: 1;
   min-width: 0;
   font:
-    600 0.85em "IBM Plex Mono",
+    600 max(0.8125rem, 0.85em) "IBM Plex Mono",
     monospace;
   background: #0b1821dc;
   color: #eef8fc;
@@ -22,13 +22,18 @@
   padding: 0.55em 0.75em;
   border-radius: 3px;
 }
-#identity input:focus {
-  outline: none;
+#identity input::placeholder {
+  color: #9db6c4;
+  opacity: 1;
+}
+#identity input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
   border-color: #ff9e4f;
 }
 #identity button {
   font:
-    700 0.78em "Space Grotesk",
+    700 max(0.8125rem, 0.85em) "Space Grotesk",
     sans-serif;
   padding: 0.55em 1.05em;
   clip-path: none;
@@ -48,7 +53,7 @@
   border: 1px solid #6b889950;
   text-transform: none;
   padding: 0.35em 0.7em;
-  font-size: 0.76em;
+  font-size: max(0.75rem, 0.82em);
 }
 .pilots button.active {
   background: #ff923f2a;

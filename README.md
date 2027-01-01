@@ -129,13 +129,14 @@ three drone or hunter kills, and Redline pays nine for collecting a core.
 ```sh
 npx playwright install chromium --only-shell
 npm run check
+npx impeccable detect http://127.0.0.1:8080
 go test -run '^$' -bench 'BenchmarkFrontier|BenchmarkElements' -benchtime=100x .
 $env:RIFT_MAP_SWEEP = '1'
 go test -run '^TestTierRoutes$' -timeout 8m .
 Remove-Item Env:RIFT_MAP_SWEEP
 ```
 
-Read [DESIGN.md](DESIGN.md) and [AGENTS.md](AGENTS.md) before changing the game.
+Project-tuned UI detector waivers live in `.impeccable/config.json` (with `designSystem` disabled so root `DESIGN.md` remains the game architecture spec). Read [DESIGN.md](DESIGN.md) and [AGENTS.md](AGENTS.md) before changing the game.
 
 ## Field finds
 

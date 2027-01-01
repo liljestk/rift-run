@@ -27,7 +27,7 @@
 .journal-records small {
   color: var(--ice);
   font:
-    600 0.8em "IBM Plex Mono",
+    600 max(0.75rem, 0.8em) "IBM Plex Mono",
     monospace;
   letter-spacing: 0.1em;
 }
@@ -52,7 +52,7 @@
     sans-serif;
 }
 .journal-stat span {
-  font-size: 0.82em;
+  font-size: max(0.78rem, 0.82em);
   color: #c8eafa;
 }
 .journal-section {
@@ -149,7 +149,7 @@
 }
 #board .journal-card-top b {
   font:
-    600 0.78em "IBM Plex Mono",
+    600 max(0.72rem, 0.78em) "IBM Plex Mono",
     monospace;
   color: #466072;
   white-space: nowrap;
@@ -162,7 +162,7 @@
 }
 .journal-card small {
   font:
-    600 0.78em "IBM Plex Mono",
+    600 max(0.72rem, 0.78em) "IBM Plex Mono",
     monospace;
   letter-spacing: 0.03em;
   color: #7c4d04;
@@ -171,7 +171,7 @@
   color: var(--ice);
 }
 .journal-card span {
-  font-size: 0.84em;
+  font-size: max(0.78rem, 0.84em);
   line-height: 1.35;
   color: #364d5e;
 }

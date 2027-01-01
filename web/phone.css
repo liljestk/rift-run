@@ -83,7 +83,7 @@
     min-height: 58px;
   }
   #tabs {
-    padding: 6px;
+    padding: 6px var(--board-pad);
     margin-bottom: 8px;
   }
 }

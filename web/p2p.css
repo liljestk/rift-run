@@ -85,6 +85,15 @@
     600 13px "IBM Plex Mono",
     monospace;
 }
+#p2p-dialog input::placeholder,
+#p2p-dialog textarea::placeholder {
+  color: #9db6c4;
+  opacity: 1;
+}
+#p2p-dialog small {
+  letter-spacing: normal;
+  font-size: 0.8125rem;
+}
 #p2p-dialog textarea {
   min-height: 68px;
   resize: vertical;

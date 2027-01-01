@@ -52,6 +52,7 @@ em {
   max-width: min(36vw, 410px);
   margin: 0.65em 0;
   line-height: 1.45;
+  text-wrap: pretty;
 }
 #medals:empty {
   display: none;
@@ -65,7 +66,7 @@ em {
 #identity input,
 .p2p-actions button {
   border-radius: 8px;
-  min-height: 38px;
+  min-height: 44px;
 }
 #drop,
 #identity form button,
@@ -106,16 +107,18 @@ em {
   scrollbar-color: #6186a6 transparent;
 }
 #board {
+  --board-pad: clamp(14px, 1.5vw, 24px);
   color: var(--ink);
   background: var(--sky);
   border: var(--rim);
   border-radius: 22px;
-  padding: 0 clamp(14px, 1.5vw, 24px) 12px;
+  font-size: clamp(0.84rem, 0.8rem + 0.16vw, 0.96rem);
+  padding: 0 var(--board-pad) 12px;
 }
 #tabs {
   background: var(--sky);
-  margin: 0 -1em 1.25em;
-  padding: 1em;
+  margin: 0 calc(var(--board-pad) * -1) 1.15em;
+  padding: 12px var(--board-pad);
   border-bottom: var(--line);
   gap: 6px;
 }
@@ -141,6 +144,8 @@ em {
 }
 #board #tabs button {
   box-shadow: 0 3px var(--ink);
+  font-size: clamp(0.6875rem, 0.58rem + 0.35vw, 0.9rem);
+  min-width: 0;
 }
 #board button {
   font:
@@ -154,7 +159,7 @@ em {
   background: var(--gold);
   color: #07243d;
 }
-#board label:has(:checked) {
+#board label:has(input:checked) {
   background: #087da0;
   color: white;
   box-shadow: none;
@@ -166,7 +171,7 @@ em {
 #board label span {
   color: #405465;
 }
-#board label:has(:checked) :is(span, b),
+#board label:has(input:checked) :is(span, b),
 #board #Mode label,
 #board #Mode label span {
   color: white;
@@ -177,7 +182,7 @@ em {
 #board #Gear label[data-find] :is(span, b) {
   color: white;
 }
-#board #Gear label[data-find]:has(:checked) {
+#board #Gear label[data-find]:has(input:checked) {
   background: #075775;
 }
 #board #Mission b {
@@ -198,7 +203,7 @@ em {
     linear-gradient(#ff894235, #30172bf7 95%),
     url("./frostline.png") 98% 34% / 185% auto;
 }
-#board #Mode label:has(:checked) {
+#board #Mode label:has(input:checked) {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 3px #23dcff;
 }

@@ -108,10 +108,7 @@ function headerBar(
   const head = node("div", "", "skills-head");
   const summary = node("div", "", "skills-summary");
   summary.append(
-    node(
-      "strong",
-      `Real Lv ${lv} · ${avail} / ${total} skill points available`,
-    ),
+    node("h2", `Real Lv ${lv} · ${avail} / ${total} skill points available`),
     node("span", "Earn 1 point per Real level (Lv 3–10, max 8). Free respec."),
   );
   const reset = node("button", "Reset Skills (Free)", "skills-reset");
