@@ -18,26 +18,34 @@ func testTruceCoopExtract(t *testing.T) {
 		t.Fatal("expected stillExtracting to succeed at exit 1")
 	}
 	a.Status = "secured"
-	if a.pilotM4.coopXPBonus <= 0 || a.pilotM4.standingGain != 10 {
-		t.Fatalf("first partner missing coop bonus: xp=%d gain=%d", a.pilotM4.coopXPBonus, a.pilotM4.standingGain)
+	if !a.pilotM4.coopAwarded || a.pilotM4.standingGain != 10 {
+		t.Fatalf("first partner missing coop bonus: awarded=%v gain=%d", a.pilotM4.coopAwarded, a.pilotM4.standingGain)
 	}
 	r.Ticks -= 10 * hz
 	hookRecordPactExtract(r, b, 1)
-	if b.pilotM4.coopXPBonus <= 0 || b.pilotM4.standingGain != 10 {
-		t.Fatalf("second partner missing coop bonus: xp=%d gain=%d", b.pilotM4.coopXPBonus, b.pilotM4.standingGain)
+	if !b.pilotM4.coopAwarded || b.pilotM4.standingGain != 10 {
+		t.Fatalf("second partner missing coop bonus: awarded=%v gain=%d", b.pilotM4.coopAwarded, b.pilotM4.standingGain)
 	}
-	baseRep := RunReport{Real: true, Outcome: "extracted", Amber: 2, Cores: 1}
-	baseRep.ActiveTicks = standingMinActiveTicks
-	paBase := pa
-	paBase.scoreReal(&baseRep, contracts[0].ID, 0, false, nil)
-	coopRep := baseRep
-	coopRep.CoopXPBonus = 5
-	pa.scoreReal(&coopRep, contracts[0].ID, 0, false, nil)
-	if coopRep.XP != baseRep.XP+5 {
-		t.Fatalf("scoreReal coop XP=%d want %d", coopRep.XP, baseRep.XP+5)
+	// Intro clear: Bonus > 0 gives exitXP=20 -> +25% = 5.
+	introRep := RunReport{Real: true, Outcome: "extracted", Amber: 2, Bonus: 5, CoopExtract: true}
+	introRep.ActiveTicks = standingMinActiveTicks
+	paIntro := pa
+	paIntro.scoreReal(&introRep, contracts[0].ID, 0, false, nil)
+	if introRep.CoopXPBonus != 5 || introRep.XP != introRep.Breakdown.Extraction+introRep.Breakdown.Contract+5 {
+		t.Fatalf("intro coop XP=%d bonus=%d want bonus=5", introRep.XP, introRep.CoopXPBonus)
+	}
+	// Repeat clear (missionCount >= introClears): Bonus > 0 with Kills=3 gives exitXP=10 -> +25% rounded = 3.
+	paRepeat := pa
+	paRepeat.recordMission(contracts[0].ID)
+	paRepeat.recordMission(contracts[0].ID)
+	repeatRep := RunReport{Real: true, Outcome: "extracted", Amber: 2, Bonus: 5, Kills: 3, CoopExtract: true}
+	repeatRep.ActiveTicks = standingMinActiveTicks
+	paRepeat.scoreReal(&repeatRep, contracts[0].ID, 0, false, nil)
+	if repeatRep.CoopXPBonus != 3 || repeatRep.XP != repeatRep.Breakdown.Field+repeatRep.Breakdown.Extraction+repeatRep.Breakdown.Contract+3 {
+		t.Fatalf("repeat coop XP=%d bonus=%d want bonus=3", repeatRep.XP, repeatRep.CoopXPBonus)
 	}
 	maxProf := standingTestProfile(0, 0)
-	maxRep := coopRep
+	maxRep := introRep
 	maxProf.scoreReal(&maxRep, contracts[0].ID, 0, false, nil)
 	if maxRep.XP != 0 {
 		t.Fatalf("max-level coop XP not capped: %d", maxRep.XP)
@@ -53,19 +61,19 @@ func testTruceCoopExpired(t *testing.T, pa, pb Profile) {
 	r2.raidM4.pacts = map[string]int{"a2": 1, "b2": 1}
 	hookRecordPactExtract(r2, a2, 1)
 	a2.Status = "secured"
-	if a2.pilotM4.coopXPBonus != 0 || a2.pilotM4.standingGain != 0 {
+	if a2.pilotM4.coopAwarded || a2.pilotM4.standingGain != 0 {
 		t.Fatalf("far partner falsely awarded first extractor: %+v", a2.pilotM4)
 	}
 	b3 := standingTestPilot(&pb, Point{90, 20})
 	r2.Players["b3"] = b3
 	r2.raidM4.pacts["b3"] = 1
 	hookRecordPactExtract(r2, b3, 2)
-	if b3.pilotM4.coopXPBonus != 0 || b3.pilotM4.standingGain != 0 {
+	if b3.pilotM4.coopAwarded || b3.pilotM4.standingGain != 0 {
 		t.Fatalf("different exit falsely awarded partner: %+v", b3.pilotM4)
 	}
 	r2.Ticks -= coopExtractWindowTicks
 	hookRecordPactExtract(r2, b2, 1)
-	if b2.pilotM4.coopXPBonus != 0 || b2.pilotM4.standingGain != 0 {
+	if b2.pilotM4.coopAwarded || b2.pilotM4.standingGain != 0 {
 		t.Fatalf("expired window falsely awarded second extractor: %+v", b2.pilotM4)
 	}
 }
@@ -96,17 +104,39 @@ func testTrucePingsAndCredit(t *testing.T) {
 	}
 
 	b.Point = Point{55, 20}
+	testTruceSharedKillCredit(t, r, pr, a, b)
+}
+
+func testTruceSharedKillCredit(t *testing.T, r *Raid, pr Profile, a, b *Pilot) {
+	afk := standingTestPilot(&pr, Point{55, 20}) // 30 tiles: outside base 24-tile Bounty shareRadius, inside 48-tile Pact range.
 	far := standingTestPilot(&pr, Point{100, 20})
-	r.Players["far"] = far
+	r.Players["afk"], r.Players["far"] = afk, far
+	r.raidM4.pacts["afk"] = 1
 	r.raidM4.pacts["far"] = 1
+	// Guardian: passive AFK ally gets 0 credit; <5% damager within 48 tiles gets shared credit.
 	r.creditBoss(a, 100)
+	r.creditBoss(b, 1)
+	r.creditBoss(far, 1)
 	r.bossWreckKind(Point{25, 20}, warden)
-	if !b.credits.guardian || far.credits.guardian {
-		t.Fatalf("guardian pact credit: near=%v far=%v", b.credits.guardian, far.credits.guardian)
+	if !b.credits.guardian || afk.credits.guardian || far.credits.guardian {
+		t.Fatalf("guardian pact credit: assist=%v afk=%v far=%v", b.credits.guardian, afk.credits.guardian, far.credits.guardian)
 	}
-	r.creditElite(Point{25, 20}, a)
-	if !b.credits.elite || b.record.EliteKills != 1 || b.Kills != 1 || far.credits.elite {
-		t.Fatalf("elite pact credit: near=%v/%d/%d far=%v", b.credits.elite, b.record.EliteKills, b.Kills, far.credits.elite)
+	// Elite: passive AFK ally gets 0 credit; ally who damaged the Elite gets shared credit.
+	elite := Drone{ID: 777, Kind: "scout", Elite: "Iron Scout", Point: Point{25, 20}, HP: 50, MaxHP: 50}
+	r.Drones = []Drone{elite}
+	r.damageDroneAt(0, 5, 0, 0, elite.Point, b, true, true)
+	r.damageDroneAt(0, 100, 0, 0, elite.Point, a, true, true)
+	if !b.credits.elite || b.record.EliteKills != 1 || b.Kills != 1 || afk.credits.elite || afk.record.EliteKills != 0 || far.credits.elite {
+		t.Fatalf("elite pact credit: assist=%v/%d/%d afk=%v/%d far=%v",
+			b.credits.elite, b.record.EliteKills, b.Kills, afk.credits.elite, afk.record.EliteKills, far.credits.elite)
+	}
+	// Recent revive support (<= 10s) of the killer grants shared Pact Elite credit.
+	recordPactSupport(r, "afk", "a")
+	elite2 := Drone{ID: 778, Kind: "scout", Elite: "Iron Scout", Point: Point{25, 20}, HP: 50, MaxHP: 50}
+	r.Drones = []Drone{elite2}
+	r.damageDroneAt(0, 100, 0, 0, elite2.Point, a, true, true)
+	if !afk.credits.elite || afk.record.EliteKills != 1 {
+		t.Fatalf("revive-support pact credit missing: elite=%v kills=%d", afk.credits.elite, afk.record.EliteKills)
 	}
 }
 

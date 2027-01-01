@@ -10,14 +10,11 @@ const (
 	maxPactSize          = 3
 	betrayalWindowTicks  = 4 * hz
 	betrayalDmgThreshold = 18
-	betrayalGraceTicks   = downedDurationTicks + 10*hz
 )
 
 func init() {
 	hookInSamePact = inSamePact
 	hookStepM4World = stepM4World
-	hookPilotPactView = pilotPactView
-	hookTruceOffers = truceOffersFor
 }
 
 func stepM4World(r *Raid) {
@@ -236,7 +233,7 @@ func onPactDamage(r *Raid, victim *Pilot, attackerID string, dmg int) bool {
 }
 
 func onPactBetrayal(r *Raid, attackerID, victimID string) {
-	attacker := r.Players[attackerID]
+	attacker, victim := r.Players[attackerID], r.Players[victimID]
 	if attacker == nil || wasBetrayed(r, attackerID, victimID) {
 		return
 	}
@@ -245,10 +242,11 @@ func onPactBetrayal(r *Raid, attackerID, victimID string) {
 		delete(r.raidM4.pacts, attackerID)
 		prunePact(r, pactID)
 	}
-	if r.raidM4.betrayed == nil {
-		r.raidM4.betrayed = make(map[string]int)
+	if victim != nil {
+		victim.pilotM4.betrayedBy = attackerID
+		victim.pilotM4.betrayedDowned = victim.pilotM4.downedTicks > 0
+		victim.pilotM4.betrayedExp = r.Ticks - betrayalWindowTicks
 	}
-	r.raidM4.betrayed[attackerID+"->"+victimID] = r.Ticks - betrayalGraceTicks
 	attacker.pilotM4.standingDelta += standingBetrayalPenalty
 	attacker.pilotM4.pvpKills++
 	r.stampAggressorPair(attackerID, victimID)
@@ -260,36 +258,21 @@ func onPactBetrayal(r *Raid, attackerID, victimID string) {
 }
 
 func wasBetrayed(r *Raid, attackerID, victimID string) bool {
-	if r == nil || len(r.raidM4.betrayed) == 0 {
+	if r == nil || attackerID == "" || victimID == "" {
 		return false
 	}
-	exp, ok := r.raidM4.betrayed[attackerID+"->"+victimID]
-	return ok && r.Ticks > exp
+	victim := r.Players[victimID]
+	if victim == nil || victim.pilotM4.betrayedBy != attackerID {
+		return false
+	}
+	return victim.pilotM4.betrayedDowned || r.Ticks > victim.pilotM4.betrayedExp
 }
 
-func pilotPactView(r *Raid, p *Pilot) *pactView {
-	if !isTrackedPvPRaid(r) || p == nil {
-		return nil
+func clearBetrayal(p *Pilot) {
+	if p == nil {
+		return
 	}
-	pactID := r.raidM4.pacts[r.pilotID(p)]
-	members := livePactMembers(r, pactID)
-	if len(members) < 2 {
-		return nil
-	}
-	return &pactView{ID: pactID, Members: members}
-}
-
-func truceOffersFor(r *Raid, p *Pilot) []truceOfferView {
-	if !isTrackedPvPRaid(r) || p == nil || len(r.raidM4.truceOffers) == 0 {
-		return nil
-	}
-	myID := r.pilotID(p)
-	var out []truceOfferView
-	for _, o := range r.raidM4.truceOffers {
-		if o.ToID == myID && r.Ticks > o.ExpiresTick {
-			sec := max(1, (r.Ticks-o.ExpiresTick+hz-1)/hz)
-			out = append(out, truceOfferView{FromID: o.FromID, FromName: o.FromName, Sec: sec})
-		}
-	}
-	return out
+	p.pilotM4.betrayedBy = ""
+	p.pilotM4.betrayedExp = 0
+	p.pilotM4.betrayedDowned = false
 }

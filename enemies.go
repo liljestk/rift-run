@@ -95,10 +95,10 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 	if d.HP > 0 {
 		return false
 	}
-	pos, kind, zone, elite := d.Point, d.Kind, d.zone, d.Elite != ""
+	pos, kind, zone, elite, eid := d.Point, d.Kind, d.zone, d.Elite != "", d.ID
 	r.Drones = slices.Delete(r.Drones, i, i+1)
 	if elite {
-		r.creditElite(pos, source)
+		r.creditEliteID(eid, pos, source)
 		r.onEliteKilled(pos, zone)
 		if source != nil && source.Status == "live" && source.HP > 0 {
 			source.record.EliteKills++

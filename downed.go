@@ -28,8 +28,14 @@ func tryEnterDowned(r *Raid, p *Pilot, cause, killerID string) bool {
 		return false
 	}
 	_ = cause
-	if killerID != "" && hookInSamePact(r, killerID, r.pilotID(p)) {
-		onPactBetrayal(r, killerID, r.pilotID(p))
+	if killerID != "" {
+		victimID := r.pilotID(p)
+		if hookInSamePact(r, killerID, victimID) {
+			onPactBetrayal(r, killerID, victimID)
+		}
+		if p.pilotM4.betrayedBy == killerID && r.Ticks > p.pilotM4.betrayedExp {
+			p.pilotM4.betrayedDowned = true
+		}
 	}
 	p.HP = 1
 	p.pilotM4.downedTicks = downedDurationTicks
@@ -72,6 +78,7 @@ func clampDownedInputs(r *Raid) {
 		p.input.Left, p.input.Right, p.input.Pick, p.input.Reload = false, false, false, false
 		p.input.UseGadget, p.input.HeadlampScan, p.input.Truce = false, false, false
 		p.input.BeltSlot, p.input.Signal = 0, 0
+		p.input.LootAction = ""
 	}
 }
 
@@ -175,20 +182,22 @@ func stepDowned(r *Raid, p *Pilot) {
 	p.pilotM4.reviveTicks++
 	p.pilotM4.revivePct = min(100, (p.pilotM4.reviveTicks*100)/target)
 	if p.pilotM4.reviveTicks >= target {
-		completeRevive(p, victimID, rev, hasMed, medIdx)
+		completeRevive(r, p, victimID, revID, rev, hasMed, medIdx)
 	}
 }
 
-func completeRevive(p *Pilot, victimID string, rev *Pilot, hasMed bool, medIdx int) {
+func completeRevive(r *Raid, p *Pilot, victimID, revID string, rev *Pilot, hasMed bool, medIdx int) {
 	p.pilotM4.downedTicks = 0
 	p.pilotM4.downedHP = 0
 	p.HP = downedReviveHP
+	clearBetrayal(p)
 	resetRevive(p)
 	if hasMed && medIdx >= 0 {
 		consumeBeltSlot(&rev.pilotM2.pack, medIdx)
 	}
 	rev.pilotM4.revives++
-	if p.permit != nil && p.permit.Standing < standingSuspicious {
+	recordPactSupport(r, revID, victimID)
+	if p.permit != nil && p.permit.Standing <= standingSuspicious {
 		return
 	}
 	if rev.pilotM4.revived == nil {

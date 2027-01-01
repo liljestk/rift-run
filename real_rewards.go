@@ -2,6 +2,8 @@
 // hub's receipt can grant these rewards. Previewing a run has no side effects.
 package main
 
+import "math"
+
 const (
 	introClears    = 2
 	fullExitXP     = 20
@@ -50,8 +52,11 @@ func (p *Profile) scoreReal(rep *RunReport, mission string, index int, done bool
 	chapter := rep.ChapterDone && rep.ChapterStage == int(p.Career.ChapterStage) && rep.ChapterStage < len(content.Chapters.Entries)
 	rep.StartLevel = p.Career.level()
 	rep.Retreat = rep.Outcome == "extracted" && !stage && !chapter && !rep.fieldGain() && !newEquipment(moves)
-	xp := rep.rankXP(stage, p.missionCount(mission) < introClears)
-	if rep.Outcome == "extracted" && !rep.Retreat && rep.CoopXPBonus > 0 {
+	intro := p.missionCount(mission) < introClears
+	xp := rep.rankXP(stage, intro)
+	if rep.Outcome == "extracted" && !rep.Retreat && rep.CoopExtract {
+		exitXP, _ := rep.returnXP(intro)
+		rep.CoopXPBonus = max(1, int(math.Round(float64(exitXP)*0.25)))
 		xp += rep.CoopXPBonus
 	}
 	rep.XP = max(0, min(xp, workshop.Thresholds[maxLevel-1]-p.Career.RealXP))

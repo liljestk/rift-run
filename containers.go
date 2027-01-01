@@ -24,7 +24,7 @@ func init() {
 }
 
 func handleLootAction(r *Raid, p *Pilot, in Input) bool {
-	if r == nil || p == nil || !r.Real || p.Status != "live" || in.LootAction == "" {
+	if r == nil || p == nil || !r.Real || p.Status != "live" || p.pilotM4.downedTicks > 0 || in.LootAction == "" {
 		return false
 	}
 	switch in.LootAction {

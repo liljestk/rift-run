@@ -44,27 +44,30 @@ type bountyZone struct {
 
 type raidM4 struct {
 	// aggressor/aggroDmgExp store countdown expiry ticks (r.Ticks - window); active while r.Ticks > exp.
-	aggressors   map[string]int
-	aggroDmg     map[string]int
-	aggroDmgExp  map[string]int
-	pacts        map[string]int
-	nextPactID   int
-	betrayed     map[string]int
-	truceOffers  []truceOffer
-	bountyZones  []bountyZone
-	bountyTick   int
-	pactExtracts map[string]int
+	aggressors     map[string]int
+	aggroDmg       map[string]int
+	aggroDmgExp    map[string]int
+	pacts          map[string]int
+	nextPactID     int
+	truceOffers    []truceOffer
+	bountyZones    []bountyZone
+	bountyTick     int
+	pactExtracts   map[string]int
+	targetDamagers map[string]bool
+	pactSupport    map[string]int
 }
 
 type pilotM4 struct {
 	standingDelta  int
 	standingGain   int
 	bountyAmber    int
-	coopXPBonus    int
 	pvpKills       int
 	revives        int
 	revived        map[string]bool
 	coopAwarded    bool
+	betrayedBy     string
+	betrayedExp    int
+	betrayedDowned bool
 	downedTicks    int
 	downedHP       int
 	reviveTicks    int

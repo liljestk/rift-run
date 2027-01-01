@@ -36,6 +36,7 @@ type RunReport struct {
 	Compact           bool   `json:",omitempty"`
 	StandingDelta     int    `json:",omitempty"`
 	BountyAmber       int    `json:",omitempty"`
+	CoopExtract       bool   `json:",omitempty"`
 	CoopXPBonus       int    `json:",omitempty"`
 	ReparationDone    bool   `json:",omitempty"`
 	Cores             int
@@ -87,6 +88,7 @@ func (p *Pilot) extraction() RunReport {
 		ChapterDone:  p.pilotM3.chapterDone,
 		SectorID:     p.pilotM3.sectorID,
 		Compact:      p.pilotM4.compactRun,
+		CoopExtract:  p.pilotM4.coopAwarded,
 		Cores:        p.Cores,
 		Armor:        p.Armor,
 		Kills:        p.Kills,

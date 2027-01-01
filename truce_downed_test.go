@@ -16,6 +16,7 @@ func TestTruce(t *testing.T) {
 	t.Run("OfferExpiryAcrossZeroAndOvertime", testTruceOfferExpiryClock)
 	t.Run("FriendlyFireRollingBetrayal", testTruceRollingBetrayal)
 	t.Run("BetrayalOnDownedLethalHit", testTruceBetrayalOnDowned)
+	t.Run("BetrayalLifecyclePostReviveAndExpired", testTruceBetrayalLifecycle)
 	t.Run("CoopExtractAndScoreReal", testTruceCoopExtract)
 	t.Run("SharedPactPingsAndKillCredit", testTrucePingsAndCredit)
 	t.Run("CommandsAndModeGating", testTruceCommandsAndModes)
@@ -169,10 +170,46 @@ func testTruceBetrayalOnDowned(t *testing.T) {
 	if a.pilotM4.standingDelta != standingBetrayalPenalty {
 		t.Fatalf("downing betrayal delta=%d want %d", a.pilotM4.standingDelta, standingBetrayalPenalty)
 	}
-	r.Ticks -= downedDurationTicks
+	// Stall bleedout past 30s with partial revives; final bleedout must still stay at -35.
+	r.Ticks -= 45 * hz
 	b.pilotM4.downedTicks = 1
 	stepDowned(r, b)
 	if a.pilotM4.standingDelta != standingBetrayalPenalty {
-		t.Fatalf("bleedout double-charged betrayal: delta=%d", a.pilotM4.standingDelta)
+		t.Fatalf("stalled bleedout double-charged betrayal: delta=%d", a.pilotM4.standingDelta)
+	}
+}
+
+func testTruceBetrayalLifecycle(t *testing.T) {
+	pr := standingTestProfile(0, 0)
+	// Betrayed into Downed, revived, then killed later -> -12 wild kill charged.
+	r1 := m4SectorRaid(15000)
+	a1, b1, med := standingTestPilot(&pr, Point{20, 20}), standingTestPilot(&pr, Point{22, 20}), standingTestPilot(&pr, Point{23, 20})
+	b1.HP = 5
+	r1.Players["a"], r1.Players["b"], r1.Players["m"] = a1, b1, med
+	r1.raidM4.pacts = map[string]int{"a": 1, "b": 1}
+	r1.inflict(b1, 10, 0, 0, "pilot", "a", 0)
+	med.input.Use = true
+	for range reviveBaseTicks {
+		stepDowned(r1, b1)
+	}
+	r1.Ticks -= aggressorWindowTicks + 1
+	r1.inflict(b1, 200, 0, 0, "pilot", "a", 0)
+	r1.inflict(b1, 200, 0, 0, "pilot", "a", 0)
+	want := standingBetrayalPenalty + standingWildKillPenalty
+	if a1.pilotM4.standingDelta != want {
+		t.Fatalf("post-revive kill delta=%d want %d", a1.pilotM4.standingDelta, want)
+	}
+
+	// Non-lethal betrayal (>18 dmg, not downed) followed by kill after 4s -> -12 wild kill charged.
+	r2 := m4SectorRaid(15000)
+	a2, b2 := standingTestPilot(&pr, Point{20, 20}), standingTestPilot(&pr, Point{22, 20})
+	r2.Players["a"], r2.Players["b"] = a2, b2
+	r2.raidM4.pacts = map[string]int{"a": 1, "b": 1}
+	r2.inflict(b2, 20, 0, 0, "pilot", "a", 0)
+	r2.Ticks -= betrayalWindowTicks
+	r2.inflict(b2, 200, 0, 0, "pilot", "a", 0)
+	r2.inflict(b2, 200, 0, 0, "pilot", "a", 0)
+	if a2.pilotM4.standingDelta != want {
+		t.Fatalf("post-4s follow-up kill delta=%d want %d", a2.pilotM4.standingDelta, want)
 	}
 }

@@ -50,10 +50,17 @@ func testDownedEnterClampBleedout(t *testing.T) {
 
 	r.inflict(v, 200, 0, 0, "pilot", "k", 2)
 	assertDownedEntry(t, v)
-	v.input = Input{Fire: true, Dig: true, Hook: true, Use: true, Jump: true, Boost: true, Truce: true, Signal: 1}
+	v.input = Input{Fire: true, Dig: true, Hook: true, Use: true, Jump: true, Boost: true, Truce: true, Signal: 1, LootAction: "take"}
 	hookStepM4World(r)
 	if r.exitID(v) != 0 || anyDownedInputSet(v.input) {
 		t.Fatalf("downed controls not clamped: %+v", v.input)
+	}
+	r.containers = []lootContainer{{ID: 1, Kind: "toolbox", Point: v.Point, Items: []packItem{{DefID: "scrap", Category: "material", Qty: 1}}}}
+	v.pilotM2.pack = packState{Capacity: 10, Items: []packItem{{DefID: "scrap", Category: "material", Qty: 1}}}
+	for _, act := range []string{"take", "stow", "drop"} {
+		if hookHandleLootAction(r, v, Input{LootAction: act, LootContainer: 1, LootSlot: 0, PackSlot: 0}) {
+			t.Fatalf("downed pilot must not execute loot action %q", act)
+		}
 	}
 	for range downedDurationTicks {
 		stepDowned(r, v)
@@ -77,7 +84,7 @@ func assertDownedEntry(t *testing.T, v *Pilot) {
 }
 
 func anyDownedInputSet(in Input) bool {
-	return in.Fire || in.Dig || in.Hook || in.Use || in.Jump || in.Boost || in.Truce || in.Signal != 0
+	return in.Fire || in.Dig || in.Hook || in.Use || in.Jump || in.Boost || in.Truce || in.Signal != 0 || in.LootAction != ""
 }
 
 func testDownedExecuteAndDisrupt(t *testing.T) {
@@ -131,16 +138,21 @@ func testDownedBaseAndAntiFarm(t *testing.T) {
 	if rev.pilotM4.standingGain != standingReviveReward || rev.pilotM4.revives != 2 {
 		t.Fatalf("anti-farm violated: gain=%d revives=%d", rev.pilotM4.standingGain, rev.pilotM4.revives)
 	}
-	renProf := standingTestProfile(-50, 0)
-	ren := standingTestPilot(&renProf, Point{23, 20})
-	r.Players["ren"] = ren
-	r.inflict(ren, 200, 0, 0, "drone", "", 0)
-	rev.pilotM4.standingGain = 0
-	for range reviveBaseTicks {
-		stepDowned(r, ren)
-	}
-	if rev.pilotM4.standingGain != 0 {
-		t.Fatalf("renegade revive granted standing: %d", rev.pilotM4.standingGain)
+	for _, tc := range []struct {
+		standing, wantGain int
+	}{{-50, 0}, {standingSuspicious, 0}, {standingSuspicious + 1, standingReviveReward}} {
+		tp := standingTestProfile(tc.standing, 0)
+		target := standingTestPilot(&tp, Point{23, 20})
+		r.Players["target"] = target
+		r.inflict(target, 200, 0, 0, "drone", "", 0)
+		rev.pilotM4.standingGain = 0
+		for range reviveBaseTicks {
+			stepDowned(r, target)
+		}
+		if rev.pilotM4.standingGain != tc.wantGain {
+			t.Fatalf("revive standing(%d) granted %d want %d", tc.standing, rev.pilotM4.standingGain, tc.wantGain)
+		}
+		delete(rev.pilotM4.revived, "target")
 	}
 }
 

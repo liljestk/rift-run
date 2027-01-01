@@ -169,7 +169,7 @@ func onPilotKilled(r *Raid, victim *Pilot, killerID string) {
 	}
 	victimID := r.pilotID(victim)
 	if wasBetrayed(r, killerID, victimID) {
-		delete(r.raidM4.betrayed, killerID+"->"+victimID)
+		clearBetrayal(victim)
 		return
 	}
 	if hookInSamePact(r, killerID, victimID) {
@@ -224,7 +224,7 @@ func populateStandingReport(p *Pilot, rep *RunReport) {
 		return
 	}
 	rep.BountyAmber = p.pilotM4.bountyAmber
-	rep.CoopXPBonus = p.pilotM4.coopXPBonus
+	rep.CoopExtract = p.pilotM4.coopAwarded
 	rep.ReparationDone = p.pilotM4.reparationDone
 	gain := p.pilotM4.standingGain
 	if rep.Outcome == "extracted" && p.pilotM4.pvpKills == 0 {

@@ -11,16 +11,68 @@ const (
 	coopNearExitRange         = 20.0
 	standingCoopExtractReward = 10
 	pactCreditRange           = 48.0
+	pactSupportWindowTicks    = 10 * hz
 )
 
 func init() {
 	hookRecordPactExtract = recordPactExtract
+	hookPilotPactView = pilotPactView
+	hookTruceOffers = truceOffersFor
 }
 
 func pruneExpiredExtracts(r *Raid) {
 	for k, exp := range r.raidM4.pactExtracts {
 		if r.Ticks <= exp {
 			delete(r.raidM4.pactExtracts, k)
+		}
+	}
+	for k, exp := range r.raidM4.pactSupport {
+		if r.Ticks <= exp {
+			delete(r.raidM4.pactSupport, k)
+		}
+	}
+}
+
+func (r *Raid) recordPactTargetHit(d *Drone, source *Pilot) {
+	if r == nil || d == nil || source == nil || d.ID <= 0 || (!isGuardian(d.Kind) && d.Elite == "") {
+		return
+	}
+	sourceID := r.pilotID(source)
+	if sourceID == "" {
+		return
+	}
+	if r.raidM4.targetDamagers == nil {
+		r.raidM4.targetDamagers = make(map[string]bool)
+	}
+	r.raidM4.targetDamagers[strconv.Itoa(d.ID)+":"+sourceID] = true
+}
+
+func recordPactSupport(r *Raid, helperID, recipientID string) {
+	if r == nil || helperID == "" || recipientID == "" || helperID == recipientID {
+		return
+	}
+	if r.raidM4.pactSupport == nil {
+		r.raidM4.pactSupport = make(map[string]int)
+	}
+	r.raidM4.pactSupport[helperID+"->"+recipientID] = r.Ticks - pactSupportWindowTicks
+}
+
+func hasPactSupport(r *Raid, helperID, recipientID string) bool {
+	if r == nil || len(r.raidM4.pactSupport) == 0 {
+		return false
+	}
+	exp, ok := r.raidM4.pactSupport[helperID+"->"+recipientID]
+	return ok && r.Ticks > exp
+}
+
+func clearTargetDamagers(r *Raid, targetID int) {
+	if r == nil || targetID <= 0 || len(r.raidM4.targetDamagers) == 0 {
+		return
+	}
+	prefix := strconv.Itoa(targetID) + ":"
+	for k := range r.raidM4.targetDamagers {
+		if strings.HasPrefix(k, prefix) {
+			delete(r.raidM4.targetDamagers, k)
 		}
 	}
 }
@@ -85,8 +137,6 @@ func awardCoopExtract(p *Pilot) {
 		return
 	}
 	p.pilotM4.coopAwarded = true
-	baseExitXP, _ := p.extraction().returnXP(p.Bonus > 0)
-	p.pilotM4.coopXPBonus = max(1, (baseExitXP+3)/4)
 	p.pilotM4.standingGain += standingCoopExtractReward
 }
 
@@ -105,7 +155,8 @@ func (r *Raid) sharePactBossCredit(at Point, kind string, credited []string) {
 				continue
 			}
 			ally := r.Players[allyID]
-			if ally.pilotM4.downedTicks == 0 && ally.distance(at) <= pactCreditRange {
+			assisted := r.bossDamage[allyID] > 0 || hasPactSupport(r, allyID, id)
+			if assisted && ally.pilotM4.downedTicks == 0 && ally.distance(at) <= pactCreditRange {
 				seen[allyID] = true
 				ally.credits.guardian = true
 				hookRecordEnemyKill(ally, kind)
@@ -114,21 +165,52 @@ func (r *Raid) sharePactBossCredit(at Point, kind string, credited []string) {
 	}
 }
 
-func (r *Raid) sharePactEliteCredit(at Point, source *Pilot) {
+func (r *Raid) sharePactEliteCredit(eliteID int, at Point, source *Pilot) {
+	defer clearTargetDamagers(r, eliteID)
 	if source == nil || len(r.raidM4.pacts) == 0 {
 		return
 	}
 	sourceID := r.pilotID(source)
 	pactID := r.raidM4.pacts[sourceID]
+	prefix := strconv.Itoa(eliteID) + ":"
 	for _, allyID := range livePactMembers(r, pactID) {
 		if allyID == sourceID {
 			continue
 		}
 		ally := r.Players[allyID]
-		if ally.pilotM4.downedTicks == 0 && ally.distance(at) <= pactCreditRange {
+		hitTarget := eliteID > 0 && r.raidM4.targetDamagers[prefix+allyID]
+		assisted := hitTarget || hasPactSupport(r, allyID, sourceID)
+		if assisted && ally.pilotM4.downedTicks == 0 && ally.distance(at) <= pactCreditRange {
 			ally.credits.elite = true
 			ally.record.EliteKills++
 			ally.Kills++
 		}
 	}
+}
+
+func pilotPactView(r *Raid, p *Pilot) *pactView {
+	if !isTrackedPvPRaid(r) || p == nil {
+		return nil
+	}
+	pactID := r.raidM4.pacts[r.pilotID(p)]
+	members := livePactMembers(r, pactID)
+	if len(members) < 2 {
+		return nil
+	}
+	return &pactView{ID: pactID, Members: members}
+}
+
+func truceOffersFor(r *Raid, p *Pilot) []truceOfferView {
+	if !isTrackedPvPRaid(r) || p == nil || len(r.raidM4.truceOffers) == 0 {
+		return nil
+	}
+	myID := r.pilotID(p)
+	var out []truceOfferView
+	for _, o := range r.raidM4.truceOffers {
+		if o.ToID == myID && r.Ticks > o.ExpiresTick {
+			sec := max(1, (r.Ticks-o.ExpiresTick+hz-1)/hz)
+			out = append(out, truceOfferView{FromID: o.FromID, FromName: o.FromName, Sec: sec})
+		}
+	}
+	return out
 }

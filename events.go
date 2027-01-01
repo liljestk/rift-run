@@ -94,11 +94,15 @@ func (w World) guardianAlive() bool {
 }
 
 func (r *Raid) creditElite(at Point, source *Pilot) {
+	r.creditEliteID(0, at, source)
+}
+
+func (r *Raid) creditEliteID(eliteID int, at Point, source *Pilot) {
 	if source != nil && source.Status == "live" && source.HP > 0 {
 		source.credits.elite = true
 	}
 	r.creditNear(at, shareRadius, func(p *Pilot) { p.credits.elite = true })
-	r.sharePactEliteCredit(at, source)
+	r.sharePactEliteCredit(eliteID, at, source)
 	for k := range 4 {
 		r.dropOre(at, (float64(k)-1.5)*oreDropSpacing)
 	}

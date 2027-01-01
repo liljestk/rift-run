@@ -213,6 +213,9 @@ func (r *Raid) applyRCDroneDamage(i int, d *Drone, hit Point, dmg int, source *P
 		hookScaleGuardian(r, d)
 	}
 	if source == nil || pierce {
+		if dmg > 0 && source != nil {
+			r.recordPactTargetHit(d, source)
+		}
 		return dmg, false
 	}
 	origin := hit
@@ -223,7 +226,11 @@ func (r *Raid) applyRCDroneDamage(i int, d *Drone, hit Point, dmg int, source *P
 	if blocked {
 		return 0, true
 	}
-	return hookWardenWeakPoint(r, d, hit, adj, source), false
+	final := hookWardenWeakPoint(r, d, hit, adj, source)
+	if final > 0 {
+		r.recordPactTargetHit(d, source)
+	}
+	return final, false
 }
 
 // Wave-isolated hooks registered by WP1–WP5 in init(). Defaults preserve baseline behavior.
