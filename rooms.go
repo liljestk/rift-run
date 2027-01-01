@@ -54,6 +54,12 @@ func (h *hub) command(s *session, in Input) {
 		return
 	}
 	if p.Status == "live" {
+		if in.LootAction != "" {
+			if hookHandleLootAction(r, p, in) {
+				h.dirty = true
+			}
+			return
+		}
 		p.input = in
 		return
 	}
@@ -92,20 +98,41 @@ func (h *hub) command(s *session, in Input) {
 	}
 }
 
+func makeReservation(in Input, before Profile, pilot *Pilot) reservation {
+	headlamp, _, usedBelt, _, usedAmmo := buildDeployPack(in, before.Career)
+	return reservation{
+		Real: in.Real, Gear: pilot.primary(), Armor: pilot.Armor, Grapple: pilot.Grapple, Gadget: pilot.Gadget,
+		Headlamp: headlamp, DeployBelt: usedBelt, DeployAmmo: usedAmmo,
+	}
+}
+
+func (h *hub) canDeploySector(s *session, in *Input) bool {
+	if !in.Real {
+		return true
+	}
+	if hasOverflow(s.profile.Career) {
+		s.feed.failure = "Clear Post-Raid Recovery Tray before deploying"
+		h.dirty = true
+		return false
+	}
+	if in.Mode == modeVault {
+		return true
+	}
+	if in.SectorID == "" {
+		in.SectorID = defaultSectorForCareer(s.profile.Career)
+	}
+	if ok, reason := sectorUnlocked(s.profile.Career, in.SectorID, false); !ok {
+		s.feed.failure = reason
+		h.dirty = true
+		return false
+	}
+	return true
+}
+
 func (h *hub) deploy(s *session, p *Pilot, in Input) {
 	post, ok := h.eventJoin(s, in)
-	if !ok {
+	if !ok || !h.canDeploySector(s, &in) {
 		return
-	}
-	if in.Real && in.Mode != modeVault {
-		if in.SectorID == "" {
-			in.SectorID = defaultSectorForCareer(s.profile.Career)
-		}
-		if ok, reason := sectorUnlocked(s.profile.Career, in.SectorID, false); !ok {
-			s.feed.failure = reason
-			h.dirty = true
-			return
-		}
 	}
 	in.Posting = post.ID
 	before := s.profile
@@ -120,7 +147,7 @@ func (h *hub) deploy(s *session, p *Pilot, in Input) {
 		pilot.Mastery = (1 + before.XP/10) / 5
 	}
 	id := rand.Text()
-	items := reservation{in.Real, pilot.primary(), pilot.Armor, pilot.Grapple, pilot.Gadget}
+	items := makeReservation(in, before, &pilot)
 	h.submit(s, func() func() {
 		next, err := h.store.begin(s.key, id, before, items)
 		return func() {

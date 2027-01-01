@@ -136,9 +136,14 @@ func (w *World) hitCell(x, y, power int, canBreachVault bool) (broken bool, boun
 	return false, false, ""
 }
 
-// cutterPower returns starter Mk I power in M1; M2 cutter tiers extend this hook.
-func cutterPower(_ *Pilot) (power int, canBreachVault bool) {
-	return 1, false
+func cutterPower(p *Pilot) (power int, canBreachVault bool) {
+	if p == nil || p.pilotM2.pack.CutterTier <= 1 {
+		return 1, false
+	}
+	if p.pilotM2.pack.CutterTier == 2 {
+		return 2, false
+	}
+	return 3, true
 }
 
 func blastBreakPower(gear int, isBreachCharge bool) (power int, canBreachVault bool) {

@@ -1,3 +1,4 @@
+import type { ModdedCopy, PackItem } from "./catalog";
 import type { Frame } from "./scene";
 
 export type Parts = { Scrap?: number; Circuits?: number; Alloy?: number };
@@ -31,6 +32,18 @@ export type Career = Parts & {
   ArmorFav?: boolean[];
   Loadouts?: SavedKit[];
   Journal?: JournalRecord;
+  MatBank?: number[];
+  BeltStock?: number[];
+  AmmoStock?: number[];
+  Headlamps?: number;
+  PackTier?: number;
+  CutterTier?: number;
+  SecureTier?: number;
+  RelicMask?: number;
+  SchematicMask?: number;
+  Keycards?: number;
+  ModCopies?: ModdedCopy[];
+  Overflow?: PackItem[];
 };
 export type Recipe = Parts & {
   Kind: "weapon" | "armor" | "hook" | "gadget";

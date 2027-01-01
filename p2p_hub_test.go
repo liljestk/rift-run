@@ -102,3 +102,35 @@ func TestP2PDisconnectDropsPack(t *testing.T) {
 		t.Fatal("expected disconnected peer pack dropped as cache")
 	}
 }
+
+func TestP2PLootQueueIsolation(t *testing.T) {
+	h := newP2PHub(104)
+	if err := h.addPeer("p1", "Looter"); err != nil {
+		t.Fatal(err)
+	}
+	h.submit("p1", Input{Join: true, Real: true, SectorID: "outer_ridge"})
+	h.step()
+	r := h.pool.locate("p1")
+	p := r.Players["p1"]
+	r.containers = []lootContainer{{
+		ID: 55, Kind: "toolbox", Point: p.Point,
+		Items: []packItem{makeLootPackItem("scrap_steel", 1), makeLootPackItem("copper_wiring", 1)},
+	}}
+	// Queue more than p2pLootLimit clicks; bounded FIFO drains slot 0 twice.
+	for range p2pLootLimit + 3 {
+		h.submit("p1", Input{LootAction: "take", LootContainer: 55, LootSlot: 0})
+	}
+	if len(h.peers["p1"].loot) != p2pLootLimit {
+		t.Fatalf("loot queue exceeded bound: got %d want %d", len(h.peers["p1"].loot), p2pLootLimit)
+	}
+	h.step()
+	if len(p.pilotM2.pack.Items) != 2 || len(r.containers) != 0 {
+		t.Fatalf("rapid loot clicks did not drain cleanly: pack=%+v cont=%+v", p.pilotM2.pack.Items, r.containers)
+	}
+	// LootAction submitted after Leave must NOT clobber Leave.
+	h.submit("p1", Input{Leave: true})
+	h.submit("p1", Input{LootAction: "drop", PackSlot: 0})
+	if h.peers["p1"].action == nil || !h.peers["p1"].action.Leave {
+		t.Fatalf("LootAction clobbered Leave action: %+v", h.peers["p1"].action)
+	}
+}

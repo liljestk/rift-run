@@ -29,6 +29,20 @@ func (r *Raid) pilotIlluminated(p *Pilot) bool {
 			return true
 		}
 	}
+	for _, f := range r.flares {
+		if f.Ticks > 0 && p.distance(f.Point) <= chemFlareLightRadius {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Raid) inSmokeCloud(at Point) bool {
+	for _, s := range r.smokes {
+		if s.Ticks > 0 && at.distance(s.Point) <= s.Radius {
+			return true
+		}
+	}
 	return false
 }
 

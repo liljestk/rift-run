@@ -46,6 +46,7 @@ export type RemoteChargeView = Point & {
   Owner: string;
   Angle: number;
   Armed: boolean;
+  Ticks?: number;
 };
 export type BossHUD = Point & {
   Kind?: string;

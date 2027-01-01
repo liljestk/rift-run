@@ -1,0 +1,108 @@
+/* Live Real-mode Belt & Channel HUD (#belt-hud). */
+body:not(.live) #belt-hud {
+  display: none !important;
+}
+
+#belt-hud button::after {
+  content: none;
+}
+
+#belt-hud:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  bottom: 6.2%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  pointer-events: auto;
+}
+
+.belt-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#belt-hud button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #86b4cc80;
+  background: linear-gradient(180deg, #10263be8, #071525f0);
+  color: #edf8ff;
+  font:
+    700 11px/1.1 "Space Grotesk",
+    sans-serif;
+  cursor: pointer;
+}
+
+#belt-hud button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#belt-hud button kbd {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #d9f3ff;
+  color: #102130;
+  font:
+    700 10px "IBM Plex Mono",
+    monospace;
+}
+
+#belt-hud button span {
+  color: #ffd263;
+  font:
+    700 10px "IBM Plex Mono",
+    monospace;
+}
+
+#belt-hud button.belt-scan.active {
+  border-color: #6df2ff;
+  color: #8bf7ff;
+  box-shadow: 0 0 10px #6df2ff55;
+}
+
+#belt-hud button.belt-pack {
+  border-color: #68ffb388;
+}
+
+.belt-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #ffd263aa;
+  background: rgba(12, 22, 34, 0.94);
+  color: #ffeaaf;
+  font:
+    700 11px "IBM Plex Mono",
+    monospace;
+}
+
+.belt-channel progress {
+  width: 110px;
+  height: 7px;
+  accent-color: #68ffb3;
+}
+
+.belt-channel button {
+  min-height: 24px !important;
+  padding: 2px 7px !important;
+  border-color: #ff6b8a !important;
+  color: #ffd6e0 !important;
+}
+
+@media (max-width: 720px) {
+  #belt-hud:not([hidden]) {
+    bottom: 13%;
+    max-width: 96vw;
+  }
+}

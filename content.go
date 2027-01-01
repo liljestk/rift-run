@@ -44,6 +44,7 @@ type gameContent struct {
 	regionDefinition
 	Districts entries[districtDef]
 	Sectors   entries[sectorDef]
+	Loot      lootCatalog
 	Missions  entries[Contract]
 	Campaign  entries[campaignStage]
 	Families  entries[family]
@@ -59,6 +60,7 @@ func mustLoadContent() gameContent {
 	files := map[string]any{"frostline": &c.regionDefinition, "missions": &c.Missions, "families": &c.Families, "enemies": &c.Enemies}
 	files["districts"] = &c.Districts
 	files["sectors"] = &c.Sectors
+	files["loot"] = &c.Loot
 	files["campaign"] = &c.Campaign
 	files["caves"] = &c.Caves
 	files["elements"] = &c.Elements
@@ -100,6 +102,7 @@ func (c gameContent) validate() error {
 		func() error { return validateConditions(c.Conditions) },
 		func() error { return validateDistricts(c.Districts) },
 		func() error { return validateSectors(c.Sectors, c.Biomes) },
+		func() error { return validateLoot(c.Loot, c.Sectors.Entries) },
 		func() error { return validateMissions(c.Missions.Entries, sites) },
 		func() error { return validateCampaign(c.Campaign, sites) },
 		func() error { return validateElites(c.Elites) },

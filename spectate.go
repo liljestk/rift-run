@@ -9,24 +9,29 @@ type RunReport struct {
 	Retreat   bool       `json:",omitempty"`
 	Broken    []breakage `json:",omitempty"`
 	fieldRecord
-	Parts         parts
-	PackedArmor   []int
-	Real, Grapple bool
-	Gadget        int `json:",omitempty"`
-	GadgetCharges int `json:",omitempty"`
-	StartLevel    int
-	XP            int
-	Outcome       string
-	Cause         string
-	KillerID      string
-	KillerGear    int
-	Amber         int
-	Bonus         int
-	CoreBonus     int `json:",omitempty"`
-	Cores         int
-	Weapons       []int
-	Armor         outfit
-	Kills         int
+	Parts             parts
+	PackedArmor       []int
+	Real, Grapple     bool
+	Headlamp          bool       `json:",omitempty"`
+	PackLoot          []packItem `json:",omitempty"`
+	SecureLoot        []packItem `json:",omitempty"`
+	LiquidatedAmber   int        `json:",omitempty"`
+	LiquidatedWeapons []int      `json:",omitempty"`
+	Gadget            int        `json:",omitempty"`
+	GadgetCharges     int        `json:",omitempty"`
+	StartLevel        int
+	XP                int
+	Outcome           string
+	Cause             string
+	KillerID          string
+	KillerGear        int
+	Amber             int
+	Bonus             int
+	CoreBonus         int `json:",omitempty"`
+	Cores             int
+	Weapons           []int
+	Armor             outfit
+	Kills             int
 }
 
 type deathState struct {
@@ -79,6 +84,9 @@ func recordExtract(p *Pilot) {
 	rep.PackedArmor = slices.Clone(p.PackedArmor)
 	rep.Weapons = slices.Clone(p.Bag)
 	rep.Claim = p.winningCase()
+	if p.permit != nil {
+		rep.PackLoot, rep.SecureLoot, rep.Headlamp = collectExtractPackLoot(p)
+	}
 	p.Report = &rep
 }
 
@@ -100,9 +108,13 @@ func (r *Raid) recordLoss(p *Pilot, cause string) {
 			lostArmor[i] = id
 		}
 	}
+	var secureLoot []packItem
+	if p.permit != nil && len(p.pilotM2.pack.Secure) > 0 {
+		secureLoot = slices.Clone(p.pilotM2.pack.Secure)
+	}
 	p.Report = &RunReport{
 		Broken:      slices.Clone(p.broken),
-		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple,
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, SecureLoot: secureLoot,
 		Gadget: p.Gadget, GadgetCharges: p.GadgetCharges, Parts: p.Parts, PackedArmor: slices.Clone(p.PackedArmor),
 		Outcome:    "lost",
 		Cause:      cause,

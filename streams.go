@@ -17,4 +17,5 @@ const (
 	sectorTerrainStream  = 114 // Sector sandbox topography & zones
 	sectorPOIStream      = 115 // Sector unique Fallout POIs
 	sectorEntrywayStream = 116 // Sector natural surface-to-underground entryways
+	containerStream      = 117 // Sector multi-item loot containers
 )

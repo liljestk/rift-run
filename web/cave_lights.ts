@@ -22,13 +22,22 @@ export type OverlayView = {
 
 function lights(f: Frame, light: DepthLighting) {
   const out: [Point, number][] = [];
-  for (const p of Object.values(f.Players)) {
+  for (const [id, p] of Object.entries(f.Players)) {
     if (p.Status === "live") {
-      out.push([p, light.PilotLight]);
+      const range =
+        id === f.ID && f.Pack?.Headlamp
+          ? light.PilotLight * 1.45
+          : light.PilotLight;
+      out.push([p, range]);
     }
   }
   for (const t of f.Torches ?? []) {
     out.push([t, light.TorchLight]);
+  }
+  for (const fl of f.Flares ?? []) {
+    if (fl.Ticks > 0) {
+      out.push([fl, 14]);
+    }
   }
   for (const core of f.Cores) {
     out.push([core, light.CoreLight]);

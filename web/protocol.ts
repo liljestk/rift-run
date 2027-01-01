@@ -20,6 +20,7 @@ export type GameCatalog = Pick<
   | "Gadgets"
   | "Named"
   | "Sectors"
+  | "Loot"
 > & { V: number; Type: "catalog" };
 type Profile = Pick<
   Frame,
@@ -38,7 +39,7 @@ type Profile = Pick<
 >;
 
 export function command(
-  Type: "join" | "shop" | "workshop" | "loadout" | "watch" | "move",
+  Type: "join" | "shop" | "workshop" | "loadout" | "watch" | "move" | "loot",
   data: object,
 ) {
   return JSON.stringify({ V: VERSION, Type, ...data });

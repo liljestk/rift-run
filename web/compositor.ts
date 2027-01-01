@@ -36,9 +36,15 @@ function layer(
   map.generateMipmaps = false;
   const plane = new Mesh(
     new PlaneGeometry(w, h),
-    new MeshBasicMaterial({ map, transparent: true }),
+    new MeshBasicMaterial({
+      map,
+      transparent: z > 0,
+      depthTest: false,
+      depthWrite: false,
+    }),
   );
   plane.position.z = z;
+  plane.renderOrder = z;
   scene.add(plane);
   return { ctx, map, plane, w, h, dpr };
 }
@@ -129,12 +135,25 @@ export function compositor(canvas: HTMLCanvasElement) {
   const terrain = layer(scene, 1, terrainWidth, terrainHeight);
   const actors = layer(scene, 2);
   const layers = { background, terrain, actors, camera };
-  const context = canvas.getContext("webgl2", { alpha: true });
+  const context = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "high-performance",
+  });
   if (!context) {
     const render = flatRenderer(canvas, [background, terrain, actors], camera);
     return { ...layers, render, pace: () => false };
   }
-  const renderer = new WebGLRenderer({ canvas, context, antialias: true });
+  const renderer = new WebGLRenderer({
+    canvas,
+    context,
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+  });
   renderer.setSize(width * renderScale, height * renderScale, false);
   const pacer = pacing(renderer);
   return {

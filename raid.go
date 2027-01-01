@@ -13,16 +13,17 @@ const (
 )
 
 type Input struct {
-	Posting, SectorID                                               string
-	Element                                                         int
-	Work, Target, Request, KitName                                  string
-	KitSlot, Gadget, Signal                                         int
-	UseGadget, Grapple, Real                                        bool
-	Armor                                                           outfit
-	BuyArmor, Watch, Mode, Buy, Mission, Gear, Suit, Select         int
-	Leave, Reload, Pick, Assist, Climb, Dig                         bool
-	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join bool
-	Aim                                                             Point
+	Posting, SectorID, LootAction, Work, Target, Request, KitName        string
+	Element                                                              int
+	KitSlot, Gadget, Signal, LootContainer, LootSlot, PackSlot, BeltSlot int
+	UseGadget, Grapple, Real, Headlamp, HeadlampScan                     bool
+	DeployBelt                                                           [3]uint8
+	DeployAmmo                                                           [4]uint8
+	Armor                                                                outfit
+	BuyArmor, Watch, Mode, Buy, Mission, Gear, Suit, Select              int
+	Leave, Reload, Pick, Assist, Climb, Dig                              bool
+	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join      bool
+	Aim                                                                  Point
 }
 type Pilot struct {
 	Mastery   int  `json:",omitempty"`
@@ -105,6 +106,7 @@ func (r *Raid) step() {
 	hookStepDirector(r)
 	hookStepEvents(r)
 	hookStepSignals(r)
+	hookStepM2World(r)
 	for _, id := range r.liveIDs() {
 		r.stepPilot(r.Players[id])
 	}
@@ -155,7 +157,8 @@ func (r *Raid) stepPilot(p *Pilot) {
 		}
 	}
 	from, fired := p.Point, p.Fired
-	hpBefore := p.HP
+	hpStart := p.HP
+	hpBefore := hpStart
 	if r.extracting(p) {
 		p.vx, p.vy = 0, 0
 		p.releaseRope()
@@ -179,6 +182,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
 	}
 	r.updateStealth(p)
+	hookStepM2Pilot(r, p, from, hpStart, fired)
 }
 
 func axis(plus, minus bool) float64 {

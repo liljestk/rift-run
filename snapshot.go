@@ -25,15 +25,19 @@ type frame struct {
 	Sources   []emitter `json:",omitempty"`
 	weatherView
 	stationState
-	Action    *stationAction `json:",omitempty"`
-	Power     *powerCell     `json:",omitempty"`
-	Boss      *BossHUD
-	Signals   []SignalPing       `json:",omitempty"`
-	Events    []DynamicEventView `json:",omitempty"`
-	Charges   []RemoteChargeView `json:",omitempty"`
-	ScanUntil int                `json:",omitempty"`
-	Pines     []Pine
-	Chunks    []Chunk
+	Action     *stationAction `json:",omitempty"`
+	Power      *powerCell     `json:",omitempty"`
+	Boss       *BossHUD
+	Signals    []SignalPing       `json:",omitempty"`
+	Events     []DynamicEventView `json:",omitempty"`
+	Charges    []RemoteChargeView `json:",omitempty"`
+	ScanUntil  int                `json:",omitempty"`
+	Pack       *packView          `json:",omitempty"`
+	Containers []containerView    `json:",omitempty"`
+	Flares     []flareView        `json:",omitempty"`
+	Smokes     []smokeView        `json:",omitempty"`
+	Pines      []Pine
+	Chunks     []Chunk
 
 	Shots   []Shot
 	Blasts  []Blast
@@ -112,6 +116,7 @@ func (r *Raid) snapshot(id string) frame {
 		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
 		Boss: hookGuardianHUD(r), Signals: hookVisibleSignals(r, focus), Events: hookVisibleEvents(r),
 		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),
+		Pack: hookPackView(me), Containers: hookVisibleContainers(r, focus), Flares: hookVisibleFlares(r, focus), Smokes: hookVisibleSmokes(r, focus),
 		Pines: r.forest(x, y), Chunks: r.localChunks(focus),
 		Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),
 		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes,

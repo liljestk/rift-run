@@ -16,6 +16,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	c.RealXP += rep.XP
 	c.ActiveTicks += rep.ActiveTicks
 	if rep.Outcome != "extracted" {
+		hookSettlePackLoot(p, rep)
 		return
 	}
 	rep.CoreBonus = multiCoreBounty(rep.Cores)
@@ -34,6 +35,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 		p.Locker[id-1]++
 	}
 	p.restore(rep.Weapons, rep.Armor)
+	hookSettlePackLoot(p, rep)
 	if !rep.Retreat {
 		p.Runs++
 	}

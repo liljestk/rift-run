@@ -159,19 +159,39 @@ func validateHaul(result outcome) error {
 		}
 	}
 	if result.Report.Outcome == "extracted" {
-		if err := checkEquipment(result.Report); err != nil {
+		if err := addExtractedExpected(&expected, result.Report); err != nil {
 			return err
-		}
-		expected.restore(result.Report.Weapons, result.Report.Armor)
-		for _, id := range result.Report.PackedArmor {
-			expected.Locker[id-1]++
-		}
-		if result.Report.Gadget > 0 && result.Report.GadgetCharges > 0 && result.Report.Gadget <= gadgetSlots {
-			expected.Career.Gadgets[result.Report.Gadget-1]++
 		}
 	}
 	if expected != banked {
 		return errCustody
+	}
+	return nil
+}
+
+func addExtractedExpected(expected *Profile, rep RunReport) error {
+	if err := checkEquipment(rep); err != nil {
+		return err
+	}
+	expected.restore(rep.Weapons, rep.Armor)
+	for _, id := range rep.PackedArmor {
+		expected.Locker[id-1]++
+	}
+	if rep.Gadget > 0 && rep.GadgetCharges > 0 && rep.Gadget <= gadgetSlots {
+		expected.Career.Gadgets[rep.Gadget-1]++
+	}
+	return addPackWeaponsExpected(expected, rep.PackLoot)
+}
+
+func addPackWeaponsExpected(expected *Profile, items []packItem) error {
+	for _, item := range items {
+		if item.ToolID <= 0 {
+			continue
+		}
+		if !physicalWeapon(item.ToolID) {
+			return errCustody
+		}
+		expected.Stash[item.ToolID] += item.Qty
 	}
 	return nil
 }
@@ -214,10 +234,26 @@ func (m itemMove) validAction() bool {
 	switch m.Action {
 	case "banked", "dropped", "discarded":
 		return true
+	case "sold":
+		return m.Kind == "weapon"
 	case "broken", "replaced":
 		return m.Kind == "armor"
 	case "consumed":
 		return m.Kind == "gadget"
 	}
 	return false
+}
+
+func markLiquidatedWeapons(tx *sql.Tx, run string, ids []int) error {
+	const update = `UPDATE item_moves SET action='sold' WHERE rowid IN (
+		SELECT rowid FROM item_moves WHERE run=? AND kind='weapon' AND item=? AND action='banked'
+		ORDER BY CASE source WHEN 'world' THEN 0 WHEN 'checkout' THEN 2 ELSE 1 END, rowid
+		LIMIT 1
+	)`
+	for _, id := range ids {
+		if _, err := tx.Exec(update, run, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

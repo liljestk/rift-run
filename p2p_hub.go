@@ -8,11 +8,15 @@ import (
 	"log"
 )
 
-const p2pCapacity = 10
+const (
+	p2pCapacity  = 10
+	p2pLootLimit = 8
+)
 
 type p2pPeer struct {
 	feed          feed
 	action        *Input
+	loot          []Input
 	id            string
 	compact, real bool
 	profile       Profile
@@ -82,10 +86,17 @@ func (h *p2pHub) submit(id string, in Input) {
 		return
 	}
 	if in.Join || in.Leave || in.Watch != 0 {
-		// A state change discards movement queued for the previous state.
+		// A state change discards movement and loot queued for the previous state.
 		s.action = &in
+		s.loot = nil
 		s.pending = nil
 		s.deferred = nil
+		return
+	}
+	if in.LootAction != "" {
+		if len(s.loot) < p2pLootLimit {
+			s.loot = append(s.loot, in)
+		}
 		return
 	}
 	if s.pending != nil && dropsPulse(*s.pending, in) {
@@ -104,6 +115,11 @@ func (h *p2pHub) step() map[string][]json.RawMessage {
 		if s.action != nil {
 			h.command(s, *s.action)
 			s.action = nil
+		}
+		loot := s.loot
+		s.loot = nil
+		for _, act := range loot {
+			h.command(s, act)
 		}
 		if s.pending != nil {
 			in := *s.pending
@@ -128,6 +144,12 @@ func (h *p2pHub) command(s *p2pPeer, in Input) {
 		return
 	}
 	if p.Status == "live" {
+		if in.LootAction != "" {
+			if hookHandleLootAction(r, p, in) {
+				h.dirty = true
+			}
+			return
+		}
 		p.input = in
 		return
 	}

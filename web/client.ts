@@ -1,15 +1,5 @@
 // Browser input and HUD. All gameplay outcomes arrive from Go (server or WASM P2P host).
-import "@fontsource/barlow-condensed/latin-900-italic.css";
-import "@fontsource/ibm-plex-mono/latin-600.css";
-import "@fontsource/space-grotesk/latin-500.css";
-import "@fontsource/space-grotesk/latin-700.css";
-import "./ui_tokens.css";
-import "./style.css";
-import "./ui_header.css";
-import "./ui_shell.css";
-import "./ui_components.css";
-import "./deploy.css";
-import "./deploy_cards.css";
+import "./ui_styles";
 import { command, createFeed, type GameCatalog } from "./protocol";
 import { catalog, discovery } from "./discovery";
 import { initTabs } from "./store";
@@ -27,14 +17,10 @@ import { createServerTransport, type GameTransport } from "./transport";
 import { initP2PUI } from "./p2p_ui";
 import { element, label, syncP2PChrome, updateHud, type HudState } from "./hud";
 import * as spectate from "./spectate";
-import "./console.css";
-import "./phone.css";
-import "./field.css";
-import "./exits.css";
-import "./events.css";
 import "./rc_boot";
 import { gadgetJoinField, initRCSettings } from "./rc_hooks";
 import { armed, elementKey } from "./element_bar";
+import { createLootDrawer } from "./loot_drawer_ui";
 
 const canvas = element<HTMLCanvasElement>("canvas");
 const render = createView(canvas);
@@ -53,6 +39,7 @@ let dirty = false;
 let previous = "";
 let prevButtons = "";
 let lastMoveSent = 0;
+const lootDrawer = createLootDrawer((p) => transport?.send(command("loot", p)));
 
 initTabs();
 initRCSettings();
@@ -82,6 +69,7 @@ function clearInput() {
   hooking = false;
   firing = false;
   pad.clear();
+  lootDrawer.close();
 }
 
 const p2pUI = initP2PUI({
@@ -95,6 +83,7 @@ const hudState: HudState = {
   lastStatus: "",
   stock: "",
   onStatsUpdated: () => p2pUI.updateStats(),
+  onBelt: (a) => lootDrawer.onBelt(a, latest, (p) => send(false, p)),
 };
 
 function attachTransport(next: GameTransport, nextTools: GameCatalog) {
@@ -166,7 +155,7 @@ function onFrameData(frame: Frame) {
   }
 }
 
-function send(Join = false) {
+function send(Join = false, pulse?: { belt?: number; scan?: boolean }) {
   if (!transport) {
     return;
   }
@@ -194,7 +183,10 @@ function send(Join = false) {
       firing,
       hooking,
       pad.intent(),
+      !!latest?.Pack,
     ),
+    ...(pulse?.belt ? { BeltSlot: pulse.belt } : {}),
+    ...(pulse?.scan ? { HeadlampScan: true } : {}),
   };
   const buttons = JSON.stringify(state);
   const Aim = {
@@ -236,6 +228,7 @@ function paint(now: number) {
   const status = latest.Players[latest.ID].Status;
   if (dirty || status === "spectating") {
     updateHud(latest, prior, origin, transport, hudState);
+    lootDrawer.update(latest);
     dirty = false;
   }
   if (status === "live" || status === "spectating") {
@@ -252,7 +245,7 @@ wireDesktopInput({
     if (code === "KeyV") {
       toggleMute();
     }
-    if (spectate.onKey(code, latest)) {
+    if (lootDrawer.onKey(code, latest) || spectate.onKey(code, latest)) {
       return true;
     }
     elementKey(code, latest);
