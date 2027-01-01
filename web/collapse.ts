@@ -1,5 +1,7 @@
-// Render authoritative falling bodies with procedural silhouettes and volumetric debris clouds.
+// Render authoritative falling bodies with biome-tinted procedural silhouettes and material clouds.
 import { scale } from "./art";
+import { biomes, biomeAt, type BiomeID } from "./biomes";
+import * as styles from "./debris_styles";
 import {
   paintPlumes,
   paintShards,
@@ -10,30 +12,42 @@ import {
   type Shard,
 } from "./destruction";
 import { conifer } from "./forest";
-import { biomeAt } from "./biomes";
 import { shakeScale } from "./settings";
 import type { Frame, Point } from "./scene";
 
 type Chunk = Point & { Age: number; Size: number; Kind: string; ID: number };
+type MaterialBlast = Point & {
+  Radius: number;
+  Age: number;
+  ID: number;
+  Material?: string;
+};
 export type Fractures = {
   Chunks: Chunk[] | null;
   Pines: (Point & { Height: number })[] | null;
 };
 type Paint = CanvasRenderingContext2D;
 
-function rockPoly(c: Paint, r: number, id: number, slab: boolean) {
+function rockPoly(
+  c: Paint,
+  r: number,
+  id: number,
+  slab: boolean,
+  tones: [string, string, string],
+) {
   const pts: [number, number][] = [];
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
     const jitter = 0.68 + (((id * 37 + i * 53) % 100) / 100) * 0.44;
-    const rx = r * jitter * (slab ? 1.25 : 1);
-    const ry = r * jitter * (slab ? 0.72 : 1);
-    pts.push([Math.cos(a) * rx, Math.sin(a) * ry]);
+    pts.push([
+      Math.cos(a) * r * jitter * (slab ? 1.25 : 1),
+      Math.sin(a) * r * jitter * (slab ? 0.72 : 1),
+    ]);
   }
   c.beginPath();
   pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.closePath();
-  c.fillStyle = slab ? "#4a5661" : "#2b3744";
+  c.fillStyle = tones[0];
   c.fill();
   c.beginPath();
   c.moveTo(pts[0][0], pts[0][1]);
@@ -41,9 +55,9 @@ function rockPoly(c: Paint, r: number, id: number, slab: boolean) {
   c.lineTo(pts[2][0], pts[2][1]);
   c.lineTo(0, 0);
   c.closePath();
-  c.fillStyle = slab ? "#7d8d99" : "#56687a";
+  c.fillStyle = tones[1];
   c.fill();
-  c.strokeStyle = slab ? "#a9bac7" : "#7b91a3";
+  c.strokeStyle = tones[2];
   c.lineWidth = 1.3;
   c.stroke();
   if (slab) {
@@ -107,20 +121,46 @@ function woodShape(c: Paint, r: number) {
   c.fillRect(-w * 0.7, -h * 0.25, w * 1.4, h * 0.55);
 }
 
-function debris(c: Paint, b: Chunk) {
-  const r = b.Size * scale;
+function drawChunkBody(c: Paint, b: Chunk, r: number, biome: BiomeID) {
+  const s = biomes[biome];
+  switch (b.Kind) {
+    case "rock":
+      rockPoly(c, r, b.ID, false, styles.rockTones(s.rock));
+      return;
+    case "slab":
+      rockPoly(c, r, b.ID, true, [styles.hex6(s.brick), "#7d8d99", "#b0c0cc"]);
+      return;
+    case "brick":
+      styles.drawBrickChunk(c, r, styles.hex6(s.brick), "#b4c1ca");
+      return;
+    case "snow":
+      styles.drawClodChunk(c, r, b.ID, styles.snowTones(biome), true);
+      return;
+    case "sand":
+      styles.drawClodChunk(c, r, b.ID, styles.sandTones(biome), false);
+      return;
+    case "ice":
+      styles.drawIceChunk(c, r, b.ID);
+      return;
+    case "scrap":
+      styles.drawScrapChunk(c, r, b.ID);
+      return;
+    case "beam":
+      beamShape(c, r);
+      return;
+    case "wood":
+      woodShape(c, r);
+      return;
+    default:
+      panelShape(c, r);
+  }
+}
+
+function debris(c: Paint, b: Chunk, biome: BiomeID) {
   c.save();
   c.translate(b.X * scale, b.Y * scale);
   c.rotate(b.ID * 0.7 + b.Age * (b.ID % 2 ? 0.11 : -0.135));
-  if (b.Kind === "rock" || b.Kind === "slab") {
-    rockPoly(c, r, b.ID, b.Kind === "slab");
-  } else if (b.Kind === "beam") {
-    beamShape(c, r);
-  } else if (b.Kind === "wood") {
-    woodShape(c, r);
-  } else {
-    panelShape(c, r);
-  }
+  drawChunkBody(c, b, b.Size * scale, biome);
   c.restore();
 }
 
@@ -146,21 +186,31 @@ function syncChunks(
 ) {
   const current = new Set<number>();
   for (const b of f.Chunks ?? []) {
+    const biome = biomeAt(f, b.X);
     current.add(b.ID);
     if (!active.has(b.ID) && b.Age < 5) {
-      spawnImpact(plumes, shards, b.X, b.Y, b.Size * 0.65, b.Kind, b.ID);
+      spawnImpact(plumes, shards, b, b.Size * 0.65, b.Kind, b.ID, biome);
     } else if (b.Size >= 1.3 && (b.Age + b.ID) % 3 === 0) {
-      trailDust(plumes, b.X, b.Y, b.Size, b.ID + b.Age);
+      trailDust(plumes, b, b.Size, b.ID + b.Age, b.Kind, biome);
     }
     active.set(b.ID, b);
-    debris(c, b);
+    debris(c, b, biome);
   }
-  for (const [id, prev] of active) {
+  for (const [id, p] of active) {
     if (!current.has(id)) {
-      spawnImpact(plumes, shards, prev.X, prev.Y, prev.Size, prev.Kind, id);
+      spawnImpact(plumes, shards, p, p.Size, p.Kind, id, biomeAt(f, p.X));
       active.delete(id);
     }
   }
+}
+
+function triggerBlast(
+  plumes: Plume[],
+  shards: Shard[],
+  b: MaterialBlast,
+  f: Frame,
+) {
+  spawnBlast(plumes, shards, b, b.Radius, b.ID, b.Material, biomeAt(f, b.X));
 }
 
 export function collapse() {
@@ -189,7 +239,7 @@ export function collapse() {
           seenBlasts.clear();
           seenBlasts.add(b.ID);
         }
-        spawnBlast(plumes, shards, b.X, b.Y, b.Radius, b.ID);
+        triggerBlast(plumes, shards, b, f);
       }
     }
     paintPlumes(c, plumes, dt);
