@@ -85,6 +85,11 @@ func (w *World) spawnGuardian() {
 }
 
 func (w *World) spawnWarden() {
+	if w.SectorID != "" {
+		if sec, ok := sectorByID(w.SectorID); ok && !sec.HasGuardian {
+			return
+		}
+	}
 	def := guardianFor(warden)
 	var pos Point
 	grounded := false
@@ -99,6 +104,9 @@ func (w *World) spawnWarden() {
 		grounded = true
 	} else {
 		x, y := district+baseX, spawnY-28
+		if w.SectorID != "" {
+			x, y = 2150, roadY-20
+		}
 		w.clearBox(x-9, x+9, y-9, y+9)
 		pos = Point{float64(x), float64(y)}
 	}

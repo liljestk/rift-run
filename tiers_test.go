@@ -26,7 +26,11 @@ func TestTierAdmission(t *testing.T) {
 		t.Fatal("mixed tiers")
 	}
 	for _, r := range pool.active {
-		if len(r.layers) != len(r.Chart)*r.Tier || len(r.Gates)*2 != len(r.Chart) {
+		if r.SectorID != "" {
+			if len(r.Chart) != sectorZones || len(r.Gates) != 2 || len(r.Gates)+len(r.exits) < 7 {
+				t.Fatal("missing sector zones or exits", r.SectorID, len(r.Chart), len(r.Gates), len(r.exits))
+			}
+		} else if len(r.layers) != len(r.Chart)*r.Tier || len(r.Gates)*2 != len(r.Chart) {
 			t.Fatal("missing strata or bunkers")
 		}
 		for _, p := range r.Players {

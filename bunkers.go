@@ -30,6 +30,9 @@ func (w *World) bunkerLift(index, x int) {
 }
 
 func (w World) gateCount() int {
+	if w.SectorID != "" {
+		return 2
+	}
 	if w.Tier > 0 && !w.Compact {
 		return max(2, len(w.Chart)/2)
 	}

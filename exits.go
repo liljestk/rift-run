@@ -46,7 +46,7 @@ func (w *World) placeExits() {
 }
 
 func (w World) validExits() bool {
-	surface := 0
+	surface, deep := 0, 0
 	for _, g := range w.exits {
 		if w.solid(g.X, g.Y) || !w.solid(g.X, g.Y+bodyHeight) {
 			return false
@@ -58,9 +58,14 @@ func (w World) validExits() bool {
 			if g.Kind != emergencyLift {
 				return false
 			}
+			deep++
 			continue
 		}
 		surface++
+	}
+	if w.SectorID != "" {
+		total := len(w.Gates) + len(w.exits)
+		return total >= 7 && total <= 10 && deep >= 1
 	}
 	return w.Tier != 0 || surface == 2*len(w.Chart)
 }
@@ -149,20 +154,20 @@ func (w World) knownExits() []Gate {
 	return gates
 }
 
-func sameStratum(a, b Point) bool {
-	return (a.Y < deepStratumY) == (b.Y < deepStratumY)
+func sameStratumAt(a, b Point, line float64) bool {
+	return (a.Y < line) == (b.Y < line)
 }
 
 func exitScore(a, b Point) float64 {
 	return math.Hypot(a.X-b.X, (a.Y-b.Y)*exitVerticalWt)
 }
 
-func betterExit(p Point, cand, best Gate) bool {
+func betterExit(p Point, cand, best Gate, line float64) bool {
 	if best.ID == 0 {
 		return true
 	}
-	sameCand := sameStratum(p, cand.Point)
-	sameBest := sameStratum(p, best.Point)
+	sameCand := sameStratumAt(p, cand.Point, line)
+	sameBest := sameStratumAt(p, best.Point, line)
 	if sameCand != sameBest {
 		return sameCand
 	}
@@ -171,13 +176,17 @@ func betterExit(p Point, cand, best Gate) bool {
 
 func (w World) nearest(p Point) Gate {
 	best := Gate{}
+	line := deepStratumY
+	if w.SectorID != "" {
+		line = sectorDeepStratumY
+	}
 	for _, group := range [][]Gate{w.Gates, w.exits} {
 		for _, g := range group {
 			callable := g.Kind == emergencyLift && (w.Tier > 0 || g.ID >= deepLiftBaseID)
 			if g.hidden || (g.Wait != 0 && !callable) || w.solid(g.X, g.Y) || w.wet(g.Point) {
 				continue
 			}
-			if betterExit(p, g, best) {
+			if betterExit(p, g, best, line) {
 				best = g
 			}
 		}

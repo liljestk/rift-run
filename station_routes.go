@@ -25,7 +25,10 @@ func (w World) validAlternative(s landmark) bool {
 	if s.ID == "excavation_pit" {
 		return w.canOpenShaft(int(s.X)+pitShaft, roadY+16)
 	}
-	if s.Backup == nil || w.solid(s.Backup.X, s.Backup.Y) {
+	if s.Backup == nil {
+		return w.SectorID != "" && !isLegacyStation(s.ID)
+	}
+	if w.solid(s.Backup.X, s.Backup.Y) {
 		return false
 	}
 	if len(s.Cuts) > 0 {

@@ -51,6 +51,14 @@ func (w *World) quietRoad(at Point) bool {
 	if !w.Real || w.Compact || math.Abs(at.Y-roadY) > safeRoadHeight {
 		return false
 	}
+	if w.SectorID != "" {
+		for _, s := range w.Starts {
+			if at.distance(s) < sectorSafeRadius {
+				return true
+			}
+		}
+		return at.X <= safeRoadEnd
+	}
 	x := math.Mod(at.X, district)
 	return x <= safeRoadEnd || math.Abs(x-realLiftX) < safeRoadHeight
 }

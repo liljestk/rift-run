@@ -44,6 +44,11 @@ func (w *World) addHandholds() {
 		x, y := int(start.X), int(start.Y)-14
 		base := float64((x/district)*district + baseX)
 		gate := w.escapeFor(start).X
+		if w.SectorID != "" {
+			w.beam(x-4, x+4, y)
+			w.anchors[cell{x, y}] = true
+			continue
+		}
 		if start.X < min(base, gate) && x >= 6 {
 			w.strut(x-5, y, int(start.Y)+4)
 			w.beam(x-5, x+3, y)
@@ -67,7 +72,14 @@ func (w World) validRoutes() bool {
 	if len(w.Starts) != maxFrontierPilots || len(w.Gates) != w.gateCount() || !w.validStations() || !w.validExits() {
 		return false
 	}
+	if w.SectorID != "" && !w.validSectorEntryways() {
+		return false
+	}
 	w.Real = true
+	minSpacing := 190.0
+	if w.SectorID != "" {
+		minSpacing = sectorSpawnMinSpacing
+	}
 	for _, d := range w.Drones {
 		if w.nearSpawn(d.Point) {
 			return false
@@ -78,7 +90,7 @@ func (w World) validRoutes() bool {
 			return false
 		}
 		for _, prior := range w.Starts[:i] {
-			if prior.distance(s) < 190 {
+			if prior.distance(s) < minSpacing {
 				return false
 			}
 		}
@@ -105,6 +117,9 @@ func (w World) validStart(s Point) bool {
 	gate := w.escapeFor(s)
 	if !w.validDestination(gate) {
 		return false
+	}
+	if w.SectorID != "" {
+		return w.walkTo(s, gate.X, true)
 	}
 	return w.walkTo(s, gate.X, true) && w.walkTo(s, float64(i*district+baseX), false)
 }
