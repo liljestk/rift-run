@@ -17,6 +17,24 @@ const (
 	maxElites      = 8
 )
 
+func init() {
+	hookPlaceRecorder = placeRecorder
+}
+
+// placeRecorder marks the first buried cache in Frontier as the authored
+// recorder deterministically per seed, without consuming any RNG stream.
+func placeRecorder(w *World) {
+	if w == nil || w.Compact {
+		return
+	}
+	for i := range w.Caches {
+		if w.Caches[i].buried {
+			w.Caches[i].Recorder = true
+			return
+		}
+	}
+}
+
 // powerCell is a non-consumable source and a receiver. Each pilot carries a
 // personal token, so one pilot can never take the only cell from another.
 type powerCell struct {

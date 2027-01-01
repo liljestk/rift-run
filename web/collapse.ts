@@ -11,6 +11,7 @@ import {
 } from "./destruction";
 import { conifer } from "./forest";
 import { biomeAt } from "./biomes";
+import { shakeScale } from "./settings";
 import type { Frame, Point } from "./scene";
 
 type Chunk = Point & { Age: number; Size: number; Kind: string; ID: number };
@@ -228,7 +229,7 @@ export function createShake() {
     }
     trauma = Math.max(0, trauma - dt * 2.2);
     const quake = Math.max(0, -(f.Tremor ?? 0) / f.Hz);
-    const power = Math.max(trauma * trauma * 7.5, quake * 3.2);
+    const power = Math.max(trauma * trauma * 7.5, quake * 3.2) * shakeScale();
     return {
       x: Math.sin(now * 0.091) * power,
       y: Math.cos(now * 0.113) * power,

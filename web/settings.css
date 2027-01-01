@@ -1,0 +1,195 @@
+/* Header Settings button and accessible modal dialog. */
+#settings-open {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font:
+    700 18px/1 "Space Grotesk",
+    sans-serif;
+  background: #081d37cd;
+  color: var(--ice);
+  border: var(--line);
+  border-radius: 8px;
+  clip-path: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#settings-open::after {
+  content: none;
+}
+#settings-open:hover {
+  background: #12375a;
+  color: white;
+}
+#settings-open:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.touch.live #settings-open {
+  display: none;
+}
+
+#settings-dialog {
+  width: min(94vw, 440px);
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid #8eb8c845;
+  border-radius: 14px;
+  background: #0b161ef7;
+  color: #f0f6f8;
+  overflow: auto;
+  box-shadow:
+    inset 0 2px #cdf6ff28,
+    0 18px 44px #02102399;
+}
+#settings-dialog:modal {
+  overscroll-behavior: contain;
+}
+#settings-dialog::backdrop {
+  background: #040b10c9;
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+#settings-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.set-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #8eb8c828;
+}
+.set-dialog-head h1 {
+  margin: 0;
+  font:
+    italic 900 24px/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ice);
+  text-shadow: none;
+}
+.set-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.set-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.set-row label,
+.set-toggle strong {
+  font:
+    700 14px "Space Grotesk",
+    sans-serif;
+  color: #f2f8fa;
+}
+.set-head output {
+  font:
+    600 13px "IBM Plex Mono",
+    monospace;
+  color: var(--gold);
+}
+#settings-dialog input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #42edeb;
+  cursor: pointer;
+}
+.set-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #102433;
+  border: 1px solid #8eb8c836;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.set-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.set-toggle small {
+  font:
+    500 12px/1.35 "Space Grotesk",
+    sans-serif;
+  letter-spacing: 0;
+  color: #b7d2db;
+}
+.set-toggle input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  accent-color: #42edeb;
+  cursor: pointer;
+}
+#settings-dialog select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #071016;
+  color: #eef6f8;
+  border: 1px solid #8eb8c855;
+  border-radius: 8px;
+  font:
+    700 14px "Space Grotesk",
+    sans-serif;
+}
+.set-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid #8eb8c828;
+}
+#settings-dialog button {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 10px 18px;
+  font:
+    700 14px "Space Grotesk",
+    sans-serif;
+  clip-path: none;
+  border-radius: 8px;
+  letter-spacing: 0.04em;
+}
+#settings-dialog button::after {
+  content: none;
+}
+#settings-dialog button.set-close {
+  background: linear-gradient(#ffe783, #ffbb41);
+  color: #152135;
+}
+#settings-dialog button.set-sec {
+  background: #172b36;
+  color: #e2f0f5;
+  border: 1px solid #8eb8c845;
+}
+#settings-dialog button.set-sec:hover {
+  background: #213c4b;
+}
+#settings-dialog :is(button, input, select):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+body.reduced-flashes.hurt main::after {
+  box-shadow: inset 0 0 3vw #f4412733;
+}

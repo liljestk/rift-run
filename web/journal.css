@@ -1,0 +1,188 @@
+/* Journal tab styling inside #board (pale sky ground, dark navy highlights, gold accents). */
+#journal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 10px;
+  color: var(--ink);
+  font-family: "Space Grotesk", sans-serif;
+}
+.journal-p2p {
+  margin: 0;
+  padding: 10px 12px;
+  background: #fff4df;
+  border: var(--rim);
+  border-radius: 10px;
+  font-size: 0.92em;
+}
+.journal-records {
+  background: var(--ink);
+  color: white;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.journal-records small {
+  color: var(--ice);
+  font:
+    600 0.8em "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.1em;
+}
+.journal-record-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.journal-stat {
+  background: #102433;
+  border: 1px solid #83edff33;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.journal-stat strong {
+  color: var(--gold);
+  font:
+    italic 900 1.45em/1 "Barlow Condensed",
+    sans-serif;
+}
+.journal-stat span {
+  font-size: 0.82em;
+  color: #c8eafa;
+}
+.journal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.journal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#board .journal-head h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 1em;
+}
+.journal-head progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #087da0;
+}
+.journal-grades {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+}
+.journal-pill {
+  background: #f1fbff;
+  border: 1px solid #59859e;
+  border-radius: 10px;
+  padding: 6px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85em;
+}
+.journal-pill strong {
+  font-family: "IBM Plex Mono", monospace;
+}
+.journal-section h3 {
+  margin: 4px 0 0;
+  font:
+    700 0.84em "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.08em;
+  color: #0c4d66;
+}
+.journal-named,
+.journal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.journal-named {
+  grid-template-columns: 1fr;
+}
+.journal-card {
+  background: #eef7fb;
+  border: var(--rim);
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0.72;
+}
+.journal-card.discovered {
+  background: white;
+  opacity: 1;
+  box-shadow: 0 2px #19273330;
+}
+.journal-card.named {
+  border-color: #b77712;
+  background: #fff9ec;
+  opacity: 0.86;
+}
+.journal-card.named.discovered {
+  background: var(--ink);
+  color: white;
+  border-color: var(--gold);
+  opacity: 1;
+}
+.journal-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.journal-card-top strong {
+  font-size: 0.96em;
+}
+#board .journal-card-top b {
+  font:
+    600 0.78em "IBM Plex Mono",
+    monospace;
+  color: #466072;
+  white-space: nowrap;
+}
+#board .journal-card.discovered .journal-card-top b {
+  color: #067458;
+}
+#board .journal-card.named.discovered .journal-card-top b {
+  color: var(--gold);
+}
+.journal-card small {
+  font:
+    600 0.78em "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.03em;
+  color: #7c4d04;
+}
+.journal-card.named.discovered small {
+  color: var(--ice);
+}
+.journal-card span {
+  font-size: 0.84em;
+  line-height: 1.35;
+  color: #364d5e;
+}
+.journal-card.named.discovered span {
+  color: #d6eef8;
+}
+@media (max-width: 520px) {
+  .journal-record-grid {
+    grid-template-columns: 1fr;
+  }
+  .journal-grid {
+    grid-template-columns: 1fr;
+  }
+}

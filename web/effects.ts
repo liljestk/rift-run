@@ -2,6 +2,7 @@
 import { scale, camWidth, camHeight } from "./art";
 import { biomeAt, type BiomeID } from "./biomes";
 import { flurries } from "./weather";
+import { reducedFlashes } from "./settings";
 import type { Frame, Point } from "./scene";
 type Paint = CanvasRenderingContext2D;
 const maxParticles = 420;
@@ -79,7 +80,7 @@ export function light(
 ) {
   c.save();
   c.globalCompositeOperation = "lighter";
-  c.globalAlpha = power;
+  c.globalAlpha = reducedFlashes() ? power * 0.35 : power;
   c.drawImage(glowFor(color), x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
@@ -137,11 +138,12 @@ function fragment(c: Paint, p: Particle) {
 }
 
 function flash(c: Paint, v: Flash, now: number) {
-  const strength = 1 - (now - v.time) / lifetimeMs;
-  const radius = v.hit ? 108 : 24;
+  const quiet = reducedFlashes();
+  const strength = (1 - (now - v.time) / lifetimeMs) * (quiet ? 0.25 : 1);
+  const radius = v.hit ? (quiet ? 48 : 108) : 24;
   light(c, v.x, v.y, radius, "#ff6616", strength * 0.87);
   light(c, v.x, v.y, radius * 0.37, "#ffcf6a", strength);
-  if (v.hit) {
+  if (v.hit && !quiet) {
     c.globalAlpha = strength * 0.64;
     c.strokeStyle = "#ffeeb2";
     c.beginPath();
@@ -222,22 +224,27 @@ const flakeCount = 220;
 const drift = { x: 0, y: 0, depth: 0 };
 
 // Deterministic per-index flake position wrapped inside the camera, with depth parallax. False when inside rock.
-function place(f: Frame, eye: Point, i: number, sx: number, sy: number, elapsed: number) {
-  const depth = drift.depth;
+function place(
+  f: Frame,
+  eye: Point,
+  i: number,
+  sx: number,
+  sy: number,
+  t: number,
+) {
+  const d = drift.depth;
+  const rx = ((i * 2654435761) >>> 0) % camWidth;
+  const ry = ((i * 1597334677) >>> 0) % camHeight;
   drift.x =
-    (camWidth * 100 +
-      (((i * 2654435761) >>> 0) % camWidth) +
-      elapsed * sx +
-      7 * Math.sin(i + elapsed) -
-      eye.X * scale * depth) %
+    (camWidth * 100 + rx + t * sx + 7 * Math.sin(i + t) - eye.X * scale * d) %
     camWidth;
-  drift.y = (camHeight * 100 + (((i * 1597334677) >>> 0) % camHeight) + elapsed * sy - eye.Y * scale * depth) % camHeight;
+  drift.y = (camHeight * 100 + ry + t * sy - eye.Y * scale * d) % camHeight;
   const col = Math.floor(eye.X + drift.x / scale) - f.Origin.X;
   const row = Math.floor(eye.Y + drift.y / scale) - f.Origin.Y;
   return f.Rows[row]?.charCodeAt(col) !== 35;
 }
 
-function drawRain(c: Paint, f: Frame, eye: Point, elapsed: number) {
+function drawRain(c: Paint, f: Frame, eye: Point, t: number) {
   c.save();
   c.lineWidth = 1;
   for (let bright = 0; bright < 2; bright++) {
@@ -246,7 +253,9 @@ function drawRain(c: Paint, f: Frame, eye: Point, elapsed: number) {
     for (let i = 1; i <= flakeCount; i++) {
       const depth = ((i * 73) % 101) / 101;
       drift.depth = depth;
-      if (depth > 0.7 !== Boolean(bright) || !place(f, eye, i, -28 + depth * 15, 96 + depth * 33, elapsed)) {
+      const sx = -28 + depth * 15;
+      const sy = 96 + depth * 33;
+      if (depth > 0.7 !== Boolean(bright) || !place(f, eye, i, sx, sy, t)) {
         continue;
       }
       c.moveTo(drift.x, drift.y);
@@ -263,9 +272,9 @@ export function snowfall(c: Paint, f: Frame, eye: Point, now: number) {
     return;
   }
   const biome = biomeAt(f);
-  const elapsed = now * 0.001;
+  const t = now * 0.001;
   if (biome === "ruins") {
-    drawRain(c, f, eye, elapsed);
+    drawRain(c, f, eye, t);
     return;
   }
   const vx = biome === "canyon" ? 42 : 9;
@@ -276,7 +285,9 @@ export function snowfall(c: Paint, f: Frame, eye: Point, now: number) {
     for (let i = 1; i <= flakeCount; i++) {
       const depth = ((i * 73) % 101) / 101;
       drift.depth = depth;
-      if (depth > 0.72 !== Boolean(pass) || !place(f, eye, i, vx + depth * 15, vy + depth * (vy < 0 ? -18 : 33), elapsed)) {
+      const sx = vx + depth * 15;
+      const sy = vy + depth * (vy < 0 ? -18 : 33);
+      if (depth > 0.72 !== Boolean(pass) || !place(f, eye, i, sx, sy, t)) {
         continue;
       }
       const d = 0.8 + depth * 1.9;

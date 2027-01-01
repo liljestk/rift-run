@@ -1,10 +1,48 @@
 // Short synthesized cues, started by a user gesture and muted with V.
 import { breathSeconds } from "./armor";
 import type { Frame } from "./scene";
+import { ambientScale, onSettingsChange, sfxScale } from "./settings";
 import { distanceGain } from "./weather";
+type Filter = BiquadFilterType;
+type Amb = { gain: GainNode; filter: BiquadFilterNode };
 let ctx: AudioContext | undefined;
 let noise: AudioBuffer | undefined;
+let amb: Amb | undefined;
+let live = false;
 let muted = false;
+
+function syncAmbient(f?: Frame) {
+  if (f) {
+    const me = f.Players[f.ID];
+    live = me?.Status === "live";
+    if (ctx && amb && live) {
+      const deep = f.Depth !== undefined && me.Y > f.Depth.CavernLine;
+      const hz = deep ? 130 : f.Condition === "blizzard" ? 480 : 320;
+      amb.filter.frequency.setTargetAtTime(hz, ctx.currentTime, 0.2);
+    }
+  }
+  if (!ctx || !amb) {
+    return;
+  }
+  const level = muted || document.hidden || !live ? 0 : ambientScale() * 0.045;
+  amb.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.12);
+}
+
+function initAmbient(audio: AudioContext, buf: AudioBuffer): Amb {
+  const src = audio.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const filter = audio.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 2.4;
+  const gain = audio.createGain();
+  gain.gain.value = 0;
+  src.connect(filter).connect(gain).connect(audio.destination);
+  src.start();
+  onSettingsChange(() => syncAmbient());
+  document.addEventListener("visibilitychange", () => syncAmbient());
+  return { gain, filter };
+}
 
 export function enableSound() {
   if (!window.AudioContext) {
@@ -13,74 +51,69 @@ export function enableSound() {
   ctx ??= new AudioContext();
   if (!noise) {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    noise
+      .getChannelData(0)
+      .forEach((_, i, a) => (a[i] = Math.random() * 2 - 1));
   }
+  amb ??= initAmbient(ctx, noise);
   if (ctx.state === "suspended") {
     void ctx.resume();
   }
+  syncAmbient();
 }
 
-function rumble(
-  peak: number,
-  freq: number,
-  duration: number,
-  filterType: BiquadFilterType,
-) {
-  if (!ctx || !noise || muted || document.hidden) {
+function envelope(t: number, peak: number, attack: number, dur: number) {
+  const gain = ctx!.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(peak, t + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  return gain;
+}
+
+function rumble(peak: number, freq: number, dur: number, type: Filter) {
+  const level = peak * sfxScale();
+  if (!ctx || !noise || muted || document.hidden || level <= 0.0001) {
     return;
   }
   const t = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const filter = ctx.createBiquadFilter();
-  filter.type = filterType;
+  filter.type = type;
   filter.frequency.setValueAtTime(freq, t);
   filter.frequency.exponentialRampToValueAtTime(
     Math.max(45, freq * 0.28),
-    t + duration,
+    t + dur,
   );
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(peak, t + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  const gain = envelope(t, level, 0.015, dur);
   src.connect(filter).connect(gain).connect(ctx.destination);
   src.start(t);
-  src.stop(t + duration);
+  src.stop(t + dur);
 }
 
 export function toggle() {
   muted = !muted;
+  syncAmbient();
   return muted;
 }
 
-function tone(
-  start: number,
-  end: number,
-  duration: number,
-  delay = 0,
-  volume = 1,
-) {
-  if (!ctx || muted || document.hidden) {
+function tone(start: number, end: number, dur: number, delay = 0, vol = 1) {
+  const level = 0.09 * vol * sfxScale();
+  if (!ctx || muted || document.hidden || level <= 0.0001) {
     return;
   }
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
   osc.type = "triangle";
   osc.frequency.setValueAtTime(start, t);
-  osc.frequency.exponentialRampToValueAtTime(end, t + duration);
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.09 * volume, t + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  osc.connect(gain).connect(ctx.destination);
+  osc.frequency.exponentialRampToValueAtTime(end, t + dur);
+  osc.connect(envelope(t, level, 0.008, dur)).connect(ctx.destination);
   osc.start(t);
-  osc.stop(t + duration);
+  osc.stop(t + dur);
 }
 
 export function cues(f: Frame, last?: Frame) {
+  syncAmbient(f);
   const me = f.Players[f.ID];
   const old = last?.Players[f.ID];
   if (me.Status === "live") {
@@ -109,15 +142,14 @@ export function cues(f: Frame, last?: Frame) {
     tone(660, 740, 0.2, 0.08);
     tone(990, 1320, 0.31, 0.16);
   }
-  if (me.Fired !== old.Fired && !me.Beam) {
-    const item = f.Tools[me.Gear];
-    if (item) {
-      const base = Math.max(70, 360 - item.Blast * 12);
-      tone(base, 42, 0.16 + item.Blast * 0.01);
-      if (item.Kind === "chicken") {
-        tone(510, 990, 0.12);
-        tone(680, 445, 0.13, 0.09);
-      }
+  const item =
+    me.Fired !== old.Fired && !me.Beam ? f.Tools[me.Gear] : undefined;
+  if (item) {
+    const base = Math.max(70, 360 - item.Blast * 12);
+    tone(base, 42, 0.16 + item.Blast * 0.01);
+    if (item.Kind === "chicken") {
+      tone(510, 990, 0.12);
+      tone(680, 445, 0.13, 0.09);
     }
   }
   destructionAudio(f, last);
@@ -146,13 +178,12 @@ function tacticalAudio(f: Frame, last: Frame | undefined, me: Player) {
   if (!last || f.Seed !== last.Seed) {
     return;
   }
-  const startedLift = f.Gates.some((g) => {
-    if (g.Kind !== "lift" || (g.Wait ?? 0) <= 0) {
-      return false;
-    }
-    const old = last.Gates.find((o) => o.ID === g.ID);
-    return old !== undefined && (old.Wait ?? 0) < 0;
-  });
+  const startedLift = f.Gates.some(
+    (g) =>
+      g.Kind === "lift" &&
+      (g.Wait ?? 0) > 0 &&
+      (last.Gates.find((o) => o.ID === g.ID)?.Wait ?? 0) < 0,
+  );
   if (startedLift) {
     tone(190, 145, 0.32);
   }
@@ -166,30 +197,22 @@ function tacticalAudio(f: Frame, last: Frame | undefined, me: Player) {
   }
 }
 function resuppliedNear(f: Frame, me: Player, mask: number) {
-  for (const area of f.Chart ?? []) {
-    for (const s of area.Sites) {
-      if (
+  return (f.Chart ?? []).some((area) =>
+    area.Sites.some(
+      (s) =>
         (s.Bit & mask) !== 0 &&
         (s.ID === "mining_camp" || s.ID === "machine_depot") &&
-        Math.hypot(me.X - s.X, me.Y - s.Y) <= 28
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
+        Math.hypot(me.X - s.X, me.Y - s.Y) <= 28,
+    ),
+  );
 }
 function torchExtinguished(f: Frame, last: Frame, me: Player) {
   const cur = f.Torches ?? [];
-  for (const t of last.Torches ?? []) {
-    if (Math.hypot(me.X - t.X, me.Y - t.Y) > 45) {
-      continue;
-    }
-    if (!cur.some((c) => c.X === t.X && c.Y === t.Y)) {
-      return true;
-    }
-  }
-  return false;
+  return (last.Torches ?? []).some(
+    (t) =>
+      Math.hypot(me.X - t.X, me.Y - t.Y) <= 45 &&
+      !cur.some((c) => c.X === t.X && c.Y === t.Y),
+  );
 }
 function heatAudio(me: Player, prev: Player, hz: number) {
   if (me.Burn && !prev.Burn) {
@@ -214,18 +237,19 @@ function weatherCue(f: Frame, last?: Frame) {
   }
 }
 
+const blastTiers = [
+  [7, 85, 18, 0.6, 0.24, 190, 0.85],
+  [6, 92, 24, 0.45, 0.18, 220, 0.65],
+  [4, 130, 36, 0.25, 0.11, 320, 0.35],
+] as const;
+
 function blastAudio(f: Frame) {
   const blasts = f.Blasts?.filter((b) => b.Age === 0) ?? [];
   const gain = distanceGain(f, blasts);
-  if (blasts.some((b) => b.Radius >= 7)) {
-    tone(85, 18, 0.6, 0, gain);
-    rumble(0.24 * gain, 190, 0.85, "lowpass");
-  } else if (blasts.some((b) => b.Radius >= 6)) {
-    tone(92, 24, 0.45, 0, gain);
-    rumble(0.18 * gain, 220, 0.65, "lowpass");
-  } else if (blasts.some((b) => b.Radius >= 4)) {
-    tone(130, 36, 0.25, 0, gain);
-    rumble(0.11 * gain, 320, 0.35, "lowpass");
+  const tier = blastTiers.find(([r]) => blasts.some((b) => b.Radius >= r));
+  if (tier) {
+    tone(tier[1], tier[2], tier[3], 0, gain);
+    rumble(tier[4] * gain, tier[5], tier[6], "lowpass");
   }
 }
 function destructionAudio(f: Frame, last?: Frame) {
