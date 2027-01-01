@@ -25,7 +25,39 @@ let rigState: DeploySelection = {
   deployBelt: [0, 0, 0],
   deployAmmo: [0, 0, 0, 0],
 };
+const ammoTouched = [false, false, false, false];
+const CALIBER_KIND_GROUPS = [
+  "pistol,handgun",
+  "shotgun,smg,rifle,burst,spike,skip,spiral,needle,arrow,disc",
+  "beam,pulse,lance,flare,nova,prism,laser,orb",
+  "grenade,rocket,egg,mortar,meteor,mine,arc,bubble,hail,borer,chicken,swarm",
+].map((s) => s.split(","));
 let bridge: LoadoutBridge | undefined;
+
+function toolCaliberIndex(f: Frame, gear: number): number {
+  const tool = f.Tools?.[gear];
+  if (!tool || tool.Clip <= 0) {
+    return -1;
+  }
+  const kind = tool.Kind || "";
+  return kind ? CALIBER_KIND_GROUPS.findIndex((g) => g.includes(kind)) : 2;
+}
+
+function autoPopulateAmmo(f: Frame) {
+  const gear = bridge?.getSelection().gear ?? 0;
+  if (gear < 2 || gear === f.RealStarter) {
+    return;
+  }
+  const cal = toolCaliberIndex(f, gear);
+  if (
+    cal >= 0 &&
+    !ammoTouched[cal] &&
+    rigState.deployAmmo[cal] === 0 &&
+    (f.Career?.AmmoStock?.[cal] ?? 0) > 0
+  ) {
+    rigState.deployAmmo[cal] = 1;
+  }
+}
 
 export const setLoadoutBridge = (next: LoadoutBridge) => {
   bridge = next;
@@ -58,6 +90,7 @@ export function realDeployFields(f: Frame | undefined, real: boolean) {
   if (!real || !f || !onlineCatalog(f)) {
     return {};
   }
+  autoPopulateAmmo(f);
   const c = (rigState = clampDeployState(f.Career, rigState));
   return {
     ...(c.headlamp ? { Headlamp: true } : {}),
@@ -109,6 +142,7 @@ function ammoStepper(f: Frame, cal: number, redraw: () => void) {
   const row = el("div", "pd-ammo-row");
   const ctrls = el("div", "pd-stepper");
   const step = (next: number) => () => {
+    ammoTouched[cal] = true;
     rigState.deployAmmo[cal] = Math.max(0, Math.min(maxB, next));
     redraw();
   };
@@ -205,6 +239,7 @@ export function renderLoadoutHub(
     stash?.replaceChildren();
     return;
   }
+  autoPopulateAmmo(f);
   rigState = clampDeployState(f.Career, rigState);
   const redraw = () => renderLoadoutHub(f, real, transport);
   renderPaperDoll(f, rig, redraw);

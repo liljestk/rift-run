@@ -17,18 +17,14 @@ func TestSectorContainersPopulate(t *testing.T) {
 		checkSectorContainerBatch(t, sec, w)
 	}
 	checkSnapshotCloning(t)
+	checkEnsureVaultKeycard(t)
 }
 
 func checkSectorContainerBatch(t *testing.T, sec sectorDef, w World) {
 	t.Helper()
 	seenIDs := map[int]bool{}
 	nativeFound, lockedSafes := false, 0
-	nativeMats := map[string]bool{}
-	for _, item := range content.Loot.Entries {
-		if item.Category == "material" && slices.Contains(item.Sectors, sec.ID) {
-			nativeMats[item.ID] = true
-		}
-	}
+	nativeMats := sectorNativeMatSet(sec.ID)
 	for _, c := range w.containers {
 		checkOneContainer(t, sec, w, c, seenIDs)
 		if c.Kind == "vault_safe" && c.Locked && c.KeyID == "vault_keycard" {
@@ -43,9 +39,20 @@ func checkSectorContainerBatch(t *testing.T, sec sectorDef, w World) {
 	if !nativeFound {
 		t.Fatalf("%s: no container holds native sector materials", sec.ID)
 	}
-	if sec.Chapter >= 2 && lockedSafes < 1 {
-		t.Fatalf("%s (Ch %d): expected at least 1 locked vault_safe", sec.ID, sec.Chapter)
+	if sec.Chapter >= 2 && (lockedSafes < 1 || !hasUnlockedVaultKeycard(w.containers)) {
+		t.Fatalf("%s (Ch %d): expected locked vault_safe (%d) and unlocked vault_keycard (%v)",
+			sec.ID, sec.Chapter, lockedSafes, hasUnlockedVaultKeycard(w.containers))
 	}
+}
+
+func sectorNativeMatSet(sectorID string) map[string]bool {
+	out := map[string]bool{}
+	for _, item := range content.Loot.Entries {
+		if item.Category == "material" && slices.Contains(item.Sectors, sectorID) {
+			out[item.ID] = true
+		}
+	}
+	return out
 }
 
 func checkOneContainer(t *testing.T, sec sectorDef, w World, c lootContainer, seen map[int]bool) {
@@ -110,5 +117,30 @@ func checkSnapshotCloning(t *testing.T) {
 	fast := deploy(Input{Real: false}, Profile{})
 	if hookPackView(&fast) != nil {
 		t.Fatal("expected nil packView for Fast pilot")
+	}
+}
+
+func checkEnsureVaultKeycard(t *testing.T) {
+	t.Helper()
+	w := World{containers: []lootContainer{
+		{ID: 1, Kind: "vault_safe", Locked: true, KeyID: "vault_keycard", Items: []packItem{makeLootPackItem("basalt_ore", 1)}},
+		{ID: 2, Kind: "toolbox", Items: []packItem{makeLootPackItem("scrap_steel", 1)}},
+		{ID: 3, Kind: "server_rack", Items: []packItem{makeLootPackItem("copper_wiring", 1)}},
+	}}
+	w.ensureVaultKeycard()
+	if !hasUnlockedVaultKeycard(w.containers) || w.containers[2].Items[1].DefID != "vault_keycard" {
+		t.Fatalf("expected keycard added to unlocked server_rack, got %+v", w.containers)
+	}
+	full := make([]packItem, containerMaxItems)
+	for i := range full {
+		full[i] = makeLootPackItem("scrap_steel", 1)
+	}
+	w2 := World{containers: []lootContainer{
+		{ID: 1, Kind: "vault_safe", Locked: true, KeyID: "vault_keycard", Items: []packItem{makeLootPackItem("basalt_ore", 1)}},
+		{ID: 2, Kind: "toolbox", Items: full},
+	}}
+	w2.ensureVaultKeycard()
+	if !hasUnlockedVaultKeycard(w2.containers) || len(w2.containers[1].Items) != containerMaxItems {
+		t.Fatalf("expected full-container keycard fallback within max items, got %+v", w2.containers)
 	}
 }

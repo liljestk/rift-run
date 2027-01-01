@@ -98,6 +98,12 @@ func testOverflowLiquidationAndCustody(t *testing.T) {
 	stock := fullStashProfile()
 	stock.Stash[loanerWeapons+10] = 0
 	const rifle = legacy + 3*patterns*perks
+	if got, want := overflowItemValue(packItem{DefID: "weapon", ToolID: rifle, Qty: 1}), weaponSellPrice(rifle); got != want {
+		t.Fatalf("overflowItemValue(weapon %d)=%d, want %d", rifle, got, want)
+	}
+	if got, want := overflowItemValue(packItem{DefID: "armor", ArmorID: 1, Qty: 1}), armorSellPrice(1); got != want {
+		t.Fatalf("overflowItemValue(armor 1)=%d, want %d", got, want)
+	}
 	stock.Career.Research[4+3] = true
 	stock.Career.Research[armorProject] = true
 	stock.Career.RealXP = workshop.Thresholds[maxLevel-1]

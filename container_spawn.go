@@ -31,6 +31,9 @@ func populateSectorContainers(w *World, rng *rand.Rand, sec sectorDef) {
 	if sec.Chapter >= 2 && !hasLockedVaultSafe(w.containers) {
 		w.forceFallbackVaultSafe(rng, sec)
 	}
+	if sec.Chapter >= 2 {
+		w.ensureVaultKeycard()
+	}
 }
 
 func hasLockedVaultSafe(list []lootContainer) bool {
@@ -40,6 +43,61 @@ func hasLockedVaultSafe(list []lootContainer) bool {
 		}
 	}
 	return false
+}
+
+func hasUnlockedVaultKeycard(list []lootContainer) bool {
+	for _, c := range list {
+		if c.Locked {
+			continue
+		}
+		for _, it := range c.Items {
+			if it.DefID == "vault_keycard" && it.Qty > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (w *World) ensureVaultKeycard() {
+	if hasUnlockedVaultKeycard(w.containers) {
+		return
+	}
+	best := pickKeycardHost(w.containers)
+	if best < 0 {
+		return
+	}
+	key := makeLootPackItem("vault_keycard", 1)
+	if len(w.containers[best].Items) < containerMaxItems {
+		w.containers[best].Items = append(w.containers[best].Items, key)
+		return
+	}
+	w.containers[best].Items[len(w.containers[best].Items)-1] = key
+}
+
+func pickKeycardHost(list []lootContainer) int {
+	fallback, anyUnlocked := -1, -1
+	for i, c := range list {
+		if c.Locked {
+			continue
+		}
+		if anyUnlocked < 0 {
+			anyUnlocked = i
+		}
+		if len(c.Items) >= containerMaxItems {
+			continue
+		}
+		if c.Kind == "server_rack" {
+			return i
+		}
+		if fallback < 0 {
+			fallback = i
+		}
+	}
+	if fallback >= 0 {
+		return fallback
+	}
+	return anyUnlocked
 }
 
 func (w *World) appendContainer(pt Point, kind string, locked bool, keyID string, items []packItem) bool {

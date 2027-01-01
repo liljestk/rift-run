@@ -166,10 +166,10 @@ func overflowItemValue(item packItem) int {
 		return def.Value * item.Qty
 	}
 	if item.ToolID > 0 && item.ToolID < len(tools) {
-		return max(1, tools[item.ToolID].Price/2) * item.Qty
+		return max(1, weaponSellPrice(item.ToolID)) * item.Qty
 	}
 	if item.ArmorID > 0 && item.ArmorID <= len(armorShop) {
-		return max(1, armorShop[item.ArmorID-1].Price/2) * item.Qty
+		return max(1, armorSellPrice(item.ArmorID)) * item.Qty
 	}
 	return max(1, item.Qty)
 }

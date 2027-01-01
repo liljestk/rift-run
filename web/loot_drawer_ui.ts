@@ -71,8 +71,16 @@ function drawerSig(
   ]);
 }
 
+function clearBeltTimer(st: DrawerState) {
+  if (st.beltTimer !== undefined) {
+    clearTimeout(st.beltTimer);
+    st.beltTimer = undefined;
+  }
+}
+
 function activeContainer(f: Frame, st: DrawerState) {
   if (!st.cid) {
+    st.swap = undefined;
     return undefined;
   }
   const me = f.Players[f.ID];
@@ -81,6 +89,9 @@ function activeContainer(f: Frame, st: DrawerState) {
     st.cid = 0;
     st.swap = undefined;
     return undefined;
+  }
+  if (st.swap && (st.swap.cid !== ct.ID || st.swap.slot >= ct.Items.length)) {
+    st.swap = undefined;
   }
   return ct;
 }
@@ -98,8 +109,12 @@ function closeDrawer(st: DrawerState) {
 
 function renderDrawer(st: DrawerState, send: SendFn, f?: Frame) {
   st.frame = f;
+  if (!isLivePack(f)) {
+    clearBeltTimer(st);
+    return closeDrawer(st);
+  }
   const host = document.getElementById("loot-drawer");
-  if (!host || !st.open || !isLivePack(f)) {
+  if (!host || !st.open) {
     return closeDrawer(st);
   }
   const ct = activeContainer(f, st);
@@ -153,7 +168,10 @@ function handleKey(
 
 export function createLootDrawer(send: SendFn): LootDrawer {
   const st: DrawerState = { open: false, cid: 0, sig: "" };
-  const close = () => closeDrawer(st);
+  const close = () => {
+    clearBeltTimer(st);
+    closeDrawer(st);
+  };
   const update = (f?: Frame) => renderDrawer(st, send, f);
   const togglePack = (f?: Frame) => {
     if (!isLivePack(f)) {
@@ -194,7 +212,13 @@ export function createLootDrawer(send: SendFn): LootDrawer {
         return send({ LootAction: "cancel_stow" });
       }
       sendMove(a);
-      setTimeout(() => sendMove({}), 80);
+      clearBeltTimer(st);
+      st.beltTimer = setTimeout(() => {
+        st.beltTimer = undefined;
+        if (isLivePack(st.frame)) {
+          sendMove({});
+        }
+      }, 80);
     },
     onKey: (code, f) =>
       handleKey(code, f, st, close, togglePack, toggleContainer),

@@ -65,8 +65,8 @@ export function syncDropForOverflow(f: Frame, real: boolean) {
     delete button.dataset.overflowLock;
     return;
   }
-  const p2p = document.body.classList.contains("p2p");
-  const blocked = real && !p2p && countOverflowItems(f.Career).count > 0;
+  const blocked =
+    real && onlineCatalog(f) && countOverflowItems(f.Career).count > 0;
   if (blocked) {
     button.disabled = true;
     button.textContent = "CLEAR RECOVERY TRAY";

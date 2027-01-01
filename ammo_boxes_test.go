@@ -27,6 +27,16 @@ func verifyMismatchedAndZeroStockDeploy(t *testing.T) {
 	if p.Ammo[0].Loaded != tools[rifle].Clip || p.Ammo[0].Reserve != 0 || len(p.pilotM2.pack.Items) != 0 {
 		t.Fatalf("expected dry Real Sector deploy with zero stock, got ammo=%+v pack=%+v", p.Ammo[0], p.pilotM2.pack.Items)
 	}
+	// Zero explicit DeployAmmo with owned stock must NOT deduct an ammo box (dry Sector deploy).
+	stock.Career.AmmoStock[kin] = 3
+	pDry := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: rifle, DeployAmmo: [4]uint8{0, 0, 0, 0}}, stock)
+	if got := resolveDeployAmmo(Input{Real: true, SectorID: "outer_ridge", Gear: rifle}, stock.Career); got != ([4]uint8{}) {
+		t.Fatalf("resolveDeployAmmo silently deducted boxes: %v", got)
+	}
+	if pDry.Ammo[0].Loaded != tools[rifle].Clip || pDry.Ammo[0].Reserve != 0 || len(pDry.pilotM2.pack.Items) != 0 {
+		t.Fatalf("expected dry Real Sector deploy with explicit 0 DeployAmmo, got ammo=%+v pack=%+v", pDry.Ammo[0], pDry.pilotM2.pack.Items)
+	}
+	stock.Career.AmmoStock[kin] = 0
 	pSide := deploy(Input{Real: true, SectorID: "outer_ridge", Gear: rifle, DeployAmmo: [4]uint8{1, 0, 0, 0}}, stock)
 	if pSide.Ammo[0].Loaded != tools[rifle].Clip || pSide.Ammo[0].Reserve != 0 {
 		t.Fatalf("expected dry Real Sector deploy on mismatched caliber, got ammo=%+v", pSide.Ammo[0])
@@ -40,10 +50,15 @@ func verifyAmmoBoxesAndDeploy(t *testing.T) {
 	stock.Stash[rifle] = 1
 	cal := ammoIndex(toolCaliber(rifle))
 	stock.Career.AmmoStock[cal] = 3
-	p := deploy(Input{Real: true, Gear: rifle, DeployAmmo: [4]uint8{0, 0, 0, 0}}, stock)
+	var req [4]uint8
+	req[cal] = 1
+	p := deploy(Input{Real: true, Gear: rifle, DeployAmmo: req}, stock)
 	clip := tools[rifle].Clip
 	if p.Ammo[0].Loaded != clip || p.Ammo[0].Reserve != 0 || len(p.pilotM2.pack.Items) != 1 {
 		t.Fatalf("expected 1 loaded mag + packed ammo box, got ammo=%+v pack=%+v", p.Ammo[0], p.pilotM2.pack.Items)
+	}
+	if got := resolveDeployAmmo(Input{Real: true, Gear: rifle}, stock.Career); got != ([4]uint8{}) {
+		t.Fatalf("non-sector deploy with zero DeployAmmo silently deducted boxes: %v", got)
 	}
 	r := newContainerTestRaid("outer_ridge")
 	p.Point = r.Starts[0]

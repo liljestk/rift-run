@@ -29,7 +29,7 @@ func stepFlares(r *Raid) {
 			r.flares = slices.Delete(r.flares, i, i+1)
 			continue
 		}
-		if r.solid(f.X, f.Y+0.6) {
+		if f.VY >= 0 && r.solid(f.X, f.Y+0.6) {
 			f.VX, f.VY = 0, 0
 			continue
 		}

@@ -154,26 +154,28 @@ function makeButton(
   return btn;
 }
 
-function syncChannelRow(
+function syncOneChannel(
   host: HTMLElement,
-  medTicks: number,
-  stowTicks: number,
+  mode: "med" | "stow",
+  rem: number,
+  max: number,
+  label: string,
   onTrigger: (action: BeltTrigger) => void,
 ) {
-  let row = host.querySelector<HTMLElement>(".belt-channel");
-  const mode = medTicks > 0 ? "med" : stowTicks > 0 ? "stow" : "";
-  if (!mode) {
+  const sel = `.belt-channel[data-mode="${mode}"]`;
+  let row = host.querySelector<HTMLElement>(sel);
+  if (rem <= 0) {
     row?.remove();
     return;
   }
-  if (!row || row.dataset.mode !== mode) {
-    row?.remove();
+  if (!row) {
     row = document.createElement("div");
     row.className = "belt-channel";
     row.dataset.mode = mode;
     const text = document.createElement("span");
+    text.textContent = label;
     const bar = document.createElement("progress");
-    bar.max = mode === "med" ? MEDKIT_CHANNEL_TICKS : STOW_CHANNEL_TICKS;
+    bar.max = max;
     row.append(text, bar);
     if (mode === "stow") {
       const cancel = document.createElement("button");
@@ -184,17 +186,34 @@ function syncChannelRow(
     }
     host.append(row);
   }
-  const max = mode === "med" ? MEDKIT_CHANNEL_TICKS : STOW_CHANNEL_TICKS;
-  const rem = mode === "med" ? medTicks : stowTicks;
-  const text = row.querySelector("span");
   const bar = row.querySelector("progress");
-  if (text) {
-    text.textContent =
-      mode === "med" ? "Applying Medkit…" : "Stowing to Secure Case…";
-  }
   if (bar) {
     bar.value = Math.max(0, max - rem);
   }
+}
+
+function syncChannelRow(
+  host: HTMLElement,
+  medTicks: number,
+  stowTicks: number,
+  onTrigger: (action: BeltTrigger) => void,
+) {
+  syncOneChannel(
+    host,
+    "med",
+    medTicks,
+    MEDKIT_CHANNEL_TICKS,
+    "Applying Medkit…",
+    onTrigger,
+  );
+  syncOneChannel(
+    host,
+    "stow",
+    stowTicks,
+    STOW_CHANNEL_TICKS,
+    "Stowing to Secure Case…",
+    onTrigger,
+  );
 }
 
 function buildBeltStrip(
@@ -268,11 +287,8 @@ export function updateBeltHud(
       pack.Capacity,
       onTrigger,
     );
-    const channel = host.querySelector(".belt-channel");
-    host.replaceChildren(strip);
-    if (channel) {
-      host.append(channel);
-    }
+    const channels = [...host.querySelectorAll(".belt-channel")];
+    host.replaceChildren(strip, ...channels);
   }
   syncChannelRow(host, pack.MedTicks, pack.StowTicks, onTrigger);
 }

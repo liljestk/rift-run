@@ -11,6 +11,7 @@ func TestFiveSurvivalConsumablesAndHeadlamp(t *testing.T) {
 	verifyBeltFallbackNoHeadlampOnNonEmpty(t)
 	verifyBreachingCharge(t)
 	verifyFlareAndSmoke(t)
+	verifyGroundedFlareLaunches(t)
 	verifyHeadlampScanAndLoss(t)
 }
 
@@ -195,6 +196,37 @@ func verifyFlareAndSmoke(t *testing.T) {
 	}
 	if len(r.flares) != 0 || r.darknessSightScale(p) != darkSightScale {
 		t.Fatalf("expected flare expired after 900 ticks: flares=%d scale=%v", len(r.flares), r.darknessSightScale(p))
+	}
+}
+
+func verifyGroundedFlareLaunches(t *testing.T) {
+	t.Helper()
+	r := openTestRaid(31, true)
+	y := content.Caves.cavernLine() + 40
+	r.clearBox(60, 120, y-10, y+10)
+	for x := 72; x <= 110; x++ {
+		r.Rows[y+1][x] = '#'
+	}
+	p := newRealTestPilot(Point{80, float64(y)})
+	p.pilotM2.pack.Belt[0] = makeLootPackItem("chem_flare", 1)
+	p.input.Aim = Point{88, float64(y)}
+	r.Players["p1"] = p
+	p.input.BeltSlot = 1
+	r.stepPilot(p)
+	if len(r.flares) != 1 {
+		t.Fatalf("expected flare spawned, got %d", len(r.flares))
+	}
+	start := p.Point
+	hookStepM2World(r)
+	f := r.flares[0]
+	if f.Point == start || f.X <= start.X || f.Y >= start.Y {
+		t.Fatalf("grounded flare froze or failed to launch on tick 1: start=%v flare=%+v", start, f)
+	}
+	for range 20 {
+		hookStepM2World(r)
+	}
+	if r.flares[0].X <= start.X+2 {
+		t.Fatalf("grounded flare did not travel forward before resting: start=%v flare=%+v", start, r.flares[0])
 	}
 }
 

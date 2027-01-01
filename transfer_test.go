@@ -120,3 +120,24 @@ func TestInvalidTransferRollback(t *testing.T) {
 		t.Fatal("retry after rejected transfer", err)
 	}
 }
+
+func TestMarkLiquidatedPrefersWorld(t *testing.T) {
+	l := testLedger(t)
+	tx, err := l.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO item_moves(token,source,run,kind,item,action) VALUES
+		('c1','checkout','rP','weapon',?,'banked'),
+		('w1','world','rP','weapon',?,'banked')`, legacy, legacy); err != nil {
+		t.Fatal(err)
+	}
+	if err := markLiquidatedWeapons(tx, "rP", []int{legacy}); err != nil {
+		t.Fatal(err)
+	}
+	var src string
+	if err := tx.QueryRow("SELECT source FROM item_moves WHERE run='rP' AND action='sold'").Scan(&src); err != nil || src != "world" {
+		t.Fatalf("expected world copy liquidated first, got source=%q err=%v", src, err)
+	}
+}

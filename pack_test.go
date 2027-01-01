@@ -199,6 +199,23 @@ func testPackStackingAndFull(t *testing.T) {
 	if !ok || removed.DefID != "scrap_steel" || len(ps.Items) != 1 {
 		t.Fatalf("unexpected removeSlot result: %+v ok=%v", removed, ok)
 	}
+	testPartialAmmoNoMerge(t)
+}
+
+func testPartialAmmoNoMerge(t *testing.T) {
+	t.Helper()
+	ps := packState{
+		Capacity: 3,
+		Items:    []packItem{{DefID: "ammo_kinetic", Category: "ammo", Qty: 1, Loaded: 5}},
+	}
+	assertAdd(&ps, t, packItem{DefID: "ammo_kinetic", Qty: 1, Loaded: 0}, 1, true)
+	if len(ps.Items) != 2 || ps.Items[0].Loaded != 5 || ps.Items[0].Qty != 1 || ps.Items[1].Loaded != 0 || ps.Items[1].Qty != 1 {
+		t.Fatalf("full ammo box merged into partial slot: %+v", ps.Items)
+	}
+	assertAdd(&ps, t, packItem{DefID: "ammo_kinetic", Qty: 1, Loaded: 3}, 1, true)
+	if len(ps.Items) != 3 || ps.Items[1].Qty != 1 || ps.Items[2].Loaded != 3 {
+		t.Fatalf("partial ammo box merged into full slot: %+v", ps.Items)
+	}
 }
 
 func assertAdd(ps *packState, t *testing.T, item packItem, wantAdded int, wantOK bool) {

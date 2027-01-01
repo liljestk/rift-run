@@ -51,6 +51,7 @@ func (r *Raid) assignPackWeaponRef(p *Pilot, item *packItem) {
 			return
 		}
 	}
+	item.release = nil
 }
 
 func retirePackWeaponDrop(p *Pilot, item *packItem) {

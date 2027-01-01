@@ -13,6 +13,7 @@ export type DrawerState = {
   swap?: SwapRef;
   sig: string;
   frame?: Frame;
+  beltTimer?: ReturnType<typeof setTimeout>;
 };
 export type PaneCtx = {
   f: Frame;
@@ -69,17 +70,37 @@ export function countKey(pack: PackView, keyID: string): number {
   );
 }
 
+function sameMods(a?: string[], b?: string[]): boolean {
+  for (let i = 0; i < 4; i++) {
+    if ((a?.[i] ?? "") !== (b?.[i] ?? "")) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function canMerge(item: PackItem, pack: PackView, cat?: LootCatalog): boolean {
   const def = findLootDef(cat, item.DefID);
-  if (item.ToolID || item.ArmorID || item.Loaded || !def || def.StackMax <= 1) {
+  if (
+    item.ToolID ||
+    item.ArmorID ||
+    (item.Loaded ?? 0) > 0 ||
+    !def ||
+    def.StackMax <= 1
+  ) {
     return false;
   }
+  const itemCat = item.Category || def.Category;
   return Boolean(
     pack.Items?.some(
       (p) =>
         p.DefID === item.DefID &&
+        (p.Category ?? "") === itemCat &&
         !p.ToolID &&
         !p.ArmorID &&
+        (p.Loaded ?? 0) === 0 &&
+        sameMods(p.Mods, item.Mods) &&
+        (p.Lining ?? "") === (item.Lining ?? "") &&
         p.Qty < def.StackMax,
     ),
   );
@@ -135,7 +156,11 @@ export function containerPane(ctx: PaneCtx, ct: ContainerView) {
     pane.append(el("div", unlocked ? "ld-lock ok" : "ld-lock", msg));
   }
   const full = (pack.Items?.length ?? 0) >= pack.Capacity;
-  (ct.Items ?? []).forEach((it, idx) => {
+  const items = ct.Items ?? [];
+  if (st.swap && (st.swap.cid !== ct.ID || st.swap.slot >= items.length)) {
+    st.swap = undefined;
+  }
+  items.forEach((it, idx) => {
     const info = formatPackItem(it, f.Loot, f.Tools, f.ArmorShop);
     const swapping = st.swap?.cid === ct.ID && st.swap.slot === idx;
     const act =
