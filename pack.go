@@ -12,6 +12,10 @@ type packItem struct {
 	Strength int
 	Mods     [4]string
 	Lining   string
+	Loaded   int  `json:",omitempty"`
+	Reserve  int  `json:",omitempty"`
+	HasAmmo  bool `json:",omitempty"`
+	ref      copyRef
 }
 
 type moddedCopy struct {
@@ -52,10 +56,11 @@ type lootContainer struct {
 	ID   int
 	Kind string
 	Point
-	Locked bool
-	KeyID  string
-	Items  []packItem
-	Corpse bool
+	Locked  bool
+	KeyID   string
+	Items   []packItem
+	Corpse  bool
+	release *bool
 }
 
 type containerView struct {

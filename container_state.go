@@ -1,10 +1,107 @@
-// 1.5s Secure Case stow channel, dead pilot corpse pack drop, and cloned snapshot views.
+// Pack equip actions, 1.5s Secure Case stow channel, corpse pack drop, and cloned snapshot views.
 package main
 
 import (
 	"math"
 	"slices"
 )
+
+func (r *Raid) lootEquipPack(p *Pilot, packSlot int) bool {
+	ps := &p.pilotM2.pack
+	if packSlot < 0 || packSlot >= len(ps.Items) {
+		return false
+	}
+	item := ps.Items[packSlot]
+	if item.ToolID > 0 && item.ToolID < len(tools) {
+		return r.equipPackWeapon(p, packSlot, item)
+	}
+	def, hasDef := lootByID(item.DefID)
+	if item.Category == "consumable" || (hasDef && def.Category == "consumable") {
+		return equipPackConsumable(ps, packSlot, item)
+	}
+	return false
+}
+
+func (r *Raid) equipPackWeapon(p *Pilot, packSlot int, item packItem) bool {
+	ps := &p.pilotM2.pack
+	mag := fieldMagazine(p, item.ToolID)
+	if item.HasAmmo {
+		mag = Magazine{Loaded: max(0, item.Loaded), Reserve: max(0, item.Reserve)}
+	}
+	if len(p.Bag) < bagLimit {
+		if _, ok := ps.removeSlot(packSlot); !ok {
+			return false
+		}
+		p.pack(item.ToolID, &mag)
+		syncEquippedWeaponRef(r, p, len(p.Bag)-1, item.ref)
+		hookRecordWeaponSeen(p, item.ToolID)
+		return true
+	}
+	return r.replaceBagWeapon(p, packSlot, item, mag)
+}
+
+func (r *Raid) replaceBagWeapon(p *Pilot, packSlot int, item packItem, mag Magazine) bool {
+	ps := &p.pilotM2.pack
+	repIdx := p.Slot - 1
+	if repIdx < 0 || repIdx >= len(p.Bag) {
+		repIdx = 0
+	}
+	oldID := p.Bag[repIdx]
+	if oldID > 0 && len(ps.Items)-1 >= ps.Capacity {
+		return false
+	}
+	removed, ok := ps.removeSlot(packSlot)
+	if !ok {
+		return false
+	}
+	if oldID > 0 {
+		oldItem := packItem{
+			DefID: "weapon", Category: "weapon", ToolID: oldID, Qty: 1,
+			Loaded: p.Ammo[repIdx].Loaded, Reserve: p.Ammo[repIdx].Reserve, HasAmmo: true,
+		}
+		if p.copies != nil {
+			oldItem.ref = p.copies.weapons[repIdx]
+		}
+		if _, added := ps.addItem(oldItem); !added {
+			ps.Items = slices.Insert(ps.Items, min(packSlot, len(ps.Items)), removed)
+			return false
+		}
+	}
+	p.Bag[repIdx] = item.ToolID
+	p.Ammo[repIdx] = mag
+	p.Slot = repIdx + 1
+	p.Gear = item.ToolID
+	syncEquippedWeaponRef(r, p, repIdx, item.ref)
+	hookRecordWeaponSeen(p, item.ToolID)
+	return true
+}
+
+func syncEquippedWeaponRef(r *Raid, p *Pilot, bagIdx int, ref copyRef) {
+	if p.copies == nil || bagIdx < 0 || bagIdx >= len(p.copies.weapons) {
+		return
+	}
+	if ref.Token == "" {
+		ref = r.newCopy()
+	}
+	p.copies.weapons[bagIdx] = ref
+}
+
+func equipPackConsumable(ps *packState, packSlot int, item packItem) bool {
+	for i := range ps.Belt {
+		if ps.Belt[i].DefID != "" && ps.Belt[i].Qty > 0 {
+			continue
+		}
+		if _, ok := ps.removeSlot(packSlot); !ok {
+			return false
+		}
+		if item.Category == "" {
+			item.Category = "consumable"
+		}
+		ps.Belt[i] = item
+		return true
+	}
+	return false
+}
 
 func lootStartStow(p *Pilot, packSlot int) bool {
 	ps := &p.pilotM2.pack
@@ -76,7 +173,8 @@ func dropPilotPack(r *Raid, p *Pilot) {
 	}
 	r.nextContainerID++
 	r.containers = append(r.containers, lootContainer{
-		ID: r.nextContainerID, Kind: "pilot_pack", Point: p.Point, Items: dropped, Corpse: true,
+		ID: r.nextContainerID, Kind: "pilot_pack", Point: p.Point,
+		Items: dropped, Corpse: true, release: p.release,
 	})
 }
 
@@ -86,7 +184,7 @@ func visibleContainers(r *Raid, focus Point) []containerView {
 	}
 	var out []containerView
 	for _, c := range r.containers {
-		if math.Abs(c.X-focus.X) > viewWidth || math.Abs(c.Y-focus.Y) > viewHeight {
+		if (c.release != nil && !*c.release) || math.Abs(c.X-focus.X) > viewWidth || math.Abs(c.Y-focus.Y) > viewHeight {
 			continue
 		}
 		out = append(out, containerView{

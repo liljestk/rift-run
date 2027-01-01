@@ -1,4 +1,4 @@
-// Atomic container loot actions: unlock, take, swap, drop, equip_pack, and stow start.
+// Atomic container loot actions: unlock, take, swap, and drop.
 package main
 
 import "slices"
@@ -51,7 +51,7 @@ func (r *Raid) findAccessibleContainer(p *Pilot, id int) (int, bool) {
 		if c.ID != id {
 			continue
 		}
-		if p.distance(c.Point) > containerLootRadius || r.solid(c.X, c.Y) {
+		if (c.release != nil && !*c.release) || p.distance(c.Point) > containerLootRadius || r.solid(c.X, c.Y) {
 			return -1, false
 		}
 		return i, true
@@ -59,15 +59,18 @@ func (r *Raid) findAccessibleContainer(p *Pilot, id int) (int, bool) {
 	return -1, false
 }
 
+func containerKeyID(c *lootContainer) string {
+	if c.KeyID == "" {
+		return "vault_keycard"
+	}
+	return c.KeyID
+}
+
 func tryUnlockContainer(p *Pilot, c *lootContainer) bool {
 	if !c.Locked {
 		return true
 	}
-	keyID := c.KeyID
-	if keyID == "" {
-		keyID = "vault_keycard"
-	}
-	if consumeKeyItem(&p.pilotM2.pack, keyID) {
+	if consumeKeyItem(&p.pilotM2.pack, containerKeyID(c)) {
 		c.Locked = false
 		return true
 	}
@@ -77,29 +80,62 @@ func tryUnlockContainer(p *Pilot, c *lootContainer) bool {
 }
 
 func consumeKeyItem(ps *packState, keyID string) bool {
+	idx, inItems, ok := findKeyItem(ps, keyID, -1)
+	if !ok {
+		return false
+	}
+	consumeKeyAt(ps, idx, inItems)
+	return true
+}
+
+func findKeyItem(ps *packState, keyID string, avoidItemSlot int) (idx int, inItems, ok bool) {
 	for i := range ps.Items {
-		if ps.Items[i].DefID != keyID || ps.Items[i].Qty <= 0 {
+		if i == avoidItemSlot || ps.Items[i].DefID != keyID || ps.Items[i].Qty <= 0 {
 			continue
 		}
-		if ps.Items[i].Qty > 1 {
-			ps.Items[i].Qty--
-		} else {
-			ps.removeSlot(i)
-		}
-		return true
+		return i, true, true
 	}
 	for i := range ps.Secure {
 		if ps.Secure[i].DefID != keyID || ps.Secure[i].Qty <= 0 {
 			continue
 		}
-		if ps.Secure[i].Qty > 1 {
-			ps.Secure[i].Qty--
-		} else {
-			ps.Secure = slices.Delete(ps.Secure, i, i+1)
+		return i, false, true
+	}
+	return -1, false, false
+}
+
+func consumeKeyAt(ps *packState, idx int, inItems bool) (deleted bool) {
+	if inItems {
+		if ps.Items[idx].Qty > 1 {
+			ps.Items[idx].Qty--
+			return false
 		}
+		ps.removeSlot(idx)
 		return true
 	}
-	return false
+	if ps.Secure[idx].Qty > 1 {
+		ps.Secure[idx].Qty--
+		return false
+	}
+	ps.Secure = slices.Delete(ps.Secure, idx, idx+1)
+	return true
+}
+
+func canTakeFromContainer(p *Pilot, c *lootContainer, slot int) bool {
+	ps := &p.pilotM2.pack
+	probe := packState{
+		Capacity:  ps.Capacity,
+		Items:     slices.Clone(ps.Items),
+		SecureCap: ps.SecureCap,
+		Secure:    slices.Clone(ps.Secure),
+	}
+	if c.Locked && !consumeKeyItem(&probe, containerKeyID(c)) {
+		p.DigHint = lockedSafeHint
+		p.digHintTicks = 2 * hz
+		return false
+	}
+	_, ok := probe.addItem(c.Items[slot])
+	return ok
 }
 
 func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
@@ -108,7 +144,10 @@ func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 		return false
 	}
 	c := &r.containers[ci]
-	if !tryUnlockContainer(p, c) || slot < 0 || slot >= len(c.Items) {
+	if slot < 0 || slot >= len(c.Items) || !canTakeFromContainer(p, c, slot) {
+		return false
+	}
+	if !tryUnlockContainer(p, c) {
 		return false
 	}
 	item := c.Items[slot]
@@ -127,17 +166,40 @@ func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 	return true
 }
 
+func unlockForSwap(p *Pilot, c *lootContainer, packSlot int) (int, bool) {
+	if !c.Locked {
+		return packSlot, true
+	}
+	ps := &p.pilotM2.pack
+	keyID := containerKeyID(c)
+	idx, inItems, ok := findKeyItem(ps, keyID, packSlot)
+	if !ok {
+		if ps.Items[packSlot].DefID != keyID || ps.Items[packSlot].Qty <= 0 {
+			p.DigHint = lockedSafeHint
+			p.digHintTicks = 2 * hz
+		}
+		return packSlot, false
+	}
+	deleted := consumeKeyAt(ps, idx, inItems)
+	c.Locked = false
+	if deleted && inItems && idx < packSlot {
+		packSlot--
+	}
+	return packSlot, true
+}
+
 func (r *Raid) lootSwap(p *Pilot, containerID, lootSlot, packSlot int) bool {
 	ci, ok := r.findAccessibleContainer(p, containerID)
 	if !ok {
 		return false
 	}
 	c := &r.containers[ci]
-	if !tryUnlockContainer(p, c) {
-		return false
-	}
 	ps := &p.pilotM2.pack
 	if lootSlot < 0 || lootSlot >= len(c.Items) || packSlot < 0 || packSlot >= len(ps.Items) {
+		return false
+	}
+	packSlot, ok = unlockForSwap(p, c, packSlot)
+	if !ok || packSlot < 0 || packSlot >= len(ps.Items) {
 		return false
 	}
 	c.Items[lootSlot], ps.Items[packSlot] = ps.Items[packSlot], c.Items[lootSlot]
@@ -155,7 +217,10 @@ func (r *Raid) lootDrop(p *Pilot, packSlot int) bool {
 	mergeIdx := -1
 	for i := range r.containers {
 		c := &r.containers[i]
-		if c.Kind == "pilot_pack" && p.distance(c.Point) <= dropMergeRadius && !r.solid(c.X, c.Y) && len(c.Items) < maxLootSlotIndex {
+		if c.Kind != "pilot_pack" || c.Corpse || (c.release != nil && !*c.release) {
+			continue
+		}
+		if p.distance(c.Point) <= dropMergeRadius && !r.solid(c.X, c.Y) && len(c.Items) < maxLootSlotIndex {
 			mergeIdx = i
 			break
 		}
@@ -176,63 +241,4 @@ func (r *Raid) lootDrop(p *Pilot, packSlot int) bool {
 		ID: r.nextContainerID, Kind: "pilot_pack", Point: p.Point, Items: []packItem{item},
 	})
 	return true
-}
-
-func (r *Raid) lootEquipPack(p *Pilot, packSlot int) bool {
-	ps := &p.pilotM2.pack
-	if packSlot < 0 || packSlot >= len(ps.Items) {
-		return false
-	}
-	item := ps.Items[packSlot]
-	if item.ToolID > 0 && item.ToolID < len(tools) {
-		return equipPackWeapon(p, packSlot, item)
-	}
-	def, hasDef := lootByID(item.DefID)
-	if item.Category == "consumable" || (hasDef && def.Category == "consumable") {
-		return equipPackConsumable(ps, packSlot, item)
-	}
-	return false
-}
-
-func equipPackWeapon(p *Pilot, packSlot int, item packItem) bool {
-	ps := &p.pilotM2.pack
-	if _, ok := ps.removeSlot(packSlot); !ok {
-		return false
-	}
-	mag := fieldMagazine(p, item.ToolID)
-	if len(p.Bag) < bagLimit {
-		p.pack(item.ToolID, &mag)
-		hookRecordWeaponSeen(p, item.ToolID)
-		return true
-	}
-	repIdx := p.Slot - 1
-	if repIdx < 0 || repIdx >= len(p.Bag) {
-		repIdx = 0
-	}
-	if oldID := p.Bag[repIdx]; oldID > 0 {
-		ps.addItem(packItem{DefID: "weapon", Category: "weapon", ToolID: oldID, Qty: 1})
-	}
-	p.Bag[repIdx] = item.ToolID
-	p.Ammo[repIdx] = mag
-	p.Slot = repIdx + 1
-	p.Gear = item.ToolID
-	hookRecordWeaponSeen(p, item.ToolID)
-	return true
-}
-
-func equipPackConsumable(ps *packState, packSlot int, item packItem) bool {
-	for i := range ps.Belt {
-		if ps.Belt[i].DefID != "" && ps.Belt[i].Qty > 0 {
-			continue
-		}
-		if _, ok := ps.removeSlot(packSlot); !ok {
-			return false
-		}
-		if item.Category == "" {
-			item.Category = "consumable"
-		}
-		ps.Belt[i] = item
-		return true
-	}
-	return false
 }
