@@ -57,8 +57,8 @@ func TestLossTransfer(t *testing.T) {
 	a, b := &session{key: "test"}, &session{key: "rival"}
 	h.add(a)
 	h.add(b)
-	h.command(a, Input{Join: true, Real: true, Gear: 2, Armor: outfit{1}})
-	h.command(b, Input{Join: true, Real: true})
+	h.command(a, Input{Join: true, Real: true, Gear: 2, Armor: outfit{1}, SectorID: "outer_ridge"})
+	h.command(b, Input{Join: true, Real: true, SectorID: "outer_ridge"})
 	r := h.roomFor(a)
 	r.Caches = nil
 	rival := r.Players[b.id]

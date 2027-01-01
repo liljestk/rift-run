@@ -19,6 +19,7 @@ export type GameCatalog = Pick<
   | "Skills"
   | "Gadgets"
   | "Named"
+  | "Sectors"
 > & { V: number; Type: "catalog" };
 type Profile = Pick<
   Frame,
@@ -66,6 +67,7 @@ type Packet = {
   Chart?: Frame["Chart"];
   Layers?: Frame["Layers"];
   Board?: Frame["Board"];
+  SectorPop?: Frame["SectorPop"];
   Error?: string;
   ID?: string;
   Players?: Partial<Frame["Players"]>;
@@ -117,62 +119,85 @@ function stale(packet: Packet, revision: number, seq: number) {
   );
 }
 
+type FeedState = {
+  profile?: Profile;
+  receipt?: RunReport;
+  chart: Frame["Chart"];
+  layers: Frame["Layers"];
+  board: Frame["Board"];
+  sectorPop: Frame["SectorPop"];
+  lastError?: string;
+  revision: number;
+  seq: number;
+};
+
+function applyMetaPacket(
+  st: FeedState,
+  packet: Packet,
+  showError: (message: string) => void,
+): boolean {
+  switch (packet.Type) {
+    case "profile":
+      st.profile = packet.Profile;
+      return true;
+    case "receipt":
+      st.receipt = packet.Receipt;
+      return true;
+    case "error":
+      st.lastError = packet.Error ?? "Server error";
+      showError(st.lastError);
+      return true;
+    case "enter":
+    case "lobby":
+      st.revision = packet.Revision;
+      st.chart = packet.Chart;
+      st.layers = packet.Layers;
+      st.board = packet.Board ?? st.board;
+      st.sectorPop = packet.SectorPop ?? st.sectorPop;
+      st.receipt = packet.Death ?? st.receipt;
+      break;
+  }
+  return false;
+}
+
 export function createFeed(
   catalog: GameCatalog,
   showError: (message: string) => void,
 ) {
-  let profile: Profile | undefined;
-  let receipt: RunReport | undefined;
-  let chart: Frame["Chart"];
-  let layers: Frame["Layers"];
-  let board: Frame["Board"];
-  let lastError: string | undefined;
-  let revision = 0;
-  let seq = 0;
+  const st: FeedState = {
+    chart: undefined,
+    layers: undefined,
+    board: undefined,
+    sectorPop: undefined,
+    revision: 0,
+    seq: 0,
+  };
   return function decode(raw: string): Frame | undefined {
     const packet = parsePacket(raw);
-    if (!packet) {
+    if (!packet || !currentPacket(packet, st.revision, st.seq, showError)) {
       return;
     }
-    if (!currentPacket(packet, revision, seq, showError)) {
+    st.seq = packet.Seq;
+    if (applyMetaPacket(st, packet, showError) || !st.profile) {
       return;
     }
-    seq = packet.Seq;
-    switch (packet.Type) {
-      case "profile":
-        profile = packet.Profile;
-        return;
-      case "receipt":
-        receipt = packet.Receipt;
-        return;
-      case "error":
-        lastError = packet.Error ?? "Server error";
-        showError(lastError);
-        return;
-      case "enter":
-      case "lobby":
-        revision = packet.Revision;
-        chart = packet.Chart;
-        layers = packet.Layers;
-        board = packet.Board ?? board;
-        receipt = packet.Death ?? receipt;
-        break;
-    }
-    if (!profile) {
-      return;
-    }
-    const frame = { ...catalog, ...profile, ...packet } as unknown as Frame;
-    frame.Chart = chart;
-    frame.Layers = layers;
-    frame.Board = board;
-    frame.WorkError = lastError;
-    lastError = undefined;
+    const frame = {
+      ...catalog,
+      ...st.profile,
+      ...packet,
+    } as unknown as Frame;
+    frame.Chart = st.chart;
+    frame.Layers = st.layers;
+    frame.Board = st.board;
+    frame.SectorPop = st.sectorPop;
+    frame.WorkError = st.lastError;
+    st.lastError = undefined;
     const me = frame.Players[frame.ID];
     if (me.Status === "live") {
-      receipt = undefined;
+      st.receipt = undefined;
     }
-    if (receipt) {
-      me.Report = receipt;
+    if (st.receipt) {
+      me.Report = st.receipt;
     }
     return frame;
   };

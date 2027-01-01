@@ -25,7 +25,8 @@ import type { Protection, Locker } from "./armor";
 import { projectiles, type Pack, type Combat } from "./projectiles";
 import type { District } from "./district";
 import { encounters, type Challenge } from "./chase";
-import type { Catalog } from "./briefing";
+import type { Catalog, Entryway, SurgeView } from "./catalog";
+export type { Entryway, SectorDef, SurgeView } from "./catalog";
 import type { DepthLayer } from "./depth";
 import type { Objectives } from "./objectives";
 import { actors as drawActors } from "./actors";
@@ -57,6 +58,8 @@ export type Point = { X: number; Y: number };
 export type Gate = Point & {
   Kind?: "lift" | "maintenance" | "recovery";
   Wait?: number;
+  Sealed?: boolean;
+  SealSec?: number;
   HP: number;
   MaxHP: number;
   ID: number;
@@ -134,6 +137,11 @@ export type Frame = RegionState &
   Combat &
   District & {
     Return?: { XP: number; Retreat?: boolean };
+    SectorPop?: Record<string, string>;
+    SectorID?: string;
+    Entryways?: Entryway[];
+    Surge?: SurgeView;
+    DigHint?: string;
     Gore?: GoreEvent[] | null;
     Cores: Point[];
     CoreHint: Point | null;

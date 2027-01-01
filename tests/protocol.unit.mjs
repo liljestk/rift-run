@@ -76,3 +76,49 @@ test("inbox overflow drops the oldest raid frame instead of throwing", () => {
   assert.ok(!seen.includes(raid(1)) && !seen.includes(raid(2)));
   assert.deepEqual(seen.slice(-2), ["lobby", "enter"]);
 });
+
+test("sector catalog, lobby activity, and raid surge fields survive decoding", () => {
+  const catalog = checkedCatalog(
+    JSON.stringify({
+      V: 2,
+      Type: "catalog",
+      Tools: [{}],
+      Sectors: [{ ID: "outer_ridge", Name: "Outer Ridge" }],
+    }),
+  );
+  const read = createFeed(catalog, assert.fail);
+  const deliver = (Type, Seq, Revision, data = {}) =>
+    read(JSON.stringify({ Type, Seq, Revision, V: 2, ...data }));
+  const pilot = (Status) => ({ ID: "a", Players: { a: { Status } } });
+  deliver("profile", 1, 1, { Profile: { Bank: 0 } });
+  const lobby = deliver("lobby", 2, 1, {
+    ...pilot("ready"),
+    SectorPop: { outer_ridge: "Active" },
+  });
+  assert.equal(lobby.Sectors[0].ID, "outer_ridge");
+  assert.equal(lobby.SectorPop.outer_ridge, "Active");
+  const lobbyKeep = deliver("lobby", 3, 2, pilot("ready"));
+  assert.equal(lobbyKeep.SectorPop.outer_ridge, "Active");
+  const enter = deliver("enter", 4, 3, {
+    ...pilot("live"),
+    SectorID: "outer_ridge",
+    Entryways: [
+      { Kind: "slope", SurfaceX: 10, SurfaceY: 20, BottomX: 18, BottomY: 60 },
+    ],
+    Surge: { Phase: 1, Label: "Surging" },
+    DigHint: "Hard Rock",
+  });
+  assert.equal(enter.SectorID, "outer_ridge");
+  assert.equal(enter.Entryways[0].Kind, "slope");
+  assert.equal(enter.Surge.Phase, 1);
+  assert.equal(enter.DigHint, "Hard Rock");
+  const raid = deliver("raid", 5, 3, {
+    ...pilot("live"),
+    SectorID: "outer_ridge",
+    Surge: { Phase: 3, OvertimeSec: 45 },
+    DigHint: "Alloy Seal",
+  });
+  assert.equal(raid.SectorID, "outer_ridge");
+  assert.equal(raid.Surge.OvertimeSec, 45);
+  assert.equal(raid.DigHint, "Alloy Seal");
+});

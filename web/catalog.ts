@@ -1,3 +1,37 @@
+export type SectorDef = {
+  ID: string;
+  Name: string;
+  Chapter: number;
+  MinLevel: number;
+  Tier: number;
+  Biome: string;
+  SecondaryBiome: string;
+  Threat: string;
+  Materials: string[];
+  POIs: string[];
+  MapX: number;
+  MapY: number;
+  HasMagma: boolean;
+  HasGuardian: boolean;
+  Detail: string;
+};
+
+export type Entryway = {
+  Kind: string;
+  SurfaceX: number;
+  SurfaceY: number;
+  BottomX: number;
+  BottomY: number;
+};
+
+export type SurgeView = {
+  Phase: number;
+  Label?: string;
+  OvertimeSec?: number;
+  Sealing?: number[];
+  Final?: number[];
+};
+
 type Item = {
   Kind: string;
   Blast: number;
@@ -11,6 +45,7 @@ type Item = {
   Color: string;
   Reach: number;
 };
+
 export type Catalog = {
   RouteXP?: {
     Clears: number;
@@ -22,6 +57,7 @@ export type Catalog = {
   RealTier?: number;
   Repeats?: number;
   Formats: { Name: string; Seconds: number; RealSeconds?: number }[];
+  Sectors?: SectorDef[];
   Contracts: {
     Name: string;
     Goal: string;
@@ -35,6 +71,5 @@ export type Catalog = {
   Suits: { Name: string; Detail: string }[];
   Earned: number;
   Stash: number[];
-
   Completed: number;
 };

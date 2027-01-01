@@ -144,6 +144,7 @@ function updateStore(
       f.Bank +
       JSON.stringify(f.Career) +
       JSON.stringify([f.CampaignStage, f.Completed, f.Repeats]) +
+      JSON.stringify(f.SectorPop ?? null) +
       (f.WorkAck ?? "") +
       (f.Board?.Current.ID ?? "");
   if (live || (st.lastStatus === me.Status && nextStock === st.stock)) {

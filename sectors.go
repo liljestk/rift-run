@@ -104,6 +104,22 @@ func defaultSectorForTier(tier int) string {
 	}
 }
 
+// Default empty SectorID Real Frontier deploys to the highest unlocked tier anchor
+// so career level gates are never bypassed by an omitted SectorID.
+func defaultSectorForCareer(c career) string {
+	lv := c.level()
+	switch {
+	case lv >= 8:
+		return "blackout_citadel"
+	case lv >= 6:
+		return "fungal_abyss"
+	case lv >= 3:
+		return "red_mesa"
+	default:
+		return "outer_ridge"
+	}
+}
+
 func sectorUnlocked(c career, sectorID string, p2p bool) (bool, string) {
 	sec, ok := sectorByID(sectorID)
 	if !ok {

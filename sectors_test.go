@@ -149,3 +149,70 @@ func checkSectorCommandAndHubGuard(t *testing.T) {
 		t.Fatalf("snapshot missing sector/hint fields: %+v", snap)
 	}
 }
+
+func TestDefaultSectorForCareer(t *testing.T) {
+	cases := []struct {
+		level int
+		want  string
+	}{
+		{1, "outer_ridge"},
+		{2, "outer_ridge"},
+		{3, "red_mesa"},
+		{5, "red_mesa"},
+		{6, "fungal_abyss"},
+		{7, "fungal_abyss"},
+		{8, "blackout_citadel"},
+		{10, "blackout_citadel"},
+	}
+	for _, tc := range cases {
+		c := career{RealXP: workshop.Thresholds[tc.level-1]}
+		if got := defaultSectorForCareer(c); got != tc.want {
+			t.Fatalf("level %d defaultSectorForCareer = %q, want %q", tc.level, got, tc.want)
+		}
+		if ok, reason := sectorUnlocked(c, tc.want, false); !ok {
+			t.Fatalf("level %d default %q is locked: %s", tc.level, tc.want, reason)
+		}
+	}
+}
+
+func TestHubRejectsLockedAndDefaultsCareerSector(t *testing.T) {
+	lvl6 := Profile{Name: "Test", Career: career{RealXP: workshop.Thresholds[5]}}
+	s := &session{id: "1", key: "test", profile: lvl6}
+	h := hub{store: fundedLedger(t, lvl6), pool: newRooms(9), clients: map[string]*session{"1": s}}
+	h.pool.lobby.Players["1"] = &Pilot{Status: "ready"}
+	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: "not_a_sector"})
+	if !strings.Contains(s.feed.failure, "Unknown") || len(h.pool.active) != 0 {
+		t.Fatalf("unknown sector accepted: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
+	}
+	s.feed.failure = ""
+	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: "blackout_citadel"})
+	if !strings.Contains(s.feed.failure, "Level 8") || len(h.pool.active) != 0 {
+		t.Fatalf("level 6 entered blackout_citadel: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
+	}
+	// Empty SectorID for Level 6 resolves to fungal_abyss and passes sectorUnlocked.
+	s.feed.failure = ""
+	h.deploy(s, h.pool.lobby.Players["1"], Input{Join: true, Real: true, SectorID: ""})
+	if s.feed.failure != "" || h.roomFor(s).SectorID != "fungal_abyss" {
+		t.Fatalf("level 6 empty SectorID err=%q sector=%q", s.feed.failure, h.roomFor(s).SectorID)
+	}
+	checkP2PSectorSanitizeAndValidDeploy(t, lvl6)
+}
+
+func checkP2PSectorSanitizeAndValidDeploy(t *testing.T, lvl6 Profile) {
+	t.Helper()
+	ph := newP2PHub(3)
+	if err := ph.addPeer("p1", "Scout"); err != nil {
+		t.Fatal(err)
+	}
+	ph.deployPeer(ph.peers["p1"], Input{Join: true, Real: true, SectorID: "bogus_sector"})
+	if got := ph.roomFor(ph.peers["p1"]).SectorID; got != "outer_ridge" {
+		t.Fatalf("p2p bogus SectorID resolved to %q, want outer_ridge", got)
+	}
+	s2 := &session{id: "2", key: "test", profile: lvl6}
+	h2 := hub{store: fundedLedger(t, lvl6), pool: newRooms(12), clients: map[string]*session{"2": s2}}
+	h2.pool.lobby.Players["2"] = &Pilot{Status: "ready"}
+	h2.deploy(s2, h2.pool.lobby.Players["2"], Input{Join: true, Real: true, SectorID: "fungal_abyss"})
+	if s2.feed.failure != "" || h2.roomFor(s2).SectorID != "fungal_abyss" {
+		t.Fatalf("level 6 fungal_abyss err=%q sector=%q", s2.feed.failure, h2.roomFor(s2).SectorID)
+	}
+}

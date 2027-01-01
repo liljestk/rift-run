@@ -1,5 +1,5 @@
 // Server-supplied catalog, drop choices and live contract progress.
-import { utility, weaponList, chooseHook } from "./loadout";
+import { utility, weaponList, chooseHook, usingHook } from "./loadout";
 import { needed, onlineCatalog, type Recipe } from "./rank";
 import { prizeDetail } from "./events";
 import { changeWorld, summary } from "./mission_brief";
@@ -8,12 +8,41 @@ import { armor, chooseOutfit } from "./armor";
 import type { Frame, RunReport } from "./scene";
 
 import "./briefing.css";
+import "./mission_map.css";
 import "./store.css";
 export type { Catalog } from "./catalog";
-export const selection = { Rules: 0, Mode: 0, Mission: 0, Gear: 0, Suit: 0 };
+export const selection = {
+  Rules: 0,
+  Mode: 0,
+  Mission: 0,
+  Gear: 0,
+  Suit: 0,
+  SectorID: "",
+};
+
+export function joinFields(
+  latest: Frame | undefined,
+  server: boolean,
+  gadget: object,
+  assist: boolean,
+) {
+  const { Rules, SectorID, ...loadout } = selection;
+  const real = Rules === 1;
+  return {
+    ...loadout,
+    Join: true,
+    Posting: real ? undefined : latest?.Board?.Current.ID,
+    Real: real,
+    ...(usingHook(real) ? { Grapple: true } : {}),
+    ...gadget,
+    ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
+    Armor: server ? armor : [0, 0, 0],
+    Assist: assist,
+  };
+}
 const weapons = [0, 0];
 function group(
-  key: keyof typeof selection,
+  key: "Rules" | "Mode" | "Mission" | "Gear" | "Suit",
   entries: string[][],
   stash?: number[],
 ) {

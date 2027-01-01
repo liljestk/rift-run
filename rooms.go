@@ -97,7 +97,10 @@ func (h *hub) deploy(s *session, p *Pilot, in Input) {
 	if !ok {
 		return
 	}
-	if in.Real && in.Mode != modeVault && in.SectorID != "" {
+	if in.Real && in.Mode != modeVault {
+		if in.SectorID == "" {
+			in.SectorID = defaultSectorForCareer(s.profile.Career)
+		}
 		if ok, reason := sectorUnlocked(s.profile.Career, in.SectorID, false); !ok {
 			s.feed.failure = reason
 			h.dirty = true

@@ -6,10 +6,8 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "./style.css";
 import { command, createFeed, type GameCatalog } from "./protocol";
 import { catalog, discovery } from "./discovery";
-import { usingHook } from "./loadout";
-import { armor } from "./armor";
 import { initTabs } from "./store";
-import { selection } from "./briefing";
+import { joinFields, selection } from "./briefing";
 import { cues, toggle, enableSound } from "./sound";
 import { createTimeline, solidRows } from "./motion";
 import { camTilesH, camTilesW } from "./art";
@@ -172,19 +170,13 @@ function send(Join = false) {
   }
   if (Join) {
     resetDig(keys);
-    const { Rules, ...loadout } = selection;
-    transport.send(
-      command("join", {
-        ...loadout,
-        Join: true,
-        Posting: Rules === 0 ? latest?.Board?.Current.ID : undefined,
-        Real: Rules === 1,
-        ...(usingHook(Rules === 1) ? { Grapple: true } : {}),
-        ...gadgetJoinField(Rules === 1),
-        Armor: transport.mode === "server" ? armor : [0, 0, 0],
-        Assist: isTouchAssist(),
-      }),
+    const payload = joinFields(
+      latest,
+      transport.mode === "server",
+      gadgetJoinField(selection.Rules === 1),
+      isTouchAssist(),
     );
+    transport.send(command("join", payload));
     previous = "";
     prevButtons = "";
   }

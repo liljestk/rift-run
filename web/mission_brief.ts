@@ -1,4 +1,5 @@
 import { usingHook } from "./loadout";
+import { renderMissionMap } from "./mission_map";
 import { rankCard, rank } from "./rank";
 import { total } from "./armor";
 import type { Frame } from "./scene";
@@ -161,12 +162,32 @@ function kitRisk(f: Frame, choice: Choices, local: boolean) {
     : "FREE STARTER KIT";
 }
 
+function syncSectorMap(
+  f: Frame,
+  choice: Choices,
+  real: boolean,
+  offline: boolean,
+) {
+  if (real && choice.Mode === 0 && f.Sectors?.length) {
+    choice.SectorID = renderMissionMap(f, offline, choice.SectorID, (id) => {
+      choice.SectorID = id;
+      summary(f, choice);
+    });
+    return;
+  }
+  const map = document.getElementById("sector-map");
+  if (map) {
+    map.hidden = true;
+  }
+}
+
 export function summary(f: Frame, selection: Choices) {
   const real = selection.Rules === 1;
   availableJobs(f, selection, real);
   document.body.classList.toggle("real", real);
   routeBrief(f, selection, real && f.RealStarter !== undefined);
   const offline = document.body.classList.contains("p2p");
+  syncSectorMap(f, selection, real, offline);
   updateProfileTag(f, real, offline);
   rankCard(f, real);
   missionNews(f, real, selection.Mode);
