@@ -58,6 +58,28 @@ func checkSecondContractAndAlloyPrize(t *testing.T) {
 		t.Fatalf("second bonus not paid: bank=%d want=%d", high.Bank, before+contracts[0].Bonus+contracts[1].Bonus)
 	}
 	checkAlloyPrize(t)
+	checkDualFallbackCollision(t, high)
+}
+
+func checkDualFallbackCollision(t *testing.T, high Profile) {
+	t.Helper()
+	// Deploy-time Vault Run fallback collision: dead_frequency (index 3) falls back to salvage (index 0).
+	vaultA := deploy(Input{Real: true, Mode: modeVault, Mission: 0, SecondMission: 4}, high)
+	vaultB := deploy(Input{Real: true, Mode: modeVault, Mission: 3, SecondMission: 1}, high)
+	if vaultA.secondMission != 0 || vaultA.secondStandby || vaultB.secondMission != 0 || vaultB.secondStandby {
+		t.Fatalf("vault fallback collision leaked: a=(%d,%v) b=(%d,%v)",
+			vaultA.secondMission, vaultA.secondStandby, vaultB.secondMission, vaultB.secondStandby)
+	}
+	// Mid-raid fallback collision: both dead_frequency (3) and high_voltage (7) fall back to finds (0)
+	// when the Raid has no relay site or power cell.
+	r := &Raid{World: World{Real: true, SectorID: "outer_ridge"}}
+	p := deploy(Input{Real: true, SectorID: "outer_ridge", Mission: 3, SecondMission: 8}, high)
+	p.Finds = contracts[0].Target
+	r.contractProgress(&p)
+	if p.secondMission != 0 || p.secondBonus != 0 || p.Bonus != contracts[0].Bonus {
+		t.Fatalf("mid-raid fallback collision double-paid: second=(%d,%d) bonus=%d",
+			p.secondMission, p.secondBonus, p.Bonus)
+	}
 }
 
 func checkAlloyPrize(t *testing.T) {

@@ -84,6 +84,26 @@ func TestChaptersSettleAndIdempotency(t *testing.T) {
 		t.Fatalf("receipt replay double-rewarded chapter: err=%v", err)
 	}
 	checkChapterXPCap(t)
+	checkExtractSectorNotRetreat(t)
+}
+
+func checkExtractSectorNotRetreat(t *testing.T) {
+	t.Helper()
+	const stage = 6 // ch2_mesa_entry (extract_sector)
+	m := content.Chapters.Entries[stage]
+	prof := Profile{Career: career{ChapterStage: stage}}
+	r := &Raid{World: World{Real: true, SectorID: m.SectorID}}
+	p := deploy(Input{Real: true, SectorID: m.SectorID}, prof)
+	hookStepChapter(r, &p)
+	if !p.chapterDone || !p.canExtractLoot() {
+		t.Fatalf("extract_sector failed to arm completion: done=%v canExtract=%v", p.chapterDone, p.canExtractLoot())
+	}
+	recordExtract(&p)
+	rep := prof.apply(reservation{Real: true}, outcome{Report: *p.Report, MissionID: contracts[p.Mission].ID})
+	if rep.Retreat || prof.Runs != 1 || prof.Career.ChapterStage != stage+1 || prof.Bank != m.RewardAmber {
+		t.Fatalf("extract_sector flagged retreat or skipped credit: retreat=%v runs=%d stage=%d bank=%d",
+			rep.Retreat, prof.Runs, prof.Career.ChapterStage, prof.Bank)
+	}
 }
 
 func settleChapterRun(t *testing.T, l *ledger, id string, base Profile, out outcome) Profile {

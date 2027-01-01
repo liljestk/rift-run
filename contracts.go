@@ -86,14 +86,20 @@ func (p *Pilot) initRealDeploy(in Input, c career) {
 func (p *Pilot) initM3Deploy(in Input, c career) {
 	p.pilotM3.chapterStage = int(c.ChapterStage)
 	p.pilotM3.sectorID = in.SectorID
-	if c.stationLv(stationSurvey) < maxStationLv || in.SecondMission <= 0 || in.SecondMission > len(contracts) || in.SecondMission-1 == p.Mission {
+	if c.stationLv(stationSurvey) < maxStationLv || in.SecondMission <= 0 || in.SecondMission > len(contracts) {
 		return
 	}
-	p.pilotM3.secondMission = in.SecondMission
-	if task := contracts[p.pilotM3.secondMission-1]; in.Mode == modeVault && task.Fallback != "" {
-		p.pilotM3.secondMission = backupMission(task.Fallback) + 1
-		p.pilotM3.secondStandby = true
+	second := in.SecondMission
+	standby := false
+	if task := contracts[second-1]; in.Mode == modeVault && task.Fallback != "" {
+		second = backupMission(task.Fallback) + 1
+		standby = true
 	}
+	if second-1 == p.Mission {
+		return
+	}
+	p.pilotM3.secondMission = second
+	p.pilotM3.secondStandby = standby
 }
 
 func (r *Raid) equipment(p *Pilot) {

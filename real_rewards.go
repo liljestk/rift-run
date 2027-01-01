@@ -47,8 +47,9 @@ func newEquipment(moves []itemMove) bool {
 
 func (p *Profile) scoreReal(rep *RunReport, mission string, index int, done bool, moves []itemMove) {
 	stage := done && index == p.Campaign && index < len(campaign)
+	chapter := rep.ChapterDone && rep.ChapterStage == int(p.Career.ChapterStage) && rep.ChapterStage < len(content.Chapters.Entries)
 	rep.StartLevel = p.Career.level()
-	rep.Retreat = rep.Outcome == "extracted" && !stage && !rep.fieldGain() && !newEquipment(moves)
+	rep.Retreat = rep.Outcome == "extracted" && !stage && !chapter && !rep.fieldGain() && !newEquipment(moves)
 	xp := rep.rankXP(stage, p.missionCount(mission) < introClears)
 	rep.XP = max(0, min(xp, workshop.Thresholds[maxLevel-1]-p.Career.RealXP))
 }

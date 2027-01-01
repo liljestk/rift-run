@@ -47,6 +47,9 @@ func (r *Raid) contractProgress(p *Pilot) {
 		p.useBackup(task)
 		task = contracts[p.Mission]
 		progress, _ = r.objectiveState(p, task.goal())
+		if p.pilotM3.secondMission-1 == p.Mission {
+			p.clearSecondContract()
+		}
 	}
 	p.Progress = progress
 	if p.Progress >= task.Target {
@@ -55,16 +58,32 @@ func (r *Raid) contractProgress(p *Pilot) {
 	r.secondContractProgress(p)
 }
 
+func (p *Pilot) clearSecondContract() {
+	p.pilotM3.secondMission = 0
+	p.pilotM3.secondProgress = 0
+	p.pilotM3.secondBonus = 0
+	p.pilotM3.secondStandby = false
+}
+
 func (r *Raid) secondContractProgress(p *Pilot) {
 	if p.pilotM3.secondMission <= 0 || p.pilotM3.secondMission > len(contracts) {
+		return
+	}
+	if p.pilotM3.secondMission-1 == p.Mission {
+		p.clearSecondContract()
 		return
 	}
 	task := contracts[p.pilotM3.secondMission-1]
 	progress, open := r.objectiveState(p, task.goal())
 	if !open {
-		p.pilotM3.secondMission = backupMission(task.Fallback) + 1
+		backup := backupMission(task.Fallback) + 1
+		if backup-1 == p.Mission {
+			p.clearSecondContract()
+			return
+		}
+		p.pilotM3.secondMission = backup
 		p.pilotM3.secondStandby = true
-		task = contracts[p.pilotM3.secondMission-1]
+		task = contracts[backup-1]
 		progress, _ = r.objectiveState(p, task.goal())
 	}
 	p.pilotM3.secondProgress = progress
