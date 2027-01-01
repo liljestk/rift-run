@@ -43,19 +43,21 @@ export function setSender(fn: (raw: string) => void) {
   sendRaw = fn;
 }
 
+export function watchStep(delta: -1 | 1) {
+  sendCommand({ Watch: delta });
+}
+
+export function leaveRaid() {
+  skipKillcam();
+  sendCommand({ Leave: true });
+}
+
 export function init(sender: (raw: string) => void) {
   sendRaw = sender;
   byId("skip-killcam")?.addEventListener("click", skipKillcam);
-  byId("watch-prev")?.addEventListener("click", () =>
-    sendCommand({ Watch: -1 }),
-  );
-  byId("watch-next")?.addEventListener("click", () =>
-    sendCommand({ Watch: 1 }),
-  );
-  byId("watch-exit")?.addEventListener("click", () => {
-    skipKillcam();
-    sendCommand({ Leave: true });
-  });
+  byId("watch-prev")?.addEventListener("click", () => watchStep(-1));
+  byId("watch-next")?.addEventListener("click", () => watchStep(1));
+  byId("watch-exit")?.addEventListener("click", leaveRaid);
 }
 
 export function observe(f: Frame) {
@@ -152,8 +154,7 @@ export function onKey(code: string, f: Frame | undefined): boolean {
     return false;
   }
   if (code === "Escape") {
-    skipKillcam();
-    sendCommand({ Leave: true });
+    leaveRaid();
     return true;
   }
   if (code === "Space" && replay.length > 0) {
@@ -161,11 +162,11 @@ export function onKey(code: string, f: Frame | undefined): boolean {
     return true;
   }
   if (code === "KeyA" || code === "ArrowLeft") {
-    sendCommand({ Watch: -1 });
+    watchStep(-1);
     return true;
   }
   if (code === "KeyD" || code === "ArrowRight") {
-    sendCommand({ Watch: 1 });
+    watchStep(1);
     return true;
   }
   return false;
