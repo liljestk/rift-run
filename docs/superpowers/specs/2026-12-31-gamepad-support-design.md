@@ -38,7 +38,8 @@ Enable playing Rift Run from the couch on a TV using a PS5 DualSense (or any sta
   - Note existing files near the 300-line cap: `web/client.ts` (296 lines), `web/marker_icons.ts` (295 lines), `web/markers.ts` (280 lines). New gamepad code must live in dedicated modules with minimal hooks into existing files.
 - **Browser `<select>` limitation**: Browsers do not allow JavaScript to open native OS `<select>` popups on synthetic click. Loadout armor/utility/weapon-family menus and Workshop project/blueprint pickers use `<select>`, so gamepad navigation must edit `<select>` values directly via `selectedIndex` + `change` events.
 - **DOM rebuilds in Lobby/Workshop**: `prepare()` and `workshop()` call `replaceChildren()` on state updates. Gamepad focus must be preserved across DOM rebuilds rather than dropping to `document.body`.
-- **Server `Assist` flag**: Touch mode sets `Assist: true` for auto-loot and auto-climb. Gamepad mode provides explicit twin-stick aim, grapple/rope, and loot controls, so `Assist` must be `false` whenever `body.gamepad` is active (even on touch-capable devices like iPads with a paired DualSense).
+- **Server `Assist` flag & touch exclusivity (builder call)**: Touch mode (`body.touch`) controls not only `#touch-ui` and `Assist: true`, but also mobile cropped viewport (`viewport.ts`), hidden `#pack`, suppressed `[F]`/`[E]` markers (`markers.ts`), stripped `#tracker` info (`raid_status.ts`), and hidden `#controls`/`kbd` badges. Activating `body.gamepad` therefore **suspends `body.touch`** (removing the `touch` class while `gamepad` is active, so desktop/TV 16:9 layout, full `#pack`, world prompts, and `Assist: false` in both `join` and `move` work uniformly with zero cross-mode CSS hacks). Any real touch event (`pointerType === "touch"`) immediately exits `body.gamepad` and restores `body.touch` via `touch.ts`.
+- **Standard-mapped controllers only (builder call)**: Filter strictly to `pad.connected && pad.mapping === "standard"`. Modern PlayStation (DualSense/DualShock), Xbox, Switch Pro, 8BitDo, and Steam Input controllers all expose W3C `"standard"` mapping; ignoring non-standard raw-HID peripherals (flight sticks, throttles, virtual joysticks) prevents resting `-1.0` axes from hijacking focus or sending mis-mapped button indices.
 
 ## Approaches Considered
 
@@ -64,7 +65,7 @@ Enable playing Rift Run from the couch on a TV using a PS5 DualSense (or any sta
 
 ### Minimal Hooks in Existing Files
 
-- `web/field_input.ts`: Accept optional `PadState` merged cleanly via logical OR with keyboard `keys` / `firing` / `hooking` (so keyboard and gamepad never clear each other's inputs), and compute `Assist: isTouch && !isGamepad`. Export a tiny helper or allow `client.ts` to stay under 300 lines.
+- `web/field_input.ts`: Accept optional `PadState` merged cleanly via logical OR with keyboard `keys` / `firing` / `hooking` (so keyboard and gamepad never clear each other's inputs), and compute `Assist: document.body.classList.contains("touch") && !document.body.classList.contains("gamepad")` (mirroring the same check in `client.ts` `join`). Export a tiny helper or allow `client.ts` to stay under 300 lines.
 - `web/client.ts`: Keep under 300 lines (extract small input-merge or pointer-wiring helper into `field_input.ts` if needed). Instantiate `initGamepad(...)`, apply gamepad aim in `send()` and `paint()`, observe frames for rumble/status, and clear gamepad inputs on blur/disconnect.
 - `web/markers.ts`, `web/stations.ts`, `web/raid_status.ts`, `web/element_bar.ts`: Query `gamepad_hud.ts` for prompt labels (`○`/`B`, `□`/`X`, `Hold □`, `R1 dash`, `LS climb`, D-Pad element badges) when `body.gamepad` is active, and call `drawGamepadReticle(...)` in `markers.ts` during live gamepad play.
 - `web/spectate.ts`: Export a small action helper (or let `gamepad_nav.ts` click/invoke `#watch-prev`, `#watch-next`, `#skip-killcam`, `#watch-exit` cleanly so spectate behavior stays single-sourced).
@@ -137,11 +138,11 @@ Enable playing Rift Run from the couch on a TV using a PS5 DualSense (or any sta
 
 ## Mode Switching, Focus Persistence & Safety
 
-- **Activating gamepad mode**: Any button press (`value > 0.25`) or stick deflection (`> 0.35`) on a connected gamepad enables `body.gamepad`, sets `body.dataset.pad` (`"ps"` or `"xbox"`), and unlocks Web Audio (`enableSound()`).
-- **Leaving gamepad mode**: Real keyboard input (`keydown`) or pointer movement (`> 12px` delta for mouse, or any touch tap) removes `body.gamepad` and restores keyboard/touch prompts and OS cursor cleanly without clearing live keyboard keys.
+- **Activating gamepad mode**: Any button press (`value > 0.25`) or stick deflection (`> 0.35`) on a connected `"standard"` gamepad adds `body.gamepad`, removes `body.touch` (suspending touch layout/Assist while gamepad is active), sets `body.dataset.pad` (`"ps"` or `"xbox"`), and unlocks Web Audio (`enableSound()`).
+- **Leaving gamepad mode**: Real keyboard input (`keydown`) or pointer movement (`> 12px` delta for mouse, or any touch tap) removes `body.gamepad` and restores keyboard/touch prompts and OS cursor cleanly without clearing live keyboard keys (touch input re-adds `body.touch` through existing touch handlers).
 - **Focus persistence across DOM rebuilds**: Before invoking `click()` or `change` in `gamepad_nav.ts`, capture a lightweight anchor (`containerId`, `elementId`, `radioName`, `radioValue`, `ariaLabel`, `index`). After microtask/next poll, if `document.activeElement` fell back to `document.body`, re-focus the matching control (or fallback to `#drop`).
-- **Active pad selection**: If multiple gamepads are connected (e.g. a virtual joystick at index `0` and DualSense at index `1`), whichever pad produces input claims active control; fallback defaults to the first connected `"standard"` pad.
-- **Lifecycle**: Start polling only on `gamepadconnected` or if `navigator.getGamepads?.()` already has a connected pad at boot. Pause polling when `document.hidden` is true; resume on `visibilitychange`. On `gamepaddisconnected` (for active pad) or `window.blur`, zero all gamepad buttons/axes and call `send()`.
+- **Active pad selection**: Only consider connected pads with `pad.mapping === "standard"`. If multiple standard gamepads are connected, whichever pad produces input claims active control; fallback defaults to the first connected `"standard"` pad.
+- **Lifecycle**: Start polling only on `gamepadconnected` or if `navigator.getGamepads?.()` already has a connected `"standard"` pad at boot. Pause polling when `document.hidden` is true; resume on `visibilitychange`. On `gamepaddisconnected` (for active pad) or `window.blur`, zero all gamepad buttons/axes and call `send()`.
 
 ## Left to the Builder
 
@@ -152,7 +153,7 @@ Enable playing Rift Run from the couch on a TV using a PS5 DualSense (or any sta
 ## Verification Plan
 
 1. **Unit tests (`tests/gamepad.unit.mjs`)**, added to `npm run check` in `package.json`:
-   - PlayStation vs Xbox ID detection (`DualSense`, `054c`, `Wireless Controller`, `Xbox`, unknown).
+   - PlayStation vs Xbox ID detection (`DualSense`, `054c`, `Wireless Controller`, `Xbox`, unknown) and ignoring non-`"standard"` gamepads.
    - Deadzones, auto-sprint threshold, `L3` sprint, directional aim persistence & facing fallback.
    - Fast & Real button mappings: triggers, `L1`/`✕` jump, `R1` dash vs dig, `○` loot separation, `□` instant reload vs exit/console hold + short-tap reload, `△` element disarm & eligible weapon cycling (skipping locked Real items), `R3` backup, D-Pad elements (Fast) vs weapon/map (Real), Map & Mute toggles.
    - Keyboard/gamepad merge non-interference and disconnect/blur neutral reset.
