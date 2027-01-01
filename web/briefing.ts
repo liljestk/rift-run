@@ -1,5 +1,12 @@
 // Server-supplied catalog, drop choices and live contract progress.
-import { utility, weaponList, chooseHook, usingHook } from "./loadout";
+import {
+  utility,
+  weaponList,
+  chooseHook,
+  notifyLoadoutRefresh,
+  usingHook,
+} from "./loadout";
+import { realDeployFields, syncDropForOverflow } from "./loadout_ui";
 import { needed, onlineCatalog, type Recipe } from "./rank";
 import { prizeDetail } from "./events";
 import { changeWorld, summary } from "./mission_brief";
@@ -35,6 +42,7 @@ export function joinFields(
     Real: real,
     ...(usingHook(real) ? { Grapple: true } : {}),
     ...gadget,
+    ...(server ? realDeployFields(latest, real) : {}),
     ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
     Armor: server ? armor : [0, 0, 0],
     Assist: assist,
@@ -156,6 +164,30 @@ function showWeapons(f: Frame) {
     counts,
   );
 }
+function onBoardChange(f: Frame, event: Event) {
+  if (
+    event.target instanceof HTMLSelectElement &&
+    event.target.closest("#slots")
+  ) {
+    notifyLoadoutRefresh(f, selection.Rules === 1);
+    summary(f, selection);
+    return;
+  }
+  if (!(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+  if (event.target.name === "Mode") {
+    changeWorld(f, selection);
+  }
+  if (event.target.name === "Rules") {
+    showWeapons(f);
+  } else if (event.target.name === "Suit" || event.target.name === "Gear") {
+    notifyLoadoutRefresh(f, selection.Rules === 1);
+  }
+  summary(f, selection);
+  syncDropForOverflow(f, selection.Rules === 1);
+}
+
 export function prepare(f: Frame) {
   group("Rules", [
     ["Fast", "Long rope · Dash", ""],
@@ -179,18 +211,7 @@ export function prepare(f: Frame) {
   );
   const box = document.getElementById("board");
   if (box) {
-    box.onchange = (event) => {
-      if (!(event.target instanceof HTMLInputElement)) {
-        return;
-      }
-      if (event.target.name === "Mode") {
-        changeWorld(f, selection);
-      }
-      if (event.target.name === "Rules") {
-        showWeapons(f);
-      }
-      summary(f, selection);
-    };
+    box.onchange = (event) => onBoardChange(f, event);
   }
   group(
     "Mission",
@@ -206,6 +227,7 @@ export function prepare(f: Frame) {
     f.Suits.map((v) => [v.Name, v.Detail, ""]),
   );
   summary(f, selection);
+  syncDropForOverflow(f, selection.Rules === 1);
 }
 
 export function report(f: Frame) {

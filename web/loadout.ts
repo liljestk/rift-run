@@ -4,10 +4,16 @@ import { needed, onlineCatalog } from "./rank";
 let choice = -1;
 let hook = false;
 const selectedGadgets: [number, number] = [0, 0];
-let refreshListener: ((f: Frame, real: boolean) => void) | undefined;
+const refreshListeners: ((f: Frame, real: boolean) => void)[] = [];
 
 export function onLoadoutRefresh(fn: (f: Frame, real: boolean) => void) {
-  refreshListener = fn;
+  refreshListeners.push(fn);
+}
+
+export function notifyLoadoutRefresh(f: Frame, real: boolean) {
+  for (const fn of refreshListeners) {
+    fn(f, real);
+  }
 }
 
 export function chooseHook(active: boolean) {
@@ -91,7 +97,7 @@ export function utility(f: Frame, real: boolean) {
   const box = document.getElementById("utility")!;
   box.replaceChildren();
   renderGadgetSlot(f, real);
-  refreshListener?.(f, real);
+  notifyLoadoutRefresh(f, real);
   if (!real || !onlineCatalog(f)) {
     return;
   }

@@ -11,6 +11,14 @@ import {
   formatPackItem,
   sortContainersByDist,
 } from "../web/loot_drawer.ts";
+import {
+  buildStashEntries,
+  clampDeployState,
+  computePilotStats,
+  countOverflowItems,
+  countStashUsed,
+  filterStashEntries,
+} from "../web/loadout_calc.ts";
 
 const sampleCatalog = {
   Version: 1,
@@ -433,4 +441,239 @@ test("beltSlotLabels always returns slots 5, 6 and 7", () => {
     { key: "6", label: "Empty", qty: 0, empty: true },
     { key: "7", label: "Empty", qty: 0, empty: true },
   ]);
+});
+
+const fullLootCatalog = {
+  Version: 1,
+  Entries: [
+    ...sampleCatalog.Entries,
+    {
+      ID: "breaching_charge",
+      Name: "Breaching Charge",
+      Category: "consumable",
+      Detail: "Breaches vault seals.",
+      Color: "#ff8366",
+      StackMax: 2,
+      StashStack: 12,
+      Value: 7,
+      Power: 6,
+    },
+    {
+      ID: "ammo_sidearm",
+      Name: "Sidearm Ammo Box",
+      Category: "ammo",
+      Caliber: "sidearm",
+      Detail: "8 light rounds.",
+      Color: "#f5d78e",
+      StackMax: 2,
+      StashStack: 20,
+      Value: 2,
+      Power: 8,
+    },
+  ],
+};
+
+function makeLoadoutFrame(overrides = {}) {
+  const stash = new Array(341).fill(0);
+  stash[2] = 1;
+  stash[340] = 0;
+  return {
+    RealStarter: 340,
+    Tools: Array.from({ length: 341 }, (_, i) => ({
+      Name: i === 2 ? "Pulse Rifle" : i === 340 ? "Handgun" : `Tool ${i}`,
+      Grade: i === 2 ? "Uncommon" : "Common",
+      Detail: i === 2 ? "Burst rifle" : "Starter",
+      Color: "#6cd9ff",
+    })),
+    Stash: stash,
+    Locker: [1, 0, 2],
+    ArmorShop: [
+      { Slot: 0, Name: "Helmet", Grade: "Common", Strength: 20, Color: "#9ad" },
+      { Slot: 1, Name: "Vest", Grade: "Common", Strength: 35, Color: "#9ad" },
+      {
+        Slot: 2,
+        Name: "Boots",
+        Grade: "Uncommon",
+        Strength: 25,
+        Color: "#6f9",
+      },
+    ],
+    Loot: fullLootCatalog,
+    Career: {
+      RealXP: 100,
+      ActiveTicks: 0,
+      Cores: 1,
+      Hooks: 1,
+      Pinned: "",
+      Research: [],
+      Gadgets: [1, 0, 0],
+      Headlamps: 2,
+      Keycards: 1,
+      PackTier: 1,
+      CutterTier: 1,
+      SecureTier: 1,
+      MatBank: [41, 0, 0, 0, 0, 0, 0, 0],
+      BeltStock: [2, 1, 0, 0, 0],
+      AmmoStock: [1, 21, 0, 0],
+      SchematicMask: 0b000010,
+      RelicMask: 1 << 10,
+      Overflow: [],
+    },
+    ...overrides,
+  };
+}
+
+test("computePilotStats reflects suit HP, armor total, tiers, dig label and cave light", () => {
+  const f = makeLoadoutFrame();
+  const base = computePilotStats(f, {
+    gear: 0,
+    armor: [1, 0, 3],
+    suit: 0,
+    headlamp: false,
+    belt: [1, 0, 2],
+    ammo: [1, 2, 0, 0],
+  });
+  assert.deepEqual(base, {
+    hp: 100,
+    armor: 45,
+    packSlots: 10,
+    packTier: 1,
+    secureSlots: 1,
+    secureTier: 1,
+    cutterTier: 1,
+    maxDigTier: "Mk I · Tier 1 (Clay/Rock)",
+    caveLight: "Standard Suit Light (1.0×)",
+    beltLoaded: 2,
+    ammoBoxes: 3,
+  });
+
+  const upgraded = computePilotStats(
+    makeLoadoutFrame({
+      Career: {
+        ...f.Career,
+        PackTier: 4,
+        CutterTier: 3,
+        SecureTier: 2,
+      },
+    }),
+    {
+      gear: 2,
+      armor: [1, 0, 0],
+      suit: 1,
+      headlamp: true,
+      belt: [1, 2, 1],
+      ammo: [0, 4, 0, 0],
+    },
+  );
+  assert.equal(upgraded.hp, 135);
+  assert.equal(upgraded.armor, 20);
+  assert.equal(upgraded.packSlots, 20);
+  assert.equal(upgraded.secureSlots, 2);
+  assert.equal(upgraded.maxDigTier, "Mk III · Tier 3 + Vault Seal");
+  assert.equal(upgraded.caveLight, "Headlamp (1.45× Cone + Scan)");
+  assert.equal(upgraded.beltLoaded, 3);
+  assert.equal(upgraded.ammoBoxes, 4);
+
+  const mid = computePilotStats(
+    makeLoadoutFrame({
+      Career: { ...f.Career, PackTier: 3, CutterTier: 2 },
+    }),
+    { gear: 0, armor: [], suit: 0, headlamp: false, belt: [], ammo: [] },
+  );
+  assert.equal(mid.packSlots, 17);
+  assert.equal(mid.maxDigTier, "Mk II · Tier 2 (Granite)");
+});
+
+test("buildStashEntries and filterStashEntries cover all stash categories", () => {
+  const f = makeLoadoutFrame();
+  const all = buildStashEntries(f);
+  const byCat = (cat) => filterStashEntries(all, cat);
+
+  assert.equal(byCat("all").length, all.length);
+  assert.equal(byCat("weapon").length, 1);
+  assert.equal(byCat("weapon")[0].equipKind, "weapon");
+  assert.equal(byCat("weapon")[0].equipId, 2);
+
+  assert.equal(byCat("armor").length, 2);
+  assert.equal(byCat("armor")[0].equipKind, "armor");
+  assert.equal(byCat("armor")[0].equipId, 1);
+
+  assert.deepEqual(
+    byCat("tool").map((e) => e.id),
+    ["headlamp", "grapple_winch", "vault_keycard"],
+  );
+  assert.equal(byCat("tool")[0].equipKind, "headlamp");
+
+  const consumables = byCat("consumable");
+  assert.equal(consumables.length, 4);
+  assert.deepEqual(
+    consumables.map((e) => [e.id, e.equipKind, e.equipId]),
+    [
+      ["medkit", "belt", 1],
+      ["breaching_charge", "belt", 2],
+      ["ammo_sidearm", "ammo", 0],
+      ["ammo_kinetic", "ammo", 1],
+    ],
+  );
+
+  assert.equal(byCat("material").length, 1);
+  assert.equal(byCat("material")[0].name, "Scrap Steel");
+  assert.equal(byCat("material")[0].qty, 41);
+
+  assert.equal(byCat("schematic").length, 1);
+  assert.equal(byCat("schematic")[0].name, "Kinetic Rifle Schematic");
+
+  assert.equal(byCat("relic").length, 1);
+  assert.equal(byCat("relic")[0].name, "Magma Prism");
+  assert.equal(byCat("relic")[0].badge, "APEX");
+});
+
+test("countOverflowItems skips empty slots and preserves original indices", () => {
+  assert.deepEqual(countOverflowItems(undefined), { count: 0, items: [] });
+  assert.deepEqual(countOverflowItems({ Overflow: [] }), {
+    count: 0,
+    items: [],
+  });
+  const res = countOverflowItems({
+    Overflow: [
+      { ...baseItem, Qty: 0 },
+      { ...baseItem, DefID: "medkit", Category: "consumable", Qty: 2 },
+      { ...baseItem, Qty: 0 },
+      { ...baseItem, DefID: "scrap_steel", Category: "material", Qty: 5 },
+    ],
+  });
+  assert.equal(res.count, 2);
+  assert.deepEqual(
+    res.items.map((x) => [x.slot, x.item.DefID, x.item.Qty]),
+    [
+      [1, "medkit", 2],
+      [3, "scrap_steel", 5],
+    ],
+  );
+});
+
+test("countStashUsed matches server stacked slot accounting and clampDeployState enforces stock", () => {
+  const f = makeLoadoutFrame();
+  // 1 weapon + 3 armor + 2 headlamps + 1 hook + 1 keycard + 1 gadget
+  // + ceil(41/40)=2 mat + ceil(2/12)=1 + ceil(1/12)=1 belt + ceil(1/20)=1 + ceil(21/20)=2 ammo = 16
+  assert.deepEqual(countStashUsed(f), { used: 16, cap: 40 });
+
+  const clamped = clampDeployState(
+    {
+      ...f.Career,
+      Headlamps: 0,
+      BeltStock: [1, 0, 0, 0, 0],
+      AmmoStock: [2, 0, 9, 0],
+    },
+    {
+      headlamp: true,
+      deployBelt: [1, 1, 2],
+      deployAmmo: [4, 2, 5, 1],
+    },
+  );
+  assert.deepEqual(clamped, {
+    headlamp: false,
+    deployBelt: [1, 0, 0],
+    deployAmmo: [2, 0, 4, 0],
+  });
 });
