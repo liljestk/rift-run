@@ -1,4 +1,5 @@
 import { casePing } from "./materials";
+import { drawGamepadReticle, isGamepadMode, padGlyphs } from "./gamepad_hud";
 import { cargo, cores, forGoal } from "./rank";
 import { canExtract, exitLabel, hasCargo } from "./exits";
 // Native-DPI 2D overlay for crisp icon-first world markers, pointers and callsigns.
@@ -82,7 +83,9 @@ function drawGatesOverlay(
       exitLabel(c, g, pt.x, pt.y, sy, f.Hz, inRange);
     } else {
       const color = gatePalette(gateHealth(g)).frame;
-      drawGateBeacon(c, pt.x, pt.y - (f.Real ? 50 : 36) * sy, color, inRange);
+      const key = isGamepadMode() ? padGlyphs().use : "E";
+      const y = pt.y - (f.Real ? 50 : 36) * sy;
+      drawGateBeacon(c, pt.x, y, color, inRange, key);
     }
   }
 }
@@ -113,7 +116,8 @@ function drawCachesOverlay(
       dist <= pickupRadius &&
       !document.body.classList.contains("touch")
     ) {
-      drawKeyPrompt(c, pt.x, pt.y - 20 * sy, "F", info.title, info.color);
+      const key = isGamepadMode() ? padGlyphs().pick : "F";
+      drawKeyPrompt(c, pt.x, pt.y - 20 * sy, key, info.title, info.color);
     } else {
       drawCachePip(c, pt.x, pt.y - 16 * sy, info.kind, info.color, info.rare);
     }
@@ -217,6 +221,9 @@ function drawWorldLayers(
   drawGatesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
   drawCachesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
   drawActorsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now);
+  if (live && isGamepadMode()) {
+    drawGamepadReticle(ctx, f, v.eye, v.kick, v.sx, v.sy, aim);
+  }
 }
 
 export function createMarkers(view: HTMLCanvasElement) {

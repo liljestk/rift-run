@@ -1,4 +1,5 @@
 // Machines sit in world space. Only the server can offer a hold or mark a site complete.
+import { isGamepadMode, padGlyphs } from "./gamepad_hud";
 import { scale } from "./art";
 import { ratio, viewHalfH, viewHalfW } from "./constants";
 import type { Frame, Point } from "./scene";
@@ -185,7 +186,12 @@ export function stationPrompt(
   c.font = '700 13px "Space Grotesk",sans-serif';
   c.textAlign = "left";
   c.fillStyle = amber;
-  c.fillText(touch ? "Hold use" : "Hold E", 12, 21);
+  const holdText = touch
+    ? "Hold use"
+    : isGamepadMode()
+      ? "Hold " + padGlyphs().use
+      : "Hold E";
+  c.fillText(holdText, 12, 21);
   c.fillStyle = "white";
   c.fillText(a.Label, touch ? 76 : 64, 21, width - 124);
   c.textAlign = "right";

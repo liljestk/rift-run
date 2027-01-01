@@ -1,0 +1,27 @@
+/* High-contrast couch focus indicators and gamepad playfield adjustments. */
+.gamepad.live canvas {
+  cursor: none;
+}
+
+.gamepad :focus-visible,
+.gamepad .pad-focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #07192fcc;
+}
+
+.gamepad #board label:has(input:focus-visible),
+.gamepad #board label:has(input.pad-focus) {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #07192fcc;
+}
+
+.gamepad select.pad-editing,
+.gamepad #board select.pad-editing {
+  outline: 3px solid var(--ice);
+  outline-offset: 2px;
+  background: #087da0;
+  color: #ffffff;
+  box-shadow: 0 0 0 6px #062840dd;
+}

@@ -30,6 +30,9 @@ const {
   stepSelectIndex,
 } = await import("../web/gamepad_map.ts");
 
+const { padGlyphs, padLiveVisual, setPadLiveVisual } =
+  await import("../web/gamepad_hud.ts");
+
 function makePad(overrides = {}) {
   const buttons = Array.from({ length: 18 }, () => ({
     pressed: false,
@@ -420,4 +423,38 @@ test("pickSpatialTarget picks nearest target in direction cone", () => {
   assert.equal(pickSpatialTarget(origin, candidates, "right"), 2);
   assert.equal(pickSpatialTarget(origin, candidates, "up"), -1);
   assert.equal(pickSpatialTarget(origin, candidates, "left"), -1);
+});
+
+test("padGlyphs returns exact DualSense and Xbox glyph tables and live visual state", () => {
+  assert.deepEqual(padGlyphs("ps"), {
+    confirm: "✕",
+    back: "○",
+    pick: "○",
+    use: "□",
+    reload: "□",
+    weapon: "△",
+    jump: "L1",
+    action: "R1",
+    rope: "L2",
+    fire: "R2",
+    map: "Options",
+    mute: "Create",
+  });
+  assert.deepEqual(padGlyphs("xbox"), {
+    confirm: "A",
+    back: "B",
+    pick: "B",
+    use: "X",
+    reload: "X",
+    weapon: "Y",
+    jump: "LB",
+    action: "RB",
+    rope: "LT",
+    fire: "RT",
+    map: "Menu",
+    mute: "View",
+  });
+  setPadLiveVisual(true, false);
+  assert.deepEqual(padLiveVisual(), { digging: true, firing: false });
+  setPadLiveVisual(false, false);
 });

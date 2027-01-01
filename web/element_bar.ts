@@ -1,5 +1,6 @@
 import type { Frame } from "./scene";
 import { caseText } from "./events";
+import { syncElementKeys } from "./gamepad_hud";
 const shortcuts = ["KeyZ", "KeyX", "KeyC", "KeyB"];
 const labels = ["Water", "Ice", "Fire", "Wind"];
 const tips = [
@@ -63,6 +64,7 @@ export function updateElements(f: Frame, live: boolean) {
   if (!bar.childElementCount) {
     mounts(f, bar);
   }
+  syncElementKeys(bar);
   const wait = f.Players[f.ID].ElementWait ?? 0;
   bar.querySelectorAll("button").forEach((b, i) => {
     b.setAttribute("aria-pressed", String(i + 1 === selected));

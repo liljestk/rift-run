@@ -132,7 +132,8 @@ export function drawKeyPrompt(
   c.font = '700 12px "Space Grotesk", sans-serif';
   const label = text.toUpperCase();
   const labelW = label ? Math.ceil(c.measureText(label).width) : 0;
-  const keyW = 18;
+  c.font = '600 11px "IBM Plex Mono", monospace';
+  const keyW = Math.max(18, Math.ceil(c.measureText(key).width) + 8);
   const h = 22;
   const padL = 6;
   const gap = label ? 6 : 0;
@@ -173,6 +174,7 @@ export function drawGateBeacon(
   y: number,
   color: string,
   prompt: boolean,
+  key = "E",
 ) {
   const rx = Math.round(x);
   const ry = Math.round(y);
@@ -194,7 +196,7 @@ export function drawGateBeacon(
   c.stroke();
   c.restore();
   if (prompt) {
-    drawKeyPrompt(c, rx, ry - 18, "E", "", color);
+    drawKeyPrompt(c, rx, ry - 18, key, "", color);
   }
 }
 

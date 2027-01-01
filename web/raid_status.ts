@@ -1,4 +1,5 @@
 import { canExtract, hasCargo, nearbyExitHint } from "./exits";
+import { isGamepadMode, padGlyphs } from "./gamepad_hud";
 import { magazine } from "./discovery";
 import { campaignStatus } from "./objectives";
 import { forGoal } from "./rank";
@@ -53,6 +54,9 @@ export function tracker(f: Frame) {
     return status + (me.StageDone ? "  ·  Stage ✓" : "");
   }
   const stage = campaignStatus(f);
+  const pad = isGamepadMode();
+  const ropeKeys = pad ? "LS" : "W S";
+  const dashKey = pad ? padGlyphs().action : "Q";
   return (
     status +
     "   /   " +
@@ -64,9 +68,9 @@ export function tracker(f: Frame) {
     "/8] " +
     (f.Real
       ? me.Grapple
-        ? "   /   W S reel"
-        : "   /   W S climb"
-      : "   /   Q dash" + dash) +
+        ? "   /   " + ropeKeys + " reel"
+        : "   /   " + ropeKeys + " climb"
+      : "   /   " + dashKey + " dash" + dash) +
     (stage ? "   /   " + stage : "")
   );
 }
@@ -95,7 +99,9 @@ export function objective(f: Frame) {
   }
   const action = document.body.classList.contains("touch")
     ? "Hold exit "
-    : "Hold E  ";
+    : isGamepadMode()
+      ? "Hold " + padGlyphs().use + "  "
+      : "Hold E  ";
   return action + Math.floor((100 * me.Hold) / f.HoldTicks) + "%";
 }
 
