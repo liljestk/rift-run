@@ -57,12 +57,21 @@ func (r *Raid) emitSignal(ping SignalPing) {
 }
 
 func visibleSignals(r *Raid, focus Point) []SignalPing {
+	return visibleSignalsFor(r, "", focus)
+}
+
+func visibleSignalsFor(r *Raid, viewerID string, focus Point) []SignalPing {
 	if len(r.signals) == 0 {
 		return nil
 	}
 	var out []SignalPing
 	for _, s := range r.signals {
-		if s.Ticks > 0 && s.distance(focus) <= signalVisibleRange {
+		if s.Ticks <= 0 {
+			continue
+		}
+		pact := viewerID != "" && hookInSamePact(r, viewerID, s.ID)
+		if pact || s.distance(focus) <= signalVisibleRange {
+			s.Pact = pact
 			out = append(out, s)
 		}
 	}

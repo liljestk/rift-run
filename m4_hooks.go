@@ -31,8 +31,8 @@ type downedView struct {
 }
 
 type truceOffer struct {
-	FromID, ToID string
-	ExpiresTick  int // Raid.Ticks counts down; active while r.Ticks > ExpiresTick.
+	FromID, ToID, FromName string
+	ExpiresTick            int // Raid.Ticks counts down; active while r.Ticks > ExpiresTick.
 }
 
 type bountyZone struct {
@@ -48,6 +48,8 @@ type raidM4 struct {
 	aggroDmg     map[string]int
 	aggroDmgExp  map[string]int
 	pacts        map[string]int
+	nextPactID   int
+	betrayed     map[string]int
 	truceOffers  []truceOffer
 	bountyZones  []bountyZone
 	bountyTick   int
@@ -61,10 +63,15 @@ type pilotM4 struct {
 	coopXPBonus    int
 	pvpKills       int
 	revives        int
+	revived        map[string]bool
+	coopAwarded    bool
 	downedTicks    int
 	downedHP       int
 	reviveTicks    int
+	revivePct      int
 	reviverID      string
+	reviverHP      int
+	reviverFired   int
 	truceCooldown  int
 	lastTruce      bool
 	scanTicks      map[string]int

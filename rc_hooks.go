@@ -160,6 +160,7 @@ type SignalPing struct {
 	Kind     int
 	Point
 	Ticks int
+	Pact  bool `json:",omitempty"`
 }
 
 type DynamicEventView struct {

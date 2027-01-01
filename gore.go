@@ -69,12 +69,17 @@ func (r *Raid) inflict(p *Pilot, dmg int, vx, vy float64, cause, killerID string
 	if killerID != "" {
 		hookOnPilotDamage(r, p, killerID, dmg)
 	}
-	p.hurt(dmg)
 	spd := math.Hypot(vx, vy)
 	if spd > 4 {
 		vx = vx / spd * 4
 		vy = vy / spd * 4
 	}
+	if p.pilotM4.downedTicks > 0 {
+		applyDownedDamage(r, p, dmg, vx, vy, killerID, killerGear)
+		return
+	}
+	disruptReviveBy(r, p)
+	p.hurt(dmg)
 	if p.HP > 0 {
 		r.bleed(p, vx, vy, dmg, false)
 	} else {

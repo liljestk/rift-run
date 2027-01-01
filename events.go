@@ -98,6 +98,7 @@ func (r *Raid) creditElite(at Point, source *Pilot) {
 		source.credits.elite = true
 	}
 	r.creditNear(at, shareRadius, func(p *Pilot) { p.credits.elite = true })
+	r.sharePactEliteCredit(at, source)
 	for k := range 4 {
 		r.dropOre(at, (float64(k)-1.5)*oreDropSpacing)
 	}

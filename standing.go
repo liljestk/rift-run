@@ -101,7 +101,14 @@ func onPilotDamage(r *Raid, victim *Pilot, attackerID string, dmg int) {
 		return
 	}
 	victimID := r.pilotID(victim)
-	if victimID == "" || r.isAggressorAgainst(victimID, attackerID) || isFreeFireTarget(victim) {
+	if victimID == "" {
+		return
+	}
+	markHostileFlash(r, victim, attackerID)
+	if onPactDamage(r, victim, attackerID, dmg) {
+		return
+	}
+	if r.isAggressorAgainst(victimID, attackerID) || isFreeFireTarget(victim) {
 		return
 	}
 	if r.addAggroDamage(attackerID+"->"+victimID, dmg) > aggressorDmgThreshold {
@@ -140,10 +147,16 @@ func (r *Raid) stampAggressorPair(attackerID, victimID string) {
 		return
 	}
 	for allyID, pid := range r.raidM4.pacts {
-		if pid == pactID && allyID != victimID && allyID != attackerID {
-			r.raidM4.aggressors[attackerID+"->"+allyID] = exp
+		if pid != pactID || allyID == victimID || allyID == attackerID {
+			continue
 		}
+		if ally := r.Players[allyID]; ally == nil || ally.Status != "live" {
+			delete(r.raidM4.pacts, allyID)
+			continue
+		}
+		r.raidM4.aggressors[attackerID+"->"+allyID] = exp
 	}
+	prunePact(r, pactID)
 }
 
 func onPilotKilled(r *Raid, victim *Pilot, killerID string) {
@@ -155,9 +168,12 @@ func onPilotKilled(r *Raid, victim *Pilot, killerID string) {
 		return
 	}
 	victimID := r.pilotID(victim)
+	if wasBetrayed(r, killerID, victimID) {
+		delete(r.raidM4.betrayed, killerID+"->"+victimID)
+		return
+	}
 	if hookInSamePact(r, killerID, victimID) {
-		killer.pilotM4.standingDelta += standingBetrayalPenalty
-		killer.pilotM4.pvpKills++
+		onPactBetrayal(r, killerID, victimID)
 		return
 	}
 	if bounty := markedBountyAmberFor(victim); bounty > 0 {
@@ -184,6 +200,15 @@ func stepM4Pilot(r *Raid, p *Pilot) {
 		return
 	}
 	p.pilotM4.compactRun = r.Compact
+	if !isTrackedPvPRaid(r) || p.Status != "live" {
+		return
+	}
+	stepDowned(r, p)
+	if p.Status != "live" {
+		return
+	}
+	handleTrucePress(r, p)
+	stepContactScan(r, p)
 }
 
 func standingActivityMet(rep *RunReport) bool {

@@ -21,7 +21,7 @@ type Input struct {
 	DeployAmmo                                                             [4]uint8
 	Armor                                                                  outfit
 	BuyArmor, Watch, Mode, Buy, Mission, SecondMission, Gear, Suit, Select int
-	Leave, Reload, Pick, Assist, Climb, Dig                                bool
+	Leave, Reload, Pick, Assist, Climb, Dig, Truce                         bool
 	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join        bool
 	Aim                                                                    Point
 }

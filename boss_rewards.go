@@ -56,6 +56,7 @@ func (r *Raid) bossWreckKind(at Point, kind string) {
 		hookRecordEnemyKill(r.Players[id], kind)
 		r.bossShare(r.Players[id], float64(r.bossDamage[id])/float64(total), id == top, rng)
 	}
+	r.sharePactBossCredit(at, kind, ids)
 	r.bossDamage = nil
 	r.emitBlast(at, 15, "metal")
 	wreckGear := hookGuardianWreckWeapon(r, rng)

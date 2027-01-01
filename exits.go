@@ -200,7 +200,7 @@ func (w World) nearest(p Point) Gate {
 // exitID returns the closest usable exit within range. Auxiliary exits need
 // line of sight, so a walled-off hatch never hides an open gate behind it.
 func (r *Raid) exitID(p *Pilot) int {
-	if !p.canExtractLoot() {
+	if !p.canExtractLoot() || p.pilotM4.downedTicks > 0 {
 		return 0
 	}
 	best, bestDist := 0, float64(exitRadius)
@@ -235,6 +235,9 @@ func (r *Raid) holdExit(p *Pilot) {
 
 func (r *Raid) stillExtracting(p *Pilot) bool {
 	if p.holdingID != 0 && p.holdingID == r.exitID(p) {
+		if p.Hold >= holdTicks {
+			hookRecordPactExtract(r, p, p.holdingID)
+		}
 		return true
 	}
 	p.Hold, p.holdingID = 0, 0

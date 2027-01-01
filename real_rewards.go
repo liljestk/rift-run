@@ -51,6 +51,9 @@ func (p *Profile) scoreReal(rep *RunReport, mission string, index int, done bool
 	rep.StartLevel = p.Career.level()
 	rep.Retreat = rep.Outcome == "extracted" && !stage && !chapter && !rep.fieldGain() && !newEquipment(moves)
 	xp := rep.rankXP(stage, p.missionCount(mission) < introClears)
+	if rep.Outcome == "extracted" && !rep.Retreat && rep.CoopXPBonus > 0 {
+		xp += rep.CoopXPBonus
+	}
 	rep.XP = max(0, min(xp, workshop.Thresholds[maxLevel-1]-p.Career.RealXP))
 }
 

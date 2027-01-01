@@ -119,7 +119,7 @@ func (in Input) movementOnly() bool {
 		Element: in.Element, UseGadget: in.UseGadget, Signal: in.Signal, BeltSlot: in.BeltSlot, HeadlampScan: in.HeadlampScan,
 		Left: in.Left, Right: in.Right, Up: in.Up, Down: in.Down, Boost: in.Boost, Hook: in.Hook,
 		Jump: in.Jump, Dash: in.Dash, Fire: in.Fire, Use: in.Use, Aim: in.Aim, Assist: in.Assist, Climb: in.Climb, Dig: in.Dig,
-		Pick: in.Pick, Reload: in.Reload, Select: in.Select}
+		Pick: in.Pick, Reload: in.Reload, Select: in.Select, Truce: in.Truce}
 }
 
 func (in Input) validWatch() bool {
@@ -134,7 +134,7 @@ func dropsPulse(prev, next Input) bool {
 }
 
 func dropsMovePulse(prev, next Input) bool {
-	return (prev.Jump && !next.Jump) || (prev.Dash && !next.Dash) ||
+	return (prev.Jump && !next.Jump) || (prev.Dash && !next.Dash) || (prev.Truce && !next.Truce) ||
 		(prev.UseGadget && !next.UseGadget) || (prev.HeadlampScan && !next.HeadlampScan) ||
 		(prev.BeltSlot > 0 && next.BeltSlot != prev.BeltSlot) || (prev.Signal > 0 && next.Signal != prev.Signal)
 }
