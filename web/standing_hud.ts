@@ -46,6 +46,7 @@ export function hideStandingHud() {
 function buildOfferToast(offer: NonNullable<Frame["TruceOffers"]>[number]) {
   const row = document.createElement("div");
   row.className = "truce-toast";
+  row.dataset.from = offer.FromID;
   const text = document.createElement("span");
   text.textContent = `${offer.FromName} offered Field Truce (${offer.Sec}s)`;
   const btn = document.createElement("button");
@@ -79,17 +80,69 @@ function buildDownedBanner(downed: NonNullable<Frame["Downed"]>) {
   box.className = "downed-banner";
   const title = document.createElement("strong");
   title.textContent = `DOWNED · BLEEDOUT ${downed.BleedSec}s`;
-  box.append(title);
-  if (downed.RevivePct > 0) {
-    const label = document.createElement("span");
-    const who = downed.Reviver ? ` (${downed.Reviver})` : "";
-    label.textContent = `Stabilizing${who} ${downed.RevivePct}%`;
-    const bar = document.createElement("progress");
-    bar.max = 100;
-    bar.value = Math.min(100, downed.RevivePct);
-    box.append(label, bar);
-  }
+  const label = document.createElement("span");
+  label.className = "downed-revive-label";
+  const bar = document.createElement("progress");
+  bar.max = 100;
+  box.append(title, label, bar);
   return box;
+}
+
+function setText(el: Element | null, next: string) {
+  if (el && el.textContent !== next) {
+    el.textContent = next;
+  }
+}
+
+function patchDownedBanner(
+  layer: HTMLElement,
+  downed: NonNullable<Frame["Downed"]>,
+) {
+  const box = layer.querySelector<HTMLElement>(".downed-banner");
+  if (!box) {
+    return;
+  }
+  setText(box.querySelector("strong"), `DOWNED · BLEEDOUT ${downed.BleedSec}s`);
+  const label = box.querySelector<HTMLElement>(".downed-revive-label");
+  const bar = box.querySelector<HTMLProgressElement>("progress");
+  const active = downed.RevivePct > 0;
+  if (label) {
+    label.hidden = !active;
+    if (active) {
+      const who = downed.Reviver ? ` (${downed.Reviver})` : "";
+      setText(label, `Stabilizing${who} ${downed.RevivePct}%`);
+    }
+  }
+  if (bar) {
+    bar.hidden = !active;
+    if (active) {
+      bar.value = Math.min(100, downed.RevivePct);
+    }
+  }
+}
+
+function patchHudValues(layer: HTMLElement, f: Frame) {
+  if (f.Downed) {
+    patchDownedBanner(layer, f.Downed);
+  }
+  const offers = f.TruceOffers ?? [];
+  const toasts = layer.querySelectorAll<HTMLElement>(".truce-toast");
+  offers.forEach((offer, i) => {
+    const row = toasts[i];
+    if (row && row.dataset.from === offer.FromID) {
+      const msg = `${offer.FromName} offered Field Truce (${offer.Sec}s)`;
+      setText(row.querySelector("span"), msg);
+    }
+  });
+}
+
+function hudStructureKey(f: Frame): string {
+  const offers = (f.TruceOffers ?? []).map((o) => [o.FromID, o.FromName]);
+  const pact =
+    f.Pact && f.Pact.Members.length > 0
+      ? [f.Pact.ID, f.Pact.Members.map((id) => [id, f.Players[id]?.Name || id])]
+      : null;
+  return JSON.stringify([offers, pact, Boolean(f.Downed)]);
 }
 
 function isLiveRealSector(f: Frame): boolean {
@@ -115,8 +168,11 @@ export function updateStandingHud(_c: Paint, f: Frame) {
     hideStandingHud();
     return;
   }
-  const nodes = buildHudNodes(f);
-  if (!nodes.length) {
+  const hasAny =
+    Boolean(f.Downed) ||
+    Boolean(f.TruceOffers?.length) ||
+    Boolean(f.Pact?.Members.length);
+  if (!hasAny) {
     hideStandingHud();
     return;
   }
@@ -124,13 +180,13 @@ export function updateStandingHud(_c: Paint, f: Frame) {
   if (!layer) {
     return;
   }
-  const key = JSON.stringify([f.TruceOffers, f.Pact, f.Downed]);
-  if (key === lastHudKey && !layer.hidden) {
-    return;
+  const key = hudStructureKey(f);
+  if (key !== lastHudKey || layer.hidden) {
+    lastHudKey = key;
+    layer.hidden = false;
+    layer.replaceChildren(...buildHudNodes(f));
   }
-  lastHudKey = key;
-  layer.hidden = false;
-  layer.replaceChildren(...nodes);
+  patchHudValues(layer, f);
 }
 
 function getStandingBadge(): HTMLElement | null {

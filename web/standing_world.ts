@@ -40,26 +40,26 @@ function drawRoundedPill(
 
 function drawTurretHead(
   c: Paint,
+  bot: Drone,
   pose: EnemyPose,
   beacon: string,
   attacking: boolean,
   pulse: number,
 ) {
   c.save();
-  c.scale(pose.facing || 1, 1);
   c.translate(0, -4.5);
   c.fillStyle = "#101920";
   c.beginPath();
-  c.roundRect(-7, -5.5, 13, 9.5, 2.5);
+  c.roundRect(-6.5, -5.5, 13, 9.5, 2.5);
   c.fill();
   c.fillStyle = "#3c4d59";
   c.beginPath();
-  c.roundRect(-5.8, -4.3, 10.6, 7.2, 1.8);
+  c.roundRect(-5.3, -4.3, 10.6, 7.2, 1.8);
   c.fill();
   c.fillStyle = "#b5cbd8";
-  c.fillRect(-4.5, -3.5, 7.5, 1.5);
+  c.fillRect(-4.2, -3.5, 8.4, 1.5);
   c.save();
-  c.rotate(pose.aimAngle);
+  c.rotate(bot.Angle ?? 0);
   c.translate(-pose.recoil * 2.2, 0);
   c.fillStyle = "#101920";
   c.fillRect(2, -2.9, 14, 5.8);
@@ -112,7 +112,7 @@ export function drawOutpostTurret(
   c.strokeStyle = "#8aa0ae";
   c.lineWidth = 1.2;
   c.stroke();
-  drawTurretHead(c, pose, beacon, attacking, pulse);
+  drawTurretHead(c, bot, pose, beacon, attacking, pulse);
   // Status mast beacon (cyan friendly/hold, crimson when firing).
   c.fillStyle = "#101920";
   c.fillRect(-1.2, -13.5, 2.4, 5);
