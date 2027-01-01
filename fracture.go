@@ -60,6 +60,7 @@ func (r *Raid) breakTrees(p Point, radius int) {
 			if t.X < p.X {
 				dir = -1.0
 			}
+			r.emitBlast(Point{t.X, t.Y - float64(t.Height)*.4}, 2, "wood")
 			for j := range 4 {
 				vx := dir*(.35+float64(j)*.26) + float64(j%2*2-1)*.22
 				vy := -.45 - .24*float64(j)
@@ -109,10 +110,11 @@ func (r *Raid) collapseSite(s Site, blast Point, span, h int, owner *Pilot) {
 	if len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{Point{s.X, s.Y - float64(h)*.5}, float64(span + 8)})
 	}
-	if len(r.blasts) < flashLimit {
-		r.serial++
-		r.blasts = append(r.blasts, Blast{Point: Point{s.X, s.Y - float64(h)*.45}, Radius: max(6, span/2), ID: r.serial})
+	mat := "wood"
+	if s.Base {
+		mat = "brick"
 	}
+	r.emitBlast(Point{s.X, s.Y - float64(h)*.45}, max(6, span/2), mat)
 	step := 4
 	if s.Base {
 		step = 5
@@ -140,15 +142,7 @@ func (r *Raid) collapseSite(s Site, blast Point, span, h int, owner *Pilot) {
 func (r *Raid) eject(at Point, radius int) { r.ejectBy(at, radius, nil) }
 
 func (r *Raid) ejectBy(at Point, radius int, owner *Pilot) {
-	count := min(9, max(4, radius))
-	for i := range count {
-		seed := float64((r.serial+i*17)%11) * .045
-		angle := -.22 - float64(i)*(math.Pi-.44)/float64(max(1, count-1)) - seed
-		spd := 1.05 + float64((r.serial+i*7)%5)*.22 + float64(radius)*.04
-		v := Point{math.Cos(angle) * spd, math.Sin(angle)*spd - .28}
-		size := .85 + float64((i+r.serial)%4)*.32
-		r.fragmentBy(at, v, "rock", size, owner)
-	}
+	r.ejectMaterial(at, radius, "rock", owner)
 }
 
 func (r *Raid) dig(p Point) { r.digBy(p, nil) }
@@ -230,16 +224,24 @@ func (r *Raid) island(start cell, seen map[cell]int) []cell {
 func (r *Raid) release(cells []cell) { r.releaseBy(cells, nil) }
 
 func (r *Raid) releaseBy(cells []cell, owner *Pilot) {
+	iceCount := 0
 	for _, c := range cells {
+		if r.substance(c) == frost {
+			iceCount++
+		}
 		r.Rows[c.y][c.x] = '.'
 		r.wake(c.x, c.y-1)
 		if len(r.pines[c.x]) > 0 && c.y > 0 && r.Rows[c.y-1][c.x] == 's' {
 			r.breakTrees(Point{float64(c.x), float64(c.y)}, 0)
 		}
 	}
+	kind := "rock"
+	if iceCount*2 >= len(cells) {
+		kind = "ice"
+	}
 	for i := 0; i < len(cells); i += 55 {
 		c := cells[i]
 		size := max(.7, math.Sqrt(float64(min(55, len(cells)-i)))*.57)
-		r.fragmentBy(Point{float64(c.x) + .5, float64(c.y) + .5}, Point{float64(c.x%7-3) * .07, 0}, "rock", size, owner)
+		r.fragmentBy(Point{float64(c.x) + .5, float64(c.y) + .5}, Point{float64(c.x%7-3) * .07, 0}, kind, size, owner)
 	}
 }

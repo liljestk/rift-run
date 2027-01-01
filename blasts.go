@@ -40,7 +40,7 @@ func (r *Raid) craterBy(at Point, radius int, owner *Pilot) {
 }
 
 func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale float64) {
-	removed := 0
+	var tally materialTally
 	rSq := float64(radius * radius)
 	masonR := radius
 	if structScale > 1 {
@@ -53,26 +53,28 @@ func (r *Raid) craterScaled(at Point, radius int, owner *Pilot, structScale floa
 		dy2 := dy * dy
 		for x := max(0, int(at.X)-masonR); x <= min(r.W-1, int(at.X)+masonR); x++ {
 			dx := float64(x) + .5 - at.X
-			cell := r.Rows[y][x]
-			if cell == '.' {
+			m := r.Rows[y][x]
+			if m == '.' {
 				continue
 			}
 			d2 := dx*dx + dy2
-			if d2 > rSq && (cell != 'b' || d2 > mSq) {
+			if d2 > rSq && (m != 'b' || d2 > mSq) {
 				continue
 			}
-			if cell == '#' {
-				removed++
-			}
+			tally.record(r, x, y, m)
 			r.Rows[y][x] = '.'
 			for i := -wakeR; i <= wakeR; i++ {
 				r.wake(x+i, y-1)
 			}
 		}
 	}
+	mat := dominantBlastMaterial(tally)
+	if tally.total() > 0 {
+		r.stampBlastMaterial(at, mat)
+	}
 	r.fractureScaled(at, radius, owner, structScale)
-	if radius >= 4 && removed >= 6 {
-		r.ejectBy(at, radius, owner)
+	if radius >= 4 && tally.total() >= 6 {
+		r.ejectMaterial(at, radius, mat, owner)
 	}
 	r.biomeBlastHeat(at, radius)
 }

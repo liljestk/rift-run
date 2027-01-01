@@ -146,10 +146,7 @@ func (r *Raid) gateBlockedY(x, y, dy float64) bool {
 func (r *Raid) landGate(g *Gate, dy float64) {
 	if dy > 0 && g.vy > gateImpactSpeed {
 		r.damageGateAt(g, int((g.vy-gateImpactSpeed)*35), true)
-		if len(r.blasts) < flashLimit {
-			r.serial++
-			r.blasts = append(r.blasts, Blast{Point: Point{g.X, g.Y + gateBaseY}, Radius: 3, ID: r.serial})
-		}
+		r.emitBlast(Point{g.X, g.Y + gateBaseY}, 3, "brick")
 	}
 	g.vx *= 0.55
 	g.vy *= -0.18
@@ -270,17 +267,17 @@ func (r *Raid) destroyGate(index int) {
 	if len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{g.Point, 14})
 	}
-	if len(r.blasts) < flashLimit {
-		r.serial++
-		r.blasts = append(r.blasts, Blast{Point: g.Point, Radius: 7, ID: r.serial})
-	}
+	r.emitBlast(g.Point, 7, "metal")
 	for i := range 8 {
 		spread := float64(i) - 3.5
 		kind := "beam"
-		if i%3 == 0 {
+		switch i % 4 {
+		case 0:
 			kind = "slab"
-		} else if i%3 == 1 {
+		case 1:
 			kind = "panel"
+		case 2:
+			kind = "scrap"
 		}
 		r.fragment(Point{g.X + spread*0.6, g.Y - 1}, Point{spread * 0.36, -0.7 - float64(i%3)*0.32}, kind, 1.5+float64(i%2)*0.45)
 	}

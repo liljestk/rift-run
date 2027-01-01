@@ -65,7 +65,6 @@ func spawnDrone(p Point, kind string) Drone {
 func (r *Raid) damageDrone(i, dmg int, source *Pilot) bool {
 	return r.damageDroneDirect(i, dmg, 0, 0, source, true, false)
 }
-
 func (r *Raid) damageDroneImpulse(i, dmg int, ix, iy float64, source *Pilot, awardKill bool) bool {
 	return r.damageDroneDirect(i, dmg, ix, iy, source, awardKill, false)
 }
@@ -132,6 +131,7 @@ func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
 const oreDropSpacing = 1.4
 
 func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot) {
+	hookEnemyWreck(r, pos, kind)
 	if isGuardian(kind) {
 		r.bossWreckKind(pos, kind)
 		return

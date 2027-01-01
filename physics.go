@@ -128,12 +128,12 @@ func (r *Raid) tumble(b *Chunk) bool {
 		if !ground && !r.crush(b, speed) {
 			continue
 		}
-		if ground && (b.Kind == "rock" || b.Kind == "slab") && b.Size >= 2 && speed > 1.3 {
+		if ground && heavyChunk(b.Kind) && b.Size >= 2 && speed > 1.3 {
 			r.craterBy(hit, min(5, int(b.Size)), b.owner)
 			r.shatter(b, hit, speed)
 		}
 		if len(r.blasts) < flashLimit {
-			r.blasts = append(r.blasts, Blast{Point: b.Point, Radius: max(1, int(b.Size)), ID: b.ID})
+			r.blasts = append(r.blasts, Blast{Point: b.Point, Radius: max(1, int(b.Size)), ID: b.ID, Material: b.Kind})
 		}
 		return true
 	}
