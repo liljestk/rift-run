@@ -1,0 +1,229 @@
+/* Active Utility slot & live HUD, Saved Loadouts, and Favorites/Resale controls. */
+#board #gadget-slot:empty,
+#board #loadout-kits:empty,
+#board #inv-manage:empty {
+  display: none;
+}
+
+#board #gadget-slot,
+#board #loadout-kits,
+#board #inv-manage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 0 1em;
+}
+
+#board #gadget-slot label {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+#board #gadget-slot select {
+  color: var(--ink);
+  background: white;
+  border: var(--rim);
+  font:
+    700 1em "Space Grotesk",
+    sans-serif;
+  width: 100%;
+  padding: 0 9px;
+}
+
+#board #gadget-slot .gadget-hint {
+  color: #405465;
+  font:
+    500 0.88em/1.35 "Space Grotesk",
+    sans-serif;
+}
+
+#board #loadout-kits .kit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+#board #loadout-kits .kit-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px;
+  background: #f1fbff;
+  border: var(--rim);
+  border-radius: 12px;
+}
+
+#board #loadout-kits input {
+  position: static;
+  opacity: 1;
+  min-height: 44px;
+  padding: 0 10px;
+  border: var(--rim);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font:
+    700 0.95em "Space Grotesk",
+    sans-serif;
+}
+
+#board #loadout-kits small,
+#board #inv-manage .inv-status {
+  color: #314859;
+  font:
+    500 0.88em/1.35 "Space Grotesk",
+    sans-serif;
+}
+
+#board #loadout-kits .kit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+#board #loadout-kits button:enabled,
+#board #inv-manage button:enabled,
+#board #Gear .gear-actions button:enabled {
+  background: white;
+  color: var(--ink);
+  border: var(--rim);
+}
+
+#board #loadout-kits button:hover:enabled,
+#board #inv-manage button:hover:enabled,
+#board #Gear .gear-actions button:hover:enabled {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+#board #Gear .gear-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+#board #inv-manage .locker-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+#board #inv-manage .locker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #f1fbff;
+  border: var(--rim);
+  border-radius: 10px;
+}
+
+#board #inv-manage .locker-row span {
+  font:
+    700 0.92em "Space Grotesk",
+    sans-serif;
+  color: var(--ink);
+}
+
+#board button.inv-fav[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+#board #bench .bench-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#board #bench .plan-controls {
+  display: flex;
+  gap: 6px;
+}
+
+#board #loadout-kits :focus-visible,
+#board #inv-manage :focus-visible,
+#board #Gear .gear-actions :focus-visible {
+  outline: 3px solid #006183;
+  outline-offset: 2px;
+}
+
+#gadget-hud {
+  display: none;
+}
+
+.live #gadget-hud:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  right: 2%;
+  bottom: 11.5%;
+  z-index: 3;
+  pointer-events: none;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #081a33eb, #142d49d9);
+  border: var(--line);
+  border-left: 3px solid var(--ice);
+  color: #eaf7ff;
+  font:
+    600 12px "IBM Plex Mono",
+    monospace;
+}
+
+.live #gadget-hud kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffffff1f;
+  border: 1px solid #d4f4ff66;
+  color: white;
+}
+
+.live #gadget-hud strong {
+  font:
+    700 12px "Space Grotesk",
+    sans-serif;
+}
+
+.live #gadget-hud span {
+  color: var(--ice);
+}
+
+.live #gadget-hud.armed {
+  border-left-color: #ff5d87;
+  background: linear-gradient(110deg, #351022eb, #4e172bd9);
+}
+
+.live #gadget-hud.armed span {
+  color: #ffbd69;
+}
+
+.live #gadget-hud.locked {
+  border-left-color: #ffb85c;
+  opacity: 0.85;
+}
+
+.live #gadget-hud.locked span {
+  color: #ffcb7d;
+}
+
+.live #gadget-hud.empty {
+  opacity: 0.55;
+}
+
+.touch.live #gadget-hud:not([hidden]) {
+  bottom: auto;
+  top: calc(var(--top) + 52px);
+  right: var(--right);
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  #board #bench .bench-actions {
+    grid-template-columns: 1fr;
+  }
+}

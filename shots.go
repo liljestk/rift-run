@@ -45,13 +45,15 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 	}
 	count := 1
 	spread := .098
-	switch t.Pattern {
-	case 2:
-		count = 2
-		spread = .026
-	case 4:
-		count = 3
-		spread = .115
+	if t.Base < namedStart {
+		switch t.Pattern {
+		case 2:
+			count = 2
+			spread = .026
+		case 4:
+			count = 3
+			spread = .115
+		}
 	}
 	if t.Kind == "hail" {
 		count += 4
@@ -61,12 +63,24 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 		r.spawnShot(p, p.Point, p.Gear, angle, false)
 	}
 }
+func familyFor(t Tool) family {
+	if idx := t.Base - legacy; idx >= 0 && idx < len(families) {
+		return families[idx]
+	}
+	for _, v := range families {
+		if v.Kind == t.Kind {
+			return v
+		}
+	}
+	return families[0]
+}
+
 func (r *Raid) spawnShot(p *Pilot, at Point, id int, angle float64, mini bool) {
 	if len(r.shots) >= shotLimit {
 		return
 	}
 	t := tools[id]
-	v := families[t.Base-legacy]
+	v := familyFor(t)
 	speed, banks := v.Speed, v.Banks
 	if t.Pattern == 1 {
 		banks += 3
@@ -116,11 +130,11 @@ func (r *Raid) advance(s *Shot) bool {
 		return r.advanceHandgun(s)
 	}
 	t := tools[s.Gear]
-	v := families[t.Base-legacy]
+	v := familyFor(t)
 	s.Age++
 	r.steer(s, v)
 	if s.expired(t, v) {
-		r.detonate(s)
+		r.detonateShot(s)
 		return true
 	}
 	steps := math.Max(1, math.Ceil(2*math.Sqrt(s.VX*s.VX+s.VY*s.VY)))
@@ -132,18 +146,29 @@ func (r *Raid) advance(s *Shot) bool {
 				return false
 			}
 			if t.Kind != "borer" || s.Age > 10 {
-				r.detonate(s)
+				r.detonateShot(s)
 				return true
 			}
 			r.digBy(next, s.owner)
 		}
 		s.Point = next
 		if r.touches(s) {
-			r.detonate(s)
+			r.detonateShot(s)
 			return true
 		}
 	}
 	return false
+}
+
+func (r *Raid) detonateShot(s *Shot) {
+	if s.Mini && s.owner != nil {
+		prev := s.owner.feastCount
+		s.owner.feastCount = -1
+		r.detonate(s)
+		s.owner.feastCount = prev
+		return
+	}
+	r.detonate(s)
 }
 
 func (s *Shot) reflect(w World, next Point) {
@@ -158,6 +183,9 @@ func (s *Shot) reflect(w World, next Point) {
 
 func (r *Raid) steer(s *Shot, v family) {
 	if s.Mini {
+		if s.Gear == dinnerBellID {
+			r.homeDrone(s, 18, .22)
+		}
 		if v.Kind != "prism" {
 			s.VY += .044
 		}
@@ -180,18 +208,22 @@ func (r *Raid) steer(s *Shot, v family) {
 			s.seek(s.owner.Point, .38)
 		}
 	case "swarm":
-		closestSq := 22. * 22.
-		var target Point
-		r.forEachDroneX(s.X-22, s.X+22, func(_ int, d *Drone) bool {
-			if distSq := d.distSq(s.Point); distSq < closestSq {
-				closestSq = distSq
-				target = d.Point
-			}
-			return true
-		})
-		if closestSq < 22.*22. {
-			s.seek(target, .28)
+		r.homeDrone(s, 22, .28)
+	}
+}
+
+func (r *Raid) homeDrone(s *Shot, reach, pull float64) {
+	closestSq := reach * reach
+	var target Point
+	r.forEachDroneX(s.X-reach, s.X+reach, func(_ int, d *Drone) bool {
+		if distSq := d.distSq(s.Point); distSq < closestSq {
+			closestSq = distSq
+			target = d.Point
 		}
+		return true
+	})
+	if closestSq < reach*reach {
+		s.seek(target, pull)
 	}
 }
 
