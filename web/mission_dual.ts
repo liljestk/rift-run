@@ -34,6 +34,13 @@ export function m3MapHooks(f: Frame, offline: boolean): MapHooks {
   };
 }
 
+export function isVaultHidden(
+  c: Frame["Contracts"][number] | undefined,
+  vault: boolean,
+): boolean {
+  return vault && Boolean(c?.Fallback || c?.TierTag);
+}
+
 export function syncSecondMission(
   f: Frame,
   choice: { Mode: number; Mission: number; SecondMission: number },
@@ -58,7 +65,7 @@ export function syncSecondMission(
   const second = f.Contracts[choice.SecondMission - 1];
   if (
     choice.SecondMission - 1 === choice.Mission ||
-    (vault && second?.Fallback) ||
+    isVaultHidden(second, vault) ||
     Boolean(contractStandingLock(second, standing, real, vault))
   ) {
     choice.SecondMission = 0;
@@ -70,7 +77,7 @@ export function syncSecondMission(
   f.Contracts.forEach((c, i) => {
     if (
       i === choice.Mission ||
-      (vault && c.Fallback) ||
+      isVaultHidden(c, vault) ||
       Boolean(contractStandingLock(c, standing, real, vault))
     ) {
       return;
@@ -103,7 +110,7 @@ export function secondMissionField(
   const target = latest?.Contracts?.[SecondMission - 1];
   const vault = Mode === 1;
   const standing = latest?.Career?.Standing ?? 0;
-  const vaultFallback = vault && Boolean(target?.Fallback);
+  const vaultFallback = isVaultHidden(target, vault);
   const locked = Boolean(
     contractStandingLock(target, standing, Rules === 1, vault),
   );

@@ -1,6 +1,6 @@
 import { usingHook } from "./loadout";
 import { renderRigStats } from "./loadout_rig";
-import { m3MapHooks, syncSecondMission } from "./mission_dual";
+import { isVaultHidden, m3MapHooks, syncSecondMission } from "./mission_dual";
 import { renderMissionMap } from "./mission_map";
 import { rankCard, rank } from "./rank";
 import { contractStandingLock } from "./standing_calc";
@@ -17,8 +17,11 @@ type Choices = typeof selection;
 let prior: { mission: number; backup: number } | undefined;
 export function changeWorld(f: Frame, choice: Choices) {
   const task = f.Contracts[choice.Mission];
-  if (choice.Mode === 1 && task.Fallback) {
-    const backup = f.Contracts.findIndex((c) => c.Objective === task.Fallback);
+  if (choice.Mode === 1 && isVaultHidden(task, true)) {
+    const idx = task.Fallback
+      ? f.Contracts.findIndex((c) => c.Objective === task.Fallback)
+      : 0;
+    const backup = idx >= 0 ? idx : 0;
     prior = { mission: choice.Mission, backup };
     choice.Mission = backup;
   } else if (choice.Mode === 0 && prior) {
@@ -46,7 +49,10 @@ function availableJobs(f: Frame, choice: Choices, real: boolean) {
   const vault = choice.Mode === 1;
   const standing = f.Career?.Standing ?? 0;
   const cur = f.Contracts[choice.Mission];
-  if (contractStandingLock(cur, standing, real, vault)) {
+  if (
+    contractStandingLock(cur, standing, real, vault) ||
+    isVaultHidden(cur, vault)
+  ) {
     choice.Mission = 0;
   }
   document
@@ -55,7 +61,7 @@ function availableJobs(f: Frame, choice: Choices, real: boolean) {
       const c = f.Contracts[i];
       const input = row.querySelector("input")!;
       const lock = contractStandingLock(c, standing, real, vault);
-      const hidden = vault && !!c.Fallback;
+      const hidden = isVaultHidden(c, vault);
       row.hidden = hidden;
       row.dataset.locked = lock ? "yes" : "";
       input.disabled = hidden || Boolean(lock);
