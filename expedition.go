@@ -21,11 +21,14 @@ const (
 var hookApplyJournal = func(*Profile, reservation, outcome) {}
 
 type reservation struct {
-	Real    bool
-	Gear    int
-	Armor   outfit
-	Grapple bool
-	Gadget  int `json:",omitempty"`
+	Real       bool
+	Gear       int
+	Armor      outfit
+	Grapple    bool
+	Gadget     int      `json:",omitempty"`
+	Headlamp   bool     `json:",omitempty"`
+	DeployBelt [3]uint8 `json:",omitempty"`
+	DeployAmmo [4]uint8 `json:",omitempty"`
 }
 
 type outcome struct {
@@ -77,7 +80,7 @@ func (p *Profile) checkoutUtilities(items reservation) error {
 		}
 		p.Career.Gadgets[items.Gadget-1]--
 	}
-	return nil
+	return checkoutM2Loadout(p, items.Headlamp, items.DeployBelt, items.DeployAmmo)
 }
 
 func (l *ledger) begin(key, id string, expected Profile, items reservation) (Profile, error) {
@@ -141,6 +144,7 @@ func (p *Profile) apply(items reservation, result outcome) RunReport {
 			if items.Gadget > 0 && items.Gadget <= gadgetSlots {
 				p.Career.Gadgets[items.Gadget-1]++
 			}
+			refundM2Loadout(p, items.Headlamp, items.DeployBelt, items.DeployAmmo)
 		}
 	case rep.Cause == "disconnect":
 		// Voluntary disconnect forfeits the loadout and grants no XP.

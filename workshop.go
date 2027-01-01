@@ -25,8 +25,17 @@ func (in Input) validWorkshop() bool {
 		return workshop.Supply[in.Target] > 0
 	case "build", "research":
 		return workshop.Recipes[in.Target].Level > 0
+	case "clear_overflow", "sell_overflow":
+		return validOverflowWork(in)
 	}
 	return false
+}
+
+func validOverflowWork(in Input) bool {
+	if in.Work == "clear_overflow" {
+		return in.Target == ""
+	}
+	return in.Target == "all" || validOverflowSlot(in.Target)
 }
 
 func validSellTarget(t string) bool {
@@ -103,6 +112,10 @@ func (p *Profile) craft(in Input) bool {
 		return true
 	case "research":
 		return p.researchProject(in.Target)
+	case "clear_overflow":
+		return clearOverflow(p)
+	case "sell_overflow":
+		return sellOverflow(p, in.Target)
 	default:
 		return c.eligible(in.Target) && p.build(workshop.Recipes[in.Target])
 	}

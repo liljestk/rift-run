@@ -179,7 +179,7 @@ func (ps *packState) mergePackStack(item packItem, stackMax int) int {
 		if cur.DefID != item.DefID || cur.Category != item.Category || cur.ToolID != 0 || cur.ArmorID != 0 {
 			continue
 		}
-		if cur.Mods != item.Mods || cur.Lining != item.Lining || cur.Qty >= stackMax {
+		if cur.Mods != item.Mods || cur.Lining != item.Lining || cur.Qty >= stackMax || item.Loaded > 0 {
 			continue
 		}
 		take := min(rem, stackMax-cur.Qty)

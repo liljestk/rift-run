@@ -55,13 +55,18 @@ func (p *Pilot) charge(t Tool) bool {
 	if mag.Wait > 0 {
 		mag.Wait--
 		if mag.Wait == 0 {
-			count := min(t.Clip-mag.Loaded, mag.Reserve)
+			need := t.Clip - mag.Loaded
+			if p.permit != nil && need > mag.Reserve {
+				mag.Reserve += hookConsumePackAmmo(p, toolCaliber(p.Gear), need-mag.Reserve)
+			}
+			count := min(need, mag.Reserve)
 			mag.Loaded += count
 			mag.Reserve -= count
 		}
 		return false
 	}
-	if (mag.Loaded == 0 || p.input.Reload) && mag.Reserve > 0 && mag.Loaded < t.Clip {
+	canReload := mag.Reserve > 0 || (p.permit != nil && hasPackAmmo(p, toolCaliber(p.Gear)))
+	if (mag.Loaded == 0 || p.input.Reload) && canReload && mag.Loaded < t.Clip {
 		mag.Wait = p.reloadTicks(t.Reload)
 		return false
 	}
@@ -72,7 +77,7 @@ func (p *Pilot) selectLoadedSlot() {
 	p.selectSlot()
 	if p.input.Assist && p.Slot > 0 && tools[p.Gear].Clip > 0 {
 		m := p.Ammo[p.Slot-1]
-		if m.Loaded+m.Reserve == 0 {
+		if m.Loaded+m.Reserve == 0 && !(p.permit != nil && hasPackAmmo(p, toolCaliber(p.Gear))) {
 			p.Slot, p.Gear = 0, p.Backup
 		}
 	}

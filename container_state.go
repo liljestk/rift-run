@@ -28,7 +28,11 @@ func (r *Raid) equipPackWeapon(p *Pilot, packSlot int, item packItem) bool {
 	if item.HasAmmo {
 		mag = Magazine{Loaded: max(0, item.Loaded), Reserve: max(0, item.Reserve)}
 	}
-	if len(p.Bag) < bagLimit {
+	maxBag := bagLimit
+	if r.Real && r.SectorID != "" && ps.Capacity > 0 {
+		maxBag = 1
+	}
+	if len(p.Bag) < maxBag {
 		if _, ok := ps.removeSlot(packSlot); !ok {
 			return false
 		}
@@ -135,6 +139,7 @@ func stepM2Pilot(r *Raid, p *Pilot, from Point, hpBefore, firedBefore int) {
 		handleLootAction(r, p, in)
 	}
 	stepStow(p, from, hpBefore, firedBefore)
+	stepConsumables(r, p, from, hpBefore, firedBefore)
 }
 
 func stepStow(p *Pilot, from Point, hpBefore, firedBefore int) {
@@ -168,6 +173,14 @@ func dropPilotPack(r *Raid, p *Pilot) {
 	}
 	dropped, keptSecure := p.pilotM2.pack.dropOnDeath()
 	p.pilotM2.pack.Secure = keptSecure
+	if p.copies != nil {
+		for i := range dropped {
+			if dropped[i].ToolID > 0 && dropped[i].ref.Token != "" {
+				p.copies.retired = append(p.copies.retired, itemMove{dropped[i].ref, "weapon", dropped[i].ToolID, "dropped"})
+				dropped[i].ref = copyRef{dropped[i].ref.Token, "drop/" + p.copies.run}
+			}
+		}
+	}
 	if len(dropped) == 0 || len(r.containers) >= maxContainers {
 		return
 	}

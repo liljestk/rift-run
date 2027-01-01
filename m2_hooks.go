@@ -37,7 +37,13 @@ type raidM2 struct {
 }
 
 type pilotM2 struct {
-	pack packState
+	pack          packState
+	lastBelt      int
+	lastUseGadget bool
+	lastHeadlamp  bool
+	medSlot       int
+	medHP         int
+	scanCool      int
 }
 
 var (

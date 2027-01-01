@@ -161,6 +161,10 @@ func isRealSalvageCrate(real bool, c Cache) bool {
 	return real && !c.Drop && c.Armor == 0 && c.Gadget == 0 && (c.Parts != (parts{}) || c.Amber > 0)
 }
 
+func (r *Raid) shouldPackWeapon(p *Pilot) bool {
+	return r.Real && r.SectorID != "" && p.pilotM2.pack.Capacity > 0 && len(p.Bag) >= 1
+}
+
 func (r *Raid) takeCacheGear(p *Pilot, c Cache) bool {
 	if c.Armor > 0 && !p.recoverPlate(c) {
 		return false
@@ -173,6 +177,9 @@ func (r *Raid) takeCacheGear(p *Pilot, c Cache) bool {
 			p.Finds++
 		}
 		return true
+	}
+	if r.shouldPackWeapon(p) {
+		return storeFieldWeaponInPack(r, p, c)
 	}
 	if p.packSize() >= bagLimit {
 		return false

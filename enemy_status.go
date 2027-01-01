@@ -41,6 +41,9 @@ func (r *Raid) sightReach(b *Drone, p *Pilot, base float64) float64 {
 	}
 	if !b.Neutral {
 		reach *= r.darknessSightScale(p)
+		if r.inSmokeCloud(p.Point) {
+			reach *= smokeSightScale
+		}
 	}
 	if r.weather.Condition == "blizzard" && r.surfaceExposed(b.Point) {
 		if p.Cores > 0 {

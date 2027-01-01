@@ -12,8 +12,11 @@ type RunReport struct {
 	Parts         parts
 	PackedArmor   []int
 	Real, Grapple bool
-	Gadget        int `json:",omitempty"`
-	GadgetCharges int `json:",omitempty"`
+	Headlamp      bool       `json:",omitempty"`
+	PackLoot      []packItem `json:",omitempty"`
+	SecureLoot    []packItem `json:",omitempty"`
+	Gadget        int        `json:",omitempty"`
+	GadgetCharges int        `json:",omitempty"`
 	StartLevel    int
 	XP            int
 	Outcome       string
@@ -79,6 +82,9 @@ func recordExtract(p *Pilot) {
 	rep.PackedArmor = slices.Clone(p.PackedArmor)
 	rep.Weapons = slices.Clone(p.Bag)
 	rep.Claim = p.winningCase()
+	if p.permit != nil {
+		rep.PackLoot, rep.SecureLoot, rep.Headlamp = collectExtractPackLoot(p)
+	}
 	p.Report = &rep
 }
 
@@ -100,9 +106,13 @@ func (r *Raid) recordLoss(p *Pilot, cause string) {
 			lostArmor[i] = id
 		}
 	}
+	var secureLoot []packItem
+	if p.permit != nil && len(p.pilotM2.pack.Secure) > 0 {
+		secureLoot = slices.Clone(p.pilotM2.pack.Secure)
+	}
 	p.Report = &RunReport{
 		Broken:      slices.Clone(p.broken),
-		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple,
+		fieldRecord: p.fieldReceipt(), Real: p.permit != nil, Grapple: p.Grapple, SecureLoot: secureLoot,
 		Gadget: p.Gadget, GadgetCharges: p.GadgetCharges, Parts: p.Parts, PackedArmor: slices.Clone(p.PackedArmor),
 		Outcome:    "lost",
 		Cause:      cause,

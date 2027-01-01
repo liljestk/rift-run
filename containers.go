@@ -151,6 +151,9 @@ func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 		return false
 	}
 	item := c.Items[slot]
+	if item.ToolID > 0 && item.ref.Token == "" {
+		item.ref = r.newCopy()
+	}
 	added, ok := p.pilotM2.pack.addItem(item)
 	if !ok {
 		return false

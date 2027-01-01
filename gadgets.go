@@ -80,14 +80,18 @@ func useMedicalInjector(p *Pilot) int {
 	return injectorCooldown
 }
 
-func (r *Raid) useSurveyPulse(p *Pilot) int {
-	p.scanUntil = surveyDuration
+func (r *Raid) revealNearbyHatches(at Point) {
 	for i := range r.exits {
 		g := &r.exits[i]
-		if g.Kind == maintenanceExit && g.hidden && p.distance(g.Point) <= surveyScanRadius {
+		if g.Kind == maintenanceExit && g.hidden && at.distance(g.Point) <= surveyScanRadius {
 			g.hidden = false
 		}
 	}
+}
+
+func (r *Raid) useSurveyPulse(p *Pilot) int {
+	p.scanUntil = surveyDuration
+	r.revealNearbyHatches(p.Point)
 	consumeGadgetCharge(p)
 	return surveyCooldown
 }

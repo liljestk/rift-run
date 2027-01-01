@@ -40,7 +40,12 @@ func (p *Pilot) equipStarter(in Input, profile Profile) {
 	}
 	p.Gear = p.Backup
 	if physicalWeapon(in.Gear) && p.canUse(weaponKey(in.Gear)) && profile.Stash[in.Gear] > 0 {
-		p.pack(in.Gear, nil)
+		if in.Real && tools[in.Gear].Clip > 0 && hasDeployAmmoFor(in, profile.Career, in.Gear) {
+			mag := Magazine{Loaded: tools[in.Gear].Clip, Reserve: 0}
+			p.pack(in.Gear, &mag)
+		} else {
+			p.pack(in.Gear, nil)
+		}
 	}
 }
 

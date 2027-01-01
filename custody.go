@@ -136,5 +136,10 @@ func (p *Pilot) transfers() []itemMove {
 	if p.Gadget > 0 && p.GadgetCharges > 0 && b.gadget.Token != "" {
 		out = append(out, itemMove{b.gadget, "gadget", p.Gadget, "banked"})
 	}
+	for _, item := range p.pilotM2.pack.Items {
+		if item.ToolID > 0 && item.ref.Token != "" {
+			out = append(out, itemMove{item.ref, "weapon", item.ToolID, "banked"})
+		}
+	}
 	return out
 }
