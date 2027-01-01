@@ -140,19 +140,21 @@ function renderPaperDoll(f: Frame, host: HTMLElement, redraw: () => void) {
     el("span", "pd-sub", "REAL EXPEDITION"),
   );
   const grid = el("div", "pd-stats");
+  const mk = (t: number) =>
+    `Mk ${["I", "II", "III", "IV"][Math.max(1, Math.min(4, t)) - 1]}`;
   const secUnit = s.secureSlots === 1 ? "slot" : "slots";
   const boxUnit = s.ammoBoxes === 1 ? "box" : "boxes";
   grid.append(
     statTile("HP / ARMOR", `${s.hp} / ${s.armor}`),
     statTile(
       "PACK",
-      `Mk ${s.packTier} · ${s.packSlots} slots`,
+      `Pack ${mk(s.packTier)} · ${s.packSlots} slots`,
       "SAFE ON DEATH",
     ),
     statTile("CUTTER", s.maxDigTier, "SAFE ON DEATH"),
     statTile(
       "SECURE",
-      `Mk ${s.secureTier} · ${s.secureSlots} ${secUnit}`,
+      `Secure Case ${mk(s.secureTier)} · ${s.secureSlots} ${secUnit}`,
       "SAFE ON DEATH",
     ),
     statTile("CAVE LIGHT", s.caveLight),

@@ -4,6 +4,7 @@ import {
   buildStashEntries,
   countStashUsed,
   filterStashEntries,
+  tryLoadBeltSlot,
   type DeploySelection,
   type StashCategory,
   type StashEntry,
@@ -77,13 +78,16 @@ function equipPackItem(f: Frame, e: StashEntry, ctx: StashCtx) {
     return;
   }
   if (e.equipKind === "belt" && e.equipId) {
-    const slot = st.deployBelt.indexOf(0);
-    if (slot < 0) {
-      stashNotice = "Belt full (clear slot 5–7)";
+    const res = tryLoadBeltSlot(st.deployBelt, f.Career?.BeltStock, e.equipId);
+    if (!res.ok) {
+      stashNotice =
+        res.reason === "full"
+          ? "Belt full (clear slot 5–7)"
+          : `No spare ${e.name} in stash`;
       return;
     }
-    st.deployBelt[slot] = e.equipId;
-    stashNotice = `Loaded ${e.name} into slot ${5 + slot}`;
+    st.deployBelt[res.slot] = e.equipId;
+    stashNotice = `Loaded ${e.name} into slot ${5 + res.slot}`;
     return;
   }
   if (e.equipKind === "ammo" && e.equipId !== undefined) {

@@ -18,6 +18,7 @@ import {
   countOverflowItems,
   countStashUsed,
   filterStashEntries,
+  tryLoadBeltSlot,
 } from "../web/loadout_calc.ts";
 
 const sampleCatalog = {
@@ -675,5 +676,28 @@ test("countStashUsed matches server stacked slot accounting and clampDeployState
     headlamp: false,
     deployBelt: [1, 0, 0],
     deployAmmo: [2, 0, 4, 0],
+  });
+});
+
+test("tryLoadBeltSlot enforces remaining BeltStock before assigning a belt slot", () => {
+  const stock = [1, 2, 0, 0, 0];
+  assert.deepEqual(tryLoadBeltSlot([0, 0, 0], stock, 1), { ok: true, slot: 0 });
+  assert.deepEqual(tryLoadBeltSlot([1, 0, 0], stock, 1), {
+    ok: false,
+    reason: "empty",
+  });
+  assert.deepEqual(tryLoadBeltSlot([1, 0, 0], stock, 2), { ok: true, slot: 1 });
+  assert.deepEqual(tryLoadBeltSlot([1, 2, 0], stock, 2), { ok: true, slot: 2 });
+  assert.deepEqual(tryLoadBeltSlot([1, 2, 2], stock, 2), {
+    ok: false,
+    reason: "full",
+  });
+  assert.deepEqual(tryLoadBeltSlot([0, 0, 0], stock, 0), {
+    ok: false,
+    reason: "empty",
+  });
+  assert.deepEqual(tryLoadBeltSlot([0, 0, 0], stock, 3), {
+    ok: false,
+    reason: "empty",
   });
 });

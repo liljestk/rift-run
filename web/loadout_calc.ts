@@ -1,5 +1,5 @@
 // Pure Node-testable Paper-Doll stat math, Armory Stash builder, and Overflow helpers.
-import type { LootCatalog, PackItem } from "./catalog";
+import type { LootCatalog } from "./catalog";
 import type { Career } from "./rank";
 import type { Frame } from "./scene";
 
@@ -49,20 +49,11 @@ export type DeploySelection = {
   deployAmmo: [number, number, number, number];
 };
 
-type PilotOpts = {
-  gear: number;
-  armor: number[];
-  suit: number;
-  headlamp: boolean;
-  belt: number[];
-  ammo: number[];
-};
-
 export const packCapacityFor = (t = 1) =>
   t >= 4 ? 20 : t === 3 ? 17 : t === 2 ? 14 : 10;
 export const secureCapacityFor = (t = 1) => (t >= 2 ? 2 : 1);
 export const stashCapFor = (lv = 1) =>
-  lv >= 5 ? 180 : lv === 4 ? 130 : lv === 3 ? 95 : lv === 2 ? 65 : 40;
+  [40, 65, 95, 130, 180][Math.max(1, Math.min(5, lv)) - 1];
 export const cutterDigTierLabel = (t = 1) =>
   t >= 3
     ? "Mk III · Tier 3 + Vault Seal"
@@ -72,7 +63,17 @@ export const cutterDigTierLabel = (t = 1) =>
 export const caveLightLabel = (lamp: boolean) =>
   lamp ? "Headlamp (1.45× Cone + Scan)" : "Standard Suit Light (1.0×)";
 
-export function computePilotStats(f: Frame, opts: PilotOpts) {
+export function computePilotStats(
+  f: Frame,
+  opts: {
+    gear: number;
+    armor: number[];
+    suit: number;
+    headlamp: boolean;
+    belt: number[];
+    ammo: number[];
+  },
+) {
   const packTier = Math.max(1, f.Career?.PackTier ?? 1);
   const secureTier = Math.max(1, f.Career?.SecureTier ?? 1);
   const cutterTier = Math.max(1, f.Career?.CutterTier ?? 1);
@@ -115,20 +116,18 @@ export function countStashUsed(f: Frame): { used: number; cap: number } {
     (s, q, id) => (id >= 2 && id !== f.RealStarter ? s + Math.max(0, q) : s),
     0,
   );
-  const tools = Math.max(0, c?.Headlamps ?? 0) + Math.max(0, c?.Hooks ?? 0);
-  const mats = bankSlots(f.Loot, MAT_ORDER, c?.MatBank, 40);
-  const cons = bankSlots(f.Loot, CONSUMABLE_ORDER, c?.BeltStock, 12);
-  const ammo = bankSlots(f.Loot, AMMO_DEFS, c?.AmmoStock, 20);
-  const used =
-    weapons +
-    sumPos(f.Locker) +
-    sumPos(c?.Gadgets) +
-    tools +
-    Math.max(0, c?.Keycards ?? 0) +
-    mats +
-    cons +
-    ammo;
-  return { used, cap: stashCapFor(1) };
+  const units = [
+    ...(f.Locker ?? []),
+    ...(c?.Gadgets ?? []),
+    c?.Headlamps ?? 0,
+    c?.Hooks ?? 0,
+    c?.Keycards ?? 0,
+  ];
+  const bank =
+    bankSlots(f.Loot, MAT_ORDER, c?.MatBank, 40) +
+    bankSlots(f.Loot, CONSUMABLE_ORDER, c?.BeltStock, 12) +
+    bankSlots(f.Loot, AMMO_DEFS, c?.AmmoStock, 20);
+  return { used: weapons + sumPos(units) + bank, cap: stashCapFor(1) };
 }
 
 type Group = [
@@ -193,15 +192,16 @@ function addGroup(
   });
 }
 
-function addGear(out: StashEntry[], f: Frame) {
-  (f.Stash ?? []).forEach((qty, id) => {
+function pushEquip(out: StashEntry[], f: Frame) {
+  const add = (e: StashEntry) => out.push(e);
+  (f.Stash ?? []).forEach((q, id) => {
     const t = f.Tools?.[id];
-    if (id >= 2 && id !== f.RealStarter && qty > 0 && t) {
-      out.push({
+    if (id >= 2 && id !== f.RealStarter && q > 0 && t) {
+      add({
         id: `w${id}`,
         name: t.Name,
         category: "weapon",
-        qty,
+        qty: q,
         detail: t.Detail,
         badge: t.Grade,
         color: t.Color,
@@ -210,14 +210,14 @@ function addGear(out: StashEntry[], f: Frame) {
       });
     }
   });
-  (f.Locker ?? []).forEach((qty, i) => {
+  (f.Locker ?? []).forEach((q, i) => {
     const a = f.ArmorShop?.[i];
-    if (qty > 0 && a) {
-      out.push({
+    if (q > 0 && a) {
+      add({
         id: `a${i + 1}`,
         name: `${a.Grade} ${a.Name}`,
         category: "armor",
-        qty,
+        qty: q,
         detail: `+${a.Strength} armor`,
         badge: a.Grade,
         color: a.Color,
@@ -231,49 +231,58 @@ function addGear(out: StashEntry[], f: Frame) {
 export function buildStashEntries(f: Frame): StashEntry[] {
   const c = f.Career;
   const out: StashEntry[] = [];
-  addGear(out, f);
-  addGroup(out, f.Loot, GROUPS.lamp, [c?.Headlamps ?? 0]);
-  addGroup(out, f.Loot, GROUPS.hook, [c?.Hooks ?? 0]);
-  addGroup(out, f.Loot, GROUPS.key, [c?.Keycards ?? 0]);
-  addGroup(out, f.Loot, GROUPS.belt, c?.BeltStock);
-  addGroup(out, f.Loot, GROUPS.ammo, c?.AmmoStock);
-  addGroup(out, f.Loot, GROUPS.mat, c?.MatBank);
-  addGroup(out, f.Loot, GROUPS.sch, c?.SchematicMask ?? 0);
-  addGroup(out, f.Loot, GROUPS.rel, c?.RelicMask ?? 0);
+  pushEquip(out, f);
+  const srcs: [Group, number[] | number | undefined][] = [
+    [GROUPS.lamp, [c?.Headlamps ?? 0]],
+    [GROUPS.hook, [c?.Hooks ?? 0]],
+    [GROUPS.key, [c?.Keycards ?? 0]],
+    [GROUPS.belt, c?.BeltStock],
+    [GROUPS.ammo, c?.AmmoStock],
+    [GROUPS.mat, c?.MatBank],
+    [GROUPS.sch, c?.SchematicMask ?? 0],
+    [GROUPS.rel, c?.RelicMask ?? 0],
+  ];
+  srcs.forEach(([g, v]) => addGroup(out, f.Loot, g, v));
   return out;
 }
 
-export const filterStashEntries = (
-  entries: StashEntry[],
-  category: StashCategory,
-) =>
-  category === "all" ? entries : entries.filter((e) => e.category === category);
+export const filterStashEntries = (es: StashEntry[], cat: StashCategory) =>
+  cat === "all" ? es : es.filter((e) => e.category === cat);
 
 export function countOverflowItems(career?: Career) {
-  const items: { slot: number; item: PackItem }[] = [];
-  (career?.Overflow ?? []).forEach((item, slot) => {
-    if (item && item.Qty > 0) {
-      items.push({ slot, item });
-    }
-  });
+  const items = (career?.Overflow ?? [])
+    .map((item, slot) => ({ slot, item }))
+    .filter(({ item }) => item && item.Qty > 0);
   return { count: items.length, items };
+}
+
+export function tryLoadBeltSlot(
+  belt: [number, number, number],
+  stock: number[] | undefined,
+  code: number,
+): { ok: true; slot: number } | { ok: false; reason: "empty" | "full" } {
+  const slot = belt.indexOf(0);
+  if (slot < 0) {
+    return { ok: false, reason: "full" };
+  }
+  const owned = Math.max(0, stock?.[code - 1] ?? 0);
+  const used = belt.filter((c) => c === code).length;
+  if (code < 1 || code > CONSUMABLE_ORDER.length || used >= owned) {
+    return { ok: false, reason: "empty" };
+  }
+  return { ok: true, slot };
 }
 
 export function clampDeployState(
   career: Career | undefined,
   state: DeploySelection,
 ): DeploySelection {
-  const rem = (career?.BeltStock ?? []).map((n) => Math.max(0, n));
-  const deployBelt = [0, 1, 2].map((s) => {
-    const code = state.deployBelt[s] ?? 0;
-    const valid =
-      code >= 1 && code <= CONSUMABLE_ORDER.length && (rem[code - 1] ?? 0) > 0;
-    if (valid) {
-      rem[code - 1] -= 1;
-      return code;
+  const deployBelt: [number, number, number] = [0, 0, 0];
+  state.deployBelt.forEach((code, s) => {
+    if (tryLoadBeltSlot(deployBelt, career?.BeltStock, code).ok) {
+      deployBelt[s] = code;
     }
-    return 0;
-  }) as [number, number, number];
+  });
   const deployAmmo = [0, 1, 2, 3].map((cal) =>
     Math.min(
       4,
