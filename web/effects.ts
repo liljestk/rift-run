@@ -1,15 +1,17 @@
 ﻿// Short-lived visual events in world pixels. Never modify gameplay or collision state.
 import { scale, camWidth, camHeight } from "./art";
+import { beamStyle, impactChips, type BeamStyle } from "./beam_fx";
 import { biomeAt, type BiomeID } from "./biomes";
 import { flurries } from "./weather";
 import { reducedFlashes } from "./settings";
 import type { Frame, Point } from "./scene";
+
 type Paint = CanvasRenderingContext2D;
 const maxParticles = 420;
 const maxFlashes = 24;
 const gravity = 410;
-const lifetimeMs = 180;
-type Flash = { x: number; y: number; time: number; hit: boolean };
+const lifetimeMs = 155;
+type Flash = { x: number; y: number; at: number; hit: boolean; st: BeamStyle };
 type Particle = {
   x: number;
   y: number;
@@ -19,9 +21,10 @@ type Particle = {
   life: number;
   kind: number;
   size: number;
+  fill: string;
 };
+type Pool = { particles: Particle[]; flashes: Flash[] };
 
-// Prebaked radial sprites replace per-call gradients. Bounded: the whole cache resets past spriteLimit colors.
 const spriteSize = 64;
 const spriteLimit = 32;
 const glowSprites = new Map<string, HTMLCanvasElement>();
@@ -44,31 +47,29 @@ export function radialSprite(stops: [number, string][]) {
 }
 
 function glowFor(color: string) {
-  let sprite = glowSprites.get(color);
-  if (!sprite) {
-    if (glowSprites.size >= spriteLimit) {
-      glowSprites.clear();
-    }
-    sprite = radialSprite([
-      [0, color],
-      [0.28, color + "75"],
-      [1, color + "00"],
-    ]);
-    glowSprites.set(color, sprite);
+  let s = glowSprites.get(color);
+  if (s) {
+    return s;
   }
-  return sprite;
+  if (glowSprites.size >= spriteLimit) {
+    glowSprites.clear();
+  }
+  s = radialSprite([
+    [0, color],
+    [0.28, color + "75"],
+    [1, color + "00"],
+  ]);
+  glowSprites.set(color, s);
+  return s;
 }
 
 let smokeSprite: HTMLCanvasElement | undefined;
-
-function smoke() {
-  smokeSprite ??= radialSprite([
+const smoke = () =>
+  (smokeSprite ??= radialSprite([
     [0, "#282a2cd1"],
     [0.52, "#494a49a0"],
     [1, "#706d6300"],
-  ]);
-  return smokeSprite;
-}
+  ]));
 
 export function light(
   c: Paint,
@@ -85,19 +86,20 @@ export function light(
   c.restore();
 }
 
-function burst(x: number, y: number, i: number): Particle {
-  const angle = Math.random() * Math.PI * 2;
-  const speed = 45 + Math.random() * 152;
-  const smoke = i % 5 === 0;
+function burst(pt: Point, i: number, chips: string[], spark: string): Particle {
+  const a = Math.random() * Math.PI * 2;
+  const v = 42 + Math.random() * 140;
+  const kind = i % 5 === 0 ? 0 : i % 3 === 0 ? 1 : 2;
   return {
-    x,
-    y,
-    vx: smoke ? Math.random() * 24 - 5 : Math.cos(angle) * speed,
-    vy: smoke ? -18 - Math.random() * 26 : Math.sin(angle) * speed - 62,
+    x: pt.X,
+    y: pt.Y,
+    vx: kind ? Math.cos(a) * v : Math.random() * 22 - 5,
+    vy: kind ? Math.sin(a) * v - 56 : -16 - Math.random() * 24,
     age: 0,
-    life: smoke ? 0.7 + Math.random() * 0.55 : 0.22 + Math.random() * 0.5,
-    kind: smoke ? 0 : i % 3 === 0 ? 1 : 2,
-    size: 1 + Math.random() * 3,
+    life: kind ? 0.2 + Math.random() * 0.42 : 0.62 + Math.random() * 0.45,
+    kind,
+    size: 1 + Math.random() * 2.4,
+    fill: kind === 1 ? spark : chips[i % 3],
   };
 }
 
@@ -118,112 +120,118 @@ function advance(p: Particle, dt: number, f: Frame) {
 }
 
 function fragment(c: Paint, p: Particle) {
-  const fade = 1 - p.age / p.life;
-  c.globalAlpha = fade;
+  c.globalAlpha = 1 - p.age / p.life;
   if (p.kind === 0) {
-    const r = p.size * 2 + p.age * 17;
+    const r = p.size * 1.9 + p.age * 15;
     c.drawImage(smoke(), p.x - r, p.y - r, 2 * r, 2 * r);
   } else if (p.kind === 1) {
-    c.strokeStyle = "#ffbd58";
+    c.strokeStyle = p.fill;
     c.beginPath();
     c.moveTo(p.x, p.y);
-    c.lineTo(p.x - p.vx * 0.046, p.y - p.vy * 0.046);
+    c.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
     c.stroke();
-    c.fillStyle = "#fff6c1";
-    c.fillRect(p.x, p.y, 2, 2);
+    c.fillStyle = "#ffffff";
+    c.fillRect(p.x, p.y, 1.8, 1.8);
   } else {
-    c.fillStyle = p.size < 2 ? "#f3f8ff" : "#282a2b";
-    c.fillRect(p.x, p.y, p.size, p.size * 0.76);
+    c.fillStyle = p.fill;
+    c.fillRect(p.x, p.y, p.size, p.size * 0.78);
   }
 }
 
 function flash(c: Paint, v: Flash, now: number) {
   const quiet = reducedFlashes();
-  const strength = (1 - (now - v.time) / lifetimeMs) * (quiet ? 0.25 : 1);
-  const radius = v.hit ? (quiet ? 48 : 108) : 24;
-  light(c, v.x, v.y, radius, "#ff6616", strength * 0.87);
-  light(c, v.x, v.y, radius * 0.37, "#ffcf6a", strength);
+  const s = (1 - (now - v.at) / lifetimeMs) * (quiet ? 0.25 : 1);
+  const r = v.hit ? v.st.flashRadius * (quiet ? 0.55 : 1) : 14;
+  light(c, v.x, v.y, r, v.st.color, s * 0.78);
+  light(c, v.x, v.y, r * 0.36, "#ffffff", s * 0.9);
   if (v.hit && !quiet) {
-    c.globalAlpha = strength * 0.64;
-    c.strokeStyle = "#ffeeb2";
+    c.globalAlpha = s * 0.58;
+    c.strokeStyle = v.st.color;
     c.beginPath();
-    c.arc(v.x, v.y, 4 + 31 * (1 - strength), 0, Math.PI * 2);
+    c.arc(v.x, v.y, 3 + v.st.flashRing * (1 - s), 0, Math.PI * 2);
     c.stroke();
     c.globalAlpha = 1;
   }
 }
 
+function emitBeam(
+  pool: Pool,
+  f: Frame,
+  p: Frame["Players"][string],
+  now: number,
+) {
+  const tool = f.Tools[p.Gear];
+  if (!p.Beam || !tool || p.Status !== "live") {
+    return;
+  }
+  const pt = { X: p.Beam.X * scale, Y: p.Beam.Y * scale };
+  const hit = Math.hypot(p.X - p.Beam.X, p.Y - p.Beam.Y) < tool.Reach - 0.01;
+  const st = beamStyle(tool);
+  if (pool.flashes.length >= maxFlashes) {
+    pool.flashes.shift();
+  }
+  pool.flashes.push({ x: pt.X, y: pt.Y, at: now, hit, st });
+  if (!hit) {
+    return;
+  }
+  const chips = impactChips(f, p.Beam);
+  const n = Math.min(st.particles, maxParticles - pool.particles.length);
+  for (let i = 0; i < n; i++) {
+    pool.particles.push(burst(pt, i, chips, st.color));
+  }
+}
+
 export function createEffects() {
-  const particles: Particle[] = [];
-  const flashes: Flash[] = [];
+  const pool: Pool = { particles: [], flashes: [] };
   let lastMs = 0;
   let tick = -1;
   let seed = -1;
-  function emit(p: Point, beam: Point, now: number, reach: number) {
-    const x = beam.X * scale;
-    const y = beam.Y * scale;
-    const hit = Math.hypot(p.X - beam.X, p.Y - beam.Y) < reach - 0.01;
-    if (flashes.length >= maxFlashes) {
-      flashes.shift();
-    }
-    flashes.push({ x, y, time: now, hit });
-    if (!hit) {
-      return;
-    }
-    for (let i = 0; i < 34 && particles.length < maxParticles; i++) {
-      particles.push(burst(x, y, i));
-    }
-  }
   return (c: Paint, f: Frame, now: number) => {
     const dt = Math.min(0.05, (now - lastMs) / 1000);
     if (seed !== f.Seed || now - lastMs > 500) {
       seed = f.Seed;
-      particles.length = 0;
-      flashes.length = 0;
+      pool.particles.length = 0;
+      pool.flashes.length = 0;
       tick = -1;
     }
     lastMs = now;
     if (tick !== f.Ticks) {
       tick = f.Ticks;
       for (const p of Object.values(f.Players)) {
-        const tool = f.Tools[p.Gear];
-        if (p.Beam && tool && p.Status === "live") {
-          emit(p, p.Beam, now, tool.Reach);
-        }
+        emitBeam(pool, f, p, now);
       }
     }
     c.save();
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
+    for (let i = pool.particles.length - 1; i >= 0; i--) {
+      const p = pool.particles[i];
       advance(p, dt, f);
       if (p.age >= p.life) {
-        particles.splice(i, 1);
+        pool.particles.splice(i, 1);
       } else {
         fragment(c, p);
       }
     }
     c.restore();
-    while (flashes.length && now - flashes[0].time >= lifetimeMs) {
-      flashes.shift();
+    while (pool.flashes.length && now - pool.flashes[0].at >= lifetimeMs) {
+      pool.flashes.shift();
     }
-    for (const v of flashes) {
+    for (const v of pool.flashes) {
       flash(c, v, now);
     }
   };
 }
 
-const weatherPalette: Record<Exclude<BiomeID, "ruins">, [string, string]> = {
-  alpine: ["#ffffffba", "#f2fcff80"],
-  cavern: ["#7fffe0b0", "#45c9a866"],
-  canyon: ["#ffdfa894", "#d99b5d5e"],
-  volcanic: ["#ff8c38d4", "#ff4f1f88"],
+type WeatherTuple = [number, number, number, string, string, boolean?];
+const weatherCfg: Record<BiomeID, WeatherTuple> = {
+  alpine: [9, 18, 0.72, "#f2fcff80", "#ffffffba"],
+  cavern: [9, 4, 0.72, "#45c9a866", "#7fffe0b0"],
+  canyon: [42, 18, 0.72, "#d99b5d5e", "#ffdfa894"],
+  volcanic: [9, -26, 0.72, "#ff4f1f88", "#ff8c38d4"],
+  ruins: [-28, 96, 0.7, "#8aa8be66", "#b6d2e49a", true],
 };
-const rainPalette = ["#8aa8be66", "#b6d2e49a"];
 const flakeCount = 220;
-// Reused by every flake each frame instead of allocating a point per particle.
-const drift = { x: 0, y: 0, depth: 0 };
+const drift = { x: 0, y: 0, d: 0 };
 
-// Deterministic per-index flake position wrapped inside the camera, with depth parallax. False when inside rock.
 function place(
   f: Frame,
   eye: Point,
@@ -232,38 +240,15 @@ function place(
   sy: number,
   t: number,
 ) {
-  const d = drift.depth;
   const rx = ((i * 2654435761) >>> 0) % camWidth;
   const ry = ((i * 1597334677) >>> 0) % camHeight;
-  drift.x =
-    (camWidth * 100 + rx + t * sx + 7 * Math.sin(i + t) - eye.X * scale * d) %
-    camWidth;
-  drift.y = (camHeight * 100 + ry + t * sy - eye.Y * scale * d) % camHeight;
+  const dx = rx + t * sx + 7 * Math.sin(i + t) - eye.X * scale * drift.d;
+  drift.x = (camWidth * 100 + dx) % camWidth;
+  drift.y =
+    (camHeight * 100 + ry + t * sy - eye.Y * scale * drift.d) % camHeight;
   const col = Math.floor(eye.X + drift.x / scale) - f.Origin.X;
   const row = Math.floor(eye.Y + drift.y / scale) - f.Origin.Y;
   return f.Rows[row]?.charCodeAt(col) !== 35;
-}
-
-function drawRain(c: Paint, f: Frame, eye: Point, t: number) {
-  c.save();
-  c.lineWidth = 1;
-  for (let bright = 0; bright < 2; bright++) {
-    c.strokeStyle = rainPalette[bright];
-    c.beginPath();
-    for (let i = 1; i <= flakeCount; i++) {
-      const depth = ((i * 73) % 101) / 101;
-      drift.depth = depth;
-      const sx = -28 + depth * 15;
-      const sy = 96 + depth * 33;
-      if (depth > 0.7 !== Boolean(bright) || !place(f, eye, i, sx, sy, t)) {
-        continue;
-      }
-      c.moveTo(drift.x, drift.y);
-      c.lineTo(drift.x - 3, drift.y + 7 + depth * 5);
-    }
-    c.stroke();
-  }
-  c.restore();
 }
 
 export function snowfall(c: Paint, f: Frame, eye: Point, now: number) {
@@ -271,27 +256,36 @@ export function snowfall(c: Paint, f: Frame, eye: Point, now: number) {
     flurries(c, f, eye, now);
     return;
   }
-  const biome = biomeAt(f);
+  const [vx, vy, split, soft, bright, rain] = weatherCfg[biomeAt(f)];
   const t = now * 0.001;
-  if (biome === "ruins") {
-    drawRain(c, f, eye, t);
-    return;
-  }
-  const vx = biome === "canyon" ? 42 : 9;
-  const vy = biome === "volcanic" ? -26 : biome === "cavern" ? 4 : 18;
-  const [bright, soft] = weatherPalette[biome];
+  const ys = vy < 0 ? -18 : 33;
+  c.save();
+  c.lineWidth = 1;
   for (let pass = 0; pass < 2; pass++) {
-    c.fillStyle = pass ? bright : soft;
+    c.fillStyle = c.strokeStyle = pass ? bright : soft;
+    if (rain) {
+      c.beginPath();
+    }
     for (let i = 1; i <= flakeCount; i++) {
-      const depth = ((i * 73) % 101) / 101;
-      drift.depth = depth;
-      const sx = vx + depth * 15;
-      const sy = vy + depth * (vy < 0 ? -18 : 33);
-      if (depth > 0.72 !== Boolean(pass) || !place(f, eye, i, sx, sy, t)) {
+      const d = ((i * 73) % 101) / 101;
+      drift.d = d;
+      if (
+        d > split !== Boolean(pass) ||
+        !place(f, eye, i, vx + d * 15, vy + d * ys, t)
+      ) {
         continue;
       }
-      const d = 0.8 + depth * 1.9;
-      c.fillRect(drift.x - d * 0.5, drift.y - d * 0.5, d, d);
+      if (rain) {
+        c.moveTo(drift.x, drift.y);
+        c.lineTo(drift.x - 3, drift.y + 7 + d * 5);
+      } else {
+        const r = 0.8 + d * 1.9;
+        c.fillRect(drift.x - r * 0.5, drift.y - r * 0.5, r, r);
+      }
+    }
+    if (rain) {
+      c.stroke();
     }
   }
+  c.restore();
 }

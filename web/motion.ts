@@ -32,7 +32,7 @@ function contiguous(a: Frame, b: Frame) {
   if (prevMe?.WatchID !== currMe?.WatchID) {
     return false;
   }
-  return Math.hypot(a.Origin.X - b.Origin.X, a.Origin.Y - b.Origin.Y) <= 16;
+  return Math.hypot(a.Origin.X - b.Origin.X, a.Origin.Y - b.Origin.Y) <= 28;
 }
 
 // Track the interpolated focus continuously inside the snapshot's overscan margin.

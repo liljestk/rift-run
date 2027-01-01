@@ -8,14 +8,17 @@ import (
 )
 
 func TestWindow(t *testing.T) {
+	if viewWidth != 172 || viewHeight != 98 {
+		t.Fatalf("expected 172x98 overscan window, got %dx%d", viewWidth, viewHeight)
+	}
 	r := newRaid(8)
 	p := &Pilot{Status: "live"}
 	r.Players["1"] = p
 	for _, pos := range []Point{{0, 0}, {float64(r.W - 1), height - 1}, {float64(r.W / 2), height / 2}} {
 		p.Point = pos
 		f := r.snapshot("1")
-		if len(f.Rows) != viewHeight || len(f.Rows[0]) != viewWidth {
-			t.Fatal("unexpected dimensions")
+		if len(f.Rows) != 98 || len(f.Rows[0]) != 172 {
+			t.Fatalf("unexpected dimensions: %dx%d", len(f.Rows[0]), len(f.Rows))
 		}
 		x, y := int(pos.X-f.Origin.X), int(pos.Y-f.Origin.Y)
 		if f.Rows[y][x] != r.Rows[int(pos.Y)][int(pos.X)] {
@@ -67,5 +70,22 @@ func TestSnapshotInventory(t *testing.T) {
 				t.Fatal(status, field)
 			}
 		}
+	}
+}
+
+func TestSessionDeliverPipelining(t *testing.T) {
+	s := session{updates: make(chan []byte, updateQueue)}
+	s.deliver([]wireMessage{{Type: "raid"}})
+	s.deliver([]wireMessage{{Type: "raid"}})
+	if s.stalled || len(s.updates) != 2 {
+		t.Fatalf("expected 1-frame deflate overlap to queue both raid frames, stalled=%v len=%d", s.stalled, len(s.updates))
+	}
+	s.deliver([]wireMessage{{Type: "raid"}})
+	if s.stalled || len(s.updates) != 2 {
+		t.Fatalf("expected 3rd queued raid frame to drop under backpressure, stalled=%v len=%d", s.stalled, len(s.updates))
+	}
+	s.deliver([]wireMessage{{Type: "receipt"}, {Type: "lobby"}})
+	if s.stalled || len(s.updates) != 4 {
+		t.Fatalf("expected reliable control frames to queue cleanly, stalled=%v len=%d", s.stalled, len(s.updates))
 	}
 }
