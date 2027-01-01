@@ -45,7 +45,7 @@ func validSellTarget(t string) bool {
 }
 
 func validSkillTarget(t string) bool {
-	return t == "reset" || (len(t) == 1 && t[0] >= '0' && t[0] < '0'+skillCount)
+	return t == "reset" || parseSkillIndex(t) >= 0
 }
 
 func validItemTarget(t string) bool {

@@ -9,7 +9,7 @@ import (
 
 const (
 	warden          = "warden"
-	skillCount      = 9
+	skillCount      = 15
 	gadgetSlots     = 3
 	loadoutSlots    = 3
 	namedStart      = pulseCopy + 2

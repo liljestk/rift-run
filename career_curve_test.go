@@ -150,15 +150,15 @@ func checkSectorsAndDefaultHooks(t *testing.T) {
 		t.Fatalf("catalog missing M3 data: stations=%d chapters=%d", len(cat.Hideout.Stations), len(cat.Chapters))
 	}
 	var p Profile
-	if hookActiveAnomalies() != nil || hookRaidAnomaly(&Raid{}) != nil || hookSectorSurveyLock(career{}, content.Sectors.Entries[0]) != "" ||
-		hookApplyM3Work(&p, Input{}) || hookWeaponModDamage(nil, 10) != 10 || hookWeaponModReload(nil, 20) != 20 ||
+	if len(hookActiveAnomalies()) < 1 || len(hookActiveAnomalies()) > 2 || hookRaidAnomaly(&Raid{}) != nil ||
+		hookSectorSurveyLock(career{}, content.Sectors.Entries[0]) != "" || hookApplyM3Work(&p, Input{}) ||
+		hookWeaponModDamage(nil, 10) != 10 || hookWeaponModReload(nil, 20) != 20 ||
 		hookWeaponModNoise(nil, 12) != 12 || hookArmorLiningResist(nil, "cold", 15) != 15 {
-		t.Fatal("default M3 hooks non-neutral")
+		t.Fatal("M3 hooks unexpected baseline")
 	}
 	hookStepChapter(&Raid{}, &Pilot{})
 	hookSettleM3(&p, &RunReport{})
 }
-
 func TestHideoutCatalog(t *testing.T) {
 	h := content.Hideout
 	if h.Version != 1 || len(h.Stations) != stationCount {

@@ -27,7 +27,7 @@ func maxSkillProfile() Profile {
 }
 
 func TestSkillAllocationCapRespecAndIdempotency(t *testing.T) {
-	want := []int{0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}
+	want := []int{0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4}
 	for lv, pts := range want {
 		if got := skillPoints(lv); got != pts {
 			t.Fatalf("skillPoints(%d)=%d want %d", lv, got, pts)
@@ -64,19 +64,36 @@ func testSkillCapAndReset(t *testing.T) {
 	if _, err := l.shop("test", order("skill", "0", "over-rank")); !errors.Is(err, errUnavailable) {
 		t.Fatalf("accepted rank > 3: %v", err)
 	}
-	for i, target := range []string{"3", "3", "3", "8", "8"} {
+	for i, target := range []string{"3", "3", "3", "8", "8", "1", "1", "1", "4", "4", "4", "7", "7", "7", "9", "9", "9", "10", "10", "10", "14"} {
 		if _, err := l.shop("test", order("skill", target, "pt"+strconv.Itoa(i))); err != nil {
 			t.Fatalf("point %d target=%s failed: %v", i, target, err)
 		}
 	}
-	if _, err := l.shop("test", order("skill", "1", "ninth")); !errors.Is(err, errUnavailable) {
-		t.Fatalf("accepted 9th skill point at level 10: %v", err)
+	if _, err := l.shop("test", order("skill", "14", "twentyfifth")); !errors.Is(err, errUnavailable) {
+		t.Fatalf("accepted 25th skill point at level 50: %v", err)
 	}
-	reset, err := l.shop("test", order("skill", "reset", "free-reset"))
-	if err != nil || spentSkillPoints(reset.Career.Skills) != 0 || reset.Bank != 15 {
-		t.Fatalf("reset failed: skills=%+v bank=%d err=%v", reset.Career.Skills, reset.Bank, err)
+	reset0, err := l.shop("test", order("skill", "reset", "paid-reset-0"))
+	if err != nil || spentSkillPoints(reset0.Career.Skills) != 0 || reset0.Bank != 0 {
+		t.Fatalf("paid reset at rank 50 failed: skills=%+v bank=%d err=%v", reset0.Career.Skills, reset0.Bank, err)
 	}
-	if _, err := l.shop("test", order("skill", "reset", "empty-reset")); !errors.Is(err, errUnavailable) {
+	if _, err := l.shop("test", order("skill", "reset", "empty-reset-0")); !errors.Is(err, errUnavailable) {
+		t.Fatalf("accepted reset with 0 spent: %v", err)
+	}
+	checkPaidSkillRespec(t)
+}
+
+func checkPaidSkillRespec(t *testing.T) {
+	t.Helper()
+	lBroke := fundedLedger(t, Profile{Bank: 14, Career: career{RealXP: workshop.Thresholds[maxLevel-1], Skills: [skillCount]uint8{0: 1}}})
+	if _, err := lBroke.shop("test", order("skill", "reset", "broke-reset")); !errors.Is(err, errUnavailable) {
+		t.Fatalf("accepted reset past rank 15 without amber: %v", err)
+	}
+	l2 := fundedLedger(t, Profile{Bank: 20, Career: career{RealXP: workshop.Thresholds[maxLevel-1], Skills: [skillCount]uint8{0: 1}}})
+	reset, err := l2.shop("test", order("skill", "reset", "paid-reset"))
+	if err != nil || spentSkillPoints(reset.Career.Skills) != 0 || reset.Bank != 5 {
+		t.Fatalf("paid reset failed: skills=%+v bank=%d err=%v", reset.Career.Skills, reset.Bank, err)
+	}
+	if _, err := l2.shop("test", order("skill", "reset", "empty-reset")); !errors.Is(err, errUnavailable) {
 		t.Fatalf("accepted reset with 0 spent: %v", err)
 	}
 }
@@ -84,9 +101,11 @@ func testSkillCapAndReset(t *testing.T) {
 func testSkillIdempotencyAndValidation(t *testing.T) {
 	t.Helper()
 	for _, raw := range []string{
-		`{"V":2,"Type":"workshop","Work":"skill","Target":"9","Request":"b1"}`,
+		`{"V":2,"Type":"workshop","Work":"skill","Target":"15","Request":"b1"}`,
 		`{"V":2,"Type":"workshop","Work":"skill","Target":"-1","Request":"b2"}`,
-		`{"V":2,"Type":"workshop","Work":"skill","Target":"all","Request":"b3"}`,
+		`{"V":2,"Type":"workshop","Work":"skill","Target":"00","Request":"b3"}`,
+		`{"V":2,"Type":"workshop","Work":"skill","Target":"01","Request":"b4"}`,
+		`{"V":2,"Type":"workshop","Work":"skill","Target":"all","Request":"b5"}`,
 		`{"V":2,"Type":"workshop","Work":"skill","Target":"0"}`,
 	} {
 		if _, err := decodeCommand([]byte(raw)); err == nil {

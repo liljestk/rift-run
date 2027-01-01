@@ -16,19 +16,34 @@ const (
 	skillQuickHands     = 6
 	skillReinforcement  = 7
 	skillTargeting      = 8
+	skillDeepAuger      = 9
+	skillOreVein        = 10
+	skillSilentTread    = 11
+	skillRebreather     = 12
+	skillRecoilDamp     = 13
+	skillFieldMedic     = 14
 
-	skillMaxRank       = 3
-	skillUnlockOffset  = 2 // Level 1–2 earn 0 points; level 3 earns 1, up to 8 at level 10.
-	minDigInterval     = 4
-	cuttingEdgeStep    = 0.10
-	reinforcedSuitStep = 0.05
-	demolitionStep     = 0.10
-	ropeHandlingStep   = 0.08
-	sureFootingStep    = 0.05
-	ascenderStep       = 0.08
-	quickHandsStep     = 0.05
-	reinforcementPct   = 5
-	targetingStep      = 0.05
+	skillMaxRank           = 3
+	skillPointCap          = 24
+	skillRespecCost        = 15
+	skillFreeRespecMaxRank = 15
+	minDigInterval         = 4
+	cuttingEdgeStep        = 0.10
+	reinforcedSuitStep     = 0.05
+	demolitionStep         = 0.10
+	ropeHandlingStep       = 0.08
+	sureFootingStep        = 0.05
+	ascenderStep           = 0.08
+	quickHandsStep         = 0.05
+	reinforcementPct       = 5
+	targetingStep          = 0.05
+	deepAugerYieldStep     = 0.12
+	oreVeinStep            = 0.15
+	silentTreadStep        = 0.12
+	rebreatherAirStep      = 0.20
+	rebreatherMedStep      = 0.10
+	recoilDampStep         = 0.10
+	fieldMedicStep         = 0.15
 )
 
 func init() {
@@ -40,7 +55,15 @@ func init() {
 }
 
 func skillPoints(level int) int {
-	return min(8, max(0, level-skillUnlockOffset))
+	return min(skillPointCap, max(0, (level-1)/2))
+}
+
+func parseSkillIndex(target string) int {
+	idx, err := strconv.Atoi(target)
+	if err != nil || strconv.Itoa(idx) != target || idx < 0 || idx >= skillCount {
+		return -1
+	}
+	return idx
 }
 
 func spentSkillPoints(skills [skillCount]uint8) int {
@@ -60,17 +83,17 @@ func applySkill(p *Profile, in Input) bool {
 		if spent == 0 {
 			return false
 		}
+		if p.Career.level() > skillFreeRespecMaxRank {
+			if p.Bank < skillRespecCost {
+				return false
+			}
+			p.Bank -= skillRespecCost
+		}
 		p.Career.Skills = [skillCount]uint8{}
 		return true
 	}
-	if len(in.Target) != 1 {
-		return false
-	}
-	idx, err := strconv.Atoi(in.Target)
-	if err != nil || idx < 0 || idx >= skillCount {
-		return false
-	}
-	if p.Career.Skills[idx] >= skillMaxRank || spent >= skillPoints(p.Career.level()) {
+	idx := parseSkillIndex(in.Target)
+	if idx < 0 || p.Career.Skills[idx] >= skillMaxRank || spent >= skillPoints(p.Career.level()) {
 		return false
 	}
 	p.Career.Skills[idx]++
@@ -145,4 +168,73 @@ func (p *Pilot) plateStrength(base int) int {
 
 func skillWeakPointScale(p *Pilot) float64 {
 	return 1 + targetingStep*float64(p.skillRank(skillTargeting))
+}
+
+func skillCutterPower(p *Pilot) (power int, canBreachVault bool) {
+	power, canBreachVault = 1, false
+	if p != nil && p.pilotM2.pack.CutterTier >= 3 {
+		power, canBreachVault = 3, true
+	} else if p != nil && p.pilotM2.pack.CutterTier == 2 {
+		power = 2
+	}
+	if p.skillRank(skillDeepAuger) >= skillMaxRank {
+		power = min(3, power+1)
+	}
+	return power, canBreachVault
+}
+
+func skillYieldScale(p *Pilot) float64 {
+	return 1 + deepAugerYieldStep*float64(p.skillRank(skillDeepAuger))
+}
+
+func grantSkillMaterialBonus(p *Pilot, c *lootContainer, item packItem, taken int) {
+	if p == nil || c == nil || c.Corpse || c.Kind == "pilot_pack" || item.Category != "material" || taken <= 0 {
+		return
+	}
+	scale := skillYieldScale(p)
+	if scale <= 1 {
+		return
+	}
+	extra := int(math.Ceil(float64(taken) * (scale - 1)))
+	if extra > 0 {
+		bonus := item
+		bonus.Qty = extra
+		p.pilotM2.pack.addItem(bonus)
+	}
+}
+
+func skillOreValue(p *Pilot, base int) int {
+	r := p.skillRank(skillOreVein)
+	if base <= 0 || r == 0 {
+		return base
+	}
+	return max(base+1, int(math.Ceil(float64(base)*(1+oreVeinStep*float64(r)))))
+}
+
+func silentTreadScale(p *Pilot) float64 {
+	return 1 - silentTreadStep*float64(p.skillRank(skillSilentTread))
+}
+
+func rebreatherAirScale(p *Pilot) float64 {
+	return 1 + rebreatherAirStep*float64(p.skillRank(skillRebreather))
+}
+
+func rebreatherMedScale(p *Pilot) float64 {
+	return 1 - rebreatherMedStep*float64(p.skillRank(skillRebreather))
+}
+
+func recoilSpreadScale(p *Pilot) float64 {
+	return 1 - recoilDampStep*float64(p.skillRank(skillRecoilDamp))
+}
+
+func medkitTicksFor(p *Pilot) int {
+	return max(1, int(math.Round(float64(medkitChannelTicks)*rebreatherMedScale(p))))
+}
+
+func medkitHealAmount(p *Pilot) int {
+	return max(1, int(math.Round(float64(medkitHeal)*(1+fieldMedicStep*float64(p.skillRank(skillFieldMedic))))))
+}
+
+func (p *Pilot) reviveSpeedScale() float64 {
+	return 1 + fieldMedicStep*float64(p.skillRank(skillFieldMedic))
 }

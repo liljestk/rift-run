@@ -59,7 +59,7 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 	if t.Kind == "hail" {
 		count += 4
 	}
-	spread = hookWeaponModSpread(p, spread)
+	spread = hookWeaponModSpread(p, spread) * recoilSpreadScale(p)
 	for i := range count {
 		angle := a + spread*(float64(i)-float64(count-1)/2)
 		r.spawnShot(p, p.Point, p.Gear, angle, false)

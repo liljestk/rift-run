@@ -1,7 +1,10 @@
 // Armor IDs are one-based. Each slot has a contiguous run of five grades.
 package main
 
-import "math/rand/v2"
+import (
+	"math"
+	"math/rand/v2"
+)
 
 const (
 	armorSlots        = 3
@@ -91,11 +94,12 @@ const (
 )
 
 func (p Pilot) breathLimit() int {
-	if p.Armor[0] == 0 || p.Plates[0] <= 0 {
-		return airTicks
+	base := airTicks
+	if p.Armor[0] != 0 && p.Plates[0] > 0 {
+		grade := (p.Armor[0]-1)%armorGrades + 1
+		base = airTicks + helmetBreathBase + grade*helmetBreathStep
 	}
-	grade := (p.Armor[0]-1)%armorGrades + 1
-	return airTicks + helmetBreathBase + grade*helmetBreathStep
+	return max(1, int(math.Round(float64(base)*rebreatherAirScale(&p))))
 }
 
 func (p Pilot) fallLimit(w World) float64 {

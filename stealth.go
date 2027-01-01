@@ -61,6 +61,10 @@ func (r *Raid) darknessSightScale(p *Pilot) float64 {
 	return 1.0
 }
 
+func (r *Raid) movementDetectScale(p *Pilot) float64 {
+	return silentTreadScale(p)
+}
+
 func (r *Raid) updateStealth(p *Pilot) {
 	p.Hidden = r.inDarkZone(p.Point) && !r.pilotIlluminated(p)
 }

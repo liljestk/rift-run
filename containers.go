@@ -156,6 +156,7 @@ func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 	if !ok {
 		return false
 	}
+	grantSkillMaterialBonus(p, c, item, added)
 	if added >= item.Qty {
 		c.Items = slices.Delete(c.Items, slot, slot+1)
 	} else {

@@ -123,7 +123,7 @@ func startMedkitChannel(p *Pilot, idx int) bool {
 	if p.pilotM2.pack.MedTicks > 0 || p.HP >= maxHP(p.Suit) {
 		return false
 	}
-	p.pilotM2.pack.MedTicks = medkitChannelTicks
+	p.pilotM2.pack.MedTicks = medkitTicksFor(p)
 	p.pilotM2.medSlot = idx
 	p.pilotM2.medHP = p.HP
 	return true
@@ -148,7 +148,7 @@ func stepMedkitChannel(p *Pilot, from Point, hpBefore, firedBefore int) {
 	if ps.MedTicks > 0 {
 		return
 	}
-	p.HP = min(maxHP(p.Suit), p.HP+medkitHeal)
+	p.HP = min(maxHP(p.Suit), p.HP+medkitHealAmount(p))
 	p.pilotM2.medHP = 0
 	consumeBeltSlot(ps, idx)
 }

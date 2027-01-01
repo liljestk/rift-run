@@ -90,8 +90,10 @@ func regionalRaid(seed uint64, key roomKey, districts int) *Raid {
 	compact := key.compact
 	limit := formatForRule(compact, key.real).Seconds * hz
 	world := buildRegion(seed, key, districts)
-	return &Raid{World: world, weather: newEnvironment(world.Seed, compact, limit),
+	r := &Raid{World: world, weather: newEnvironment(world.Seed, compact, limit),
 		Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz}
+	hookInitM3Raid(r)
+	return r
 }
 
 func (r *Raid) step() {
@@ -203,7 +205,7 @@ func (r *Raid) collect(p *Pilot) {
 		if math.Abs(o.X-p.X) > 3 || math.Abs(o.Y-p.Y) > 3 || p.distSq(o) > 9 || r.solid(o.X, o.Y) {
 			return false
 		}
-		p.Cargo++
+		p.Cargo += skillOreValue(p, 1)
 		return true
 	})
 	r.holdExit(p)

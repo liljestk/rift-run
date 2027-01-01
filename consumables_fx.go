@@ -19,6 +19,7 @@ func stepM2World(r *Raid) {
 	stepFlares(r)
 	stepSmokes(r)
 	stepBreachCharges(r)
+	hookStepM3World(r)
 }
 
 func stepFlares(r *Raid) {

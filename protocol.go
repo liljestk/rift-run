@@ -146,12 +146,14 @@ func (f *feed) publish(r *Raid, id string, profile *Profile, real, compact bool)
 		msg.Death = p.Report
 	}
 	msg.survey(r)
-	msg.Anomalies = hookActiveAnomalies()
 	msg.frame = &snapshot
 	return append(out, msg)
 }
 
 func (msg *wireMessage) survey(r *Raid) {
+	if msg.Type == "enter" || msg.Type == "lobby" {
+		msg.Anomalies = hookActiveAnomalies()
+	}
 	if msg.Type == "enter" {
 		msg.Chart = r.Chart
 		if r.matterField != nil {

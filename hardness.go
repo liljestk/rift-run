@@ -137,13 +137,7 @@ func (w *World) hitCell(x, y, power int, canBreachVault bool) (broken bool, boun
 }
 
 func cutterPower(p *Pilot) (power int, canBreachVault bool) {
-	if p == nil || p.pilotM2.pack.CutterTier <= 1 {
-		return 1, false
-	}
-	if p.pilotM2.pack.CutterTier == 2 {
-		return 2, false
-	}
-	return 3, true
+	return skillCutterPower(p)
 }
 
 func blastBreakPower(gear int, isBreachCharge bool) (power int, canBreachVault bool) {

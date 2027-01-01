@@ -42,6 +42,8 @@ var (
 	hookHasLowLightOptic   = func(*Pilot) bool { return false }
 	hookArmorLiningResist  = func(_ *Pilot, _ string, dmg int) int { return dmg }
 	hookStepChapter        = func(*Raid, *Pilot) {}
+	hookStepM3World        = func(*Raid) {}
+	hookInitM3Raid         = func(*Raid) {}
 	hookSettleM3           = func(*Profile, *RunReport) {}
 	hookSettleMods         = func(*Profile, *RunReport) {}
 )
