@@ -3,7 +3,7 @@ package main
 
 import "slices"
 
-// Stable bit positions (0..14) matching content/enemies.json IDs.
+// Stable bit positions (0..16) matching content/enemies.json IDs.
 var journalEnemies = []string{
 	"mite",
 	"scout",
@@ -20,6 +20,8 @@ var journalEnemies = []string{
 	"shield_carrier",
 	"repair_drone",
 	"warden",
+	"sweeper",
+	"stalker",
 }
 
 // Stable bit positions (0..5) matching content/districts.json landmark IDs.

@@ -226,6 +226,36 @@
       "leadFactor": 0.72,
       "memoryTicks": 240,
       "alertRadius": 55
+    },
+    {
+      "id": "sweeper",
+      "hp": 65,
+      "radius": 1.4,
+      "scale": 1.15,
+      "mass": 1.5,
+      "sightRange": 50,
+      "attackRange": 44,
+      "minRange": 10,
+      "speed": 0.56,
+      "accel": 0.045,
+      "leadFactor": 0.65,
+      "memoryTicks": 150,
+      "alertRadius": 34
+    },
+    {
+      "id": "stalker",
+      "hp": 48,
+      "radius": 1.15,
+      "scale": 1.0,
+      "mass": 0.85,
+      "sightRange": 40,
+      "attackRange": 34,
+      "minRange": 0,
+      "speed": 0.62,
+      "accel": 0.06,
+      "leadFactor": 0.45,
+      "memoryTicks": 140,
+      "alertRadius": 24
     }
   ]
 }

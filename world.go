@@ -34,30 +34,31 @@ type Site struct {
 	Base bool
 }
 type World struct {
-	Tier int
+	Tier      int
+	SectorID  string
+	Entryways []entryway
 	*matterField
 	worldRC
-	exits      []Gate
-	power      *powerCell
-	Torches    []Point
-	keep       map[cell]bool
-	Chart      []districtSurvey
-	Real       bool
-	rotation   []int
-	anchors    map[cell]bool
-	pines      map[int][]Pine
-	W, H       int
-	Compact    bool
-	Biomes     []string
-	Sites      []Site
-	Starts     []Point
-	Caches     []Cache
-	Seed       uint64
-	Rows       [][]byte
-	Cores, Ore []Point
-	Gates      []Gate
-	Drones     []Drone
-	settling   []cell
+	exits         []Gate
+	power         *powerCell
+	Torches       []Point
+	keep          map[cell]bool
+	Chart         []districtSurvey
+	Real, Compact bool
+	rotation      []int
+	anchors       map[cell]bool
+	pines         map[int][]Pine
+	W, H          int
+	Biomes        []string
+	Sites         []Site
+	Starts        []Point
+	Caches        []Cache
+	Seed          uint64
+	Rows          [][]byte
+	Cores, Ore    []Point
+	Gates         []Gate
+	Drones        []Drone
+	settling      []cell
 }
 
 func generate(seed uint64) World                { return landscape(seed, false) }

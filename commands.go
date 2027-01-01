@@ -69,8 +69,9 @@ func (in Input) validCommand(kind string, size int) bool {
 }
 
 func (in Input) validJoin(size int) bool {
-	return size <= maxJoinBytes && in.Join && len(in.Posting) <= 24 && in.Gadget >= 0 && in.Gadget <= gadgetSlots &&
-		in == Input{Join: true, Posting: in.Posting, Real: in.Real, Mode: in.Mode, Armor: in.Armor,
+	return size <= maxJoinBytes && in.Join && len(in.Posting) <= 24 && len(in.SectorID) <= 32 &&
+		in.Gadget >= 0 && in.Gadget <= gadgetSlots &&
+		in == Input{Join: true, Posting: in.Posting, SectorID: in.SectorID, Real: in.Real, Mode: in.Mode, Armor: in.Armor,
 			Gear: in.Gear, Mission: in.Mission, Suit: in.Suit, Assist: in.Assist, Grapple: in.Grapple, Gadget: in.Gadget}
 }
 

@@ -14,11 +14,15 @@ const (
 )
 
 type frame struct {
-	Return  *returnQuote `json:",omitempty"`
-	Case    *caseView    `json:",omitempty"`
-	Tier    int
-	Fluids  []strip   `json:",omitempty"`
-	Sources []emitter `json:",omitempty"`
+	Return    *returnQuote `json:",omitempty"`
+	Case      *caseView    `json:",omitempty"`
+	SectorID  string       `json:",omitempty"`
+	Entryways []entryway   `json:",omitempty"`
+	Surge     *surgeView   `json:",omitempty"`
+	DigHint   string       `json:",omitempty"`
+	Tier      int
+	Fluids    []strip   `json:",omitempty"`
+	Sources   []emitter `json:",omitempty"`
 	weatherView
 	stationState
 	Action    *stationAction `json:",omitempty"`
@@ -103,7 +107,8 @@ func (r *Raid) snapshot(id string) frame {
 		}
 	}
 	shots, blasts := r.visibleShots(focus)
-	return frame{Case: r.caseMarker(), Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
+	return frame{Case: r.caseMarker(), SectorID: r.SectorID, Entryways: r.Entryways, Surge: hookSurgeSnapshot(r), DigHint: me.DigHint,
+		Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
 		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
 		Boss: hookGuardianHUD(r), Signals: hookVisibleSignals(r, focus), Events: hookVisibleEvents(r),
 		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),

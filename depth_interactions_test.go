@@ -88,7 +88,7 @@ func TestBreachAndContractRewards(t *testing.T) {
 		t.Fatalf("mining camp breach reward mismatch: cargo=%d scrap=%d", p.Cargo, p.Parts.Scrap)
 	}
 	// 2. High Voltage delivery in Mines awards a Circuit and opens the bunker hatch.
-	rm := regionalRaid(94, roomKey{true, false, mines}, 4)
+	rm := regionalRaid(94, roomKey{true, false, mines, ""}, 4)
 	courier := missionPilot(t, rm, "1", "high_voltage", rm.power.Cell)
 	rm.stepMissions()
 	courier.Point = rm.power.Receiver

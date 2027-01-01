@@ -32,19 +32,27 @@ func initialTier(real bool) int {
 }
 
 func buildRegion(seed uint64, k roomKey, n int) World {
+	if k.real && !k.compact && k.sectorID != "" {
+		if w, ok := hookBuildSectorWorld(seed, k.sectorID); ok {
+			w.SectorID = k.sectorID
+			return w
+		}
+	}
+	var w World
 	if k.tier <= foothills {
-		return buildWorld(seed, k.compact, k.real, n)
+		w = buildWorld(seed, k.compact, k.real, n)
+	} else if k.compact {
+		w = regionLayout(seed, true, true, n, k.tier)
+	} else {
+		build := func(seed uint64, compact, real bool, d int) World {
+			return regionLayout(seed, compact, real, d, k.tier)
+		}
+		w = checkedFrontier(seed, true, n, build)
+		if w.Tier != k.tier {
+			w = build(fallbackSeed, false, true, n)
+		}
 	}
-	if k.compact {
-		return regionLayout(seed, true, true, n, k.tier)
-	}
-	build := func(seed uint64, compact, real bool, d int) World {
-		return regionLayout(seed, compact, real, d, k.tier)
-	}
-	w := checkedFrontier(seed, true, n, build)
-	if w.Tier != k.tier {
-		return build(fallbackSeed, false, true, n)
-	}
+	w.SectorID = k.sectorID
 	return w
 }
 func (c career) tier() int {

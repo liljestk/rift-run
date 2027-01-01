@@ -13,7 +13,7 @@ const (
 )
 
 type Input struct {
-	Posting                                                         string
+	Posting, SectorID                                               string
 	Element                                                         int
 	Work, Target, Request, KitName                                  string
 	KitSlot, Gadget, Signal                                         int
@@ -46,13 +46,16 @@ type Pilot struct {
 	movement
 	pursuit
 	kit
-	cooling    int
-	flashTicks int
+	cooling      int
+	flashTicks   int
+	DigHint      string `json:",omitempty"`
+	digHintTicks int
 }
 type Raid struct {
 	contest     *competition
 	weather     environment
 	stations    stationState
+	surge       surgeState
 	copyPrefix  string
 	copyCounter int
 	peak        int
@@ -80,7 +83,7 @@ func gameRoom(seed uint64, compact, real bool) *Raid {
 }
 
 func sizedRaid(seed uint64, compact, real bool, districts int) *Raid {
-	return regionalRaid(seed, roomKey{real, compact, initialTier(real)}, districts)
+	return regionalRaid(seed, roomKey{real, compact, initialTier(real), ""}, districts)
 }
 func regionalRaid(seed uint64, key roomKey, districts int) *Raid {
 	compact := key.compact
@@ -98,6 +101,7 @@ func (r *Raid) step() {
 	r.markDronesDirty()
 	r.stepExits()
 	r.stepMissions()
+	hookStepSurge(r)
 	hookStepDirector(r)
 	hookStepEvents(r)
 	hookStepSignals(r)
@@ -144,6 +148,12 @@ func (r *Raid) stepPilot(p *Pilot) {
 	}
 	if p.flashTicks > 0 {
 		p.flashTicks--
+	}
+	if p.digHintTicks > 0 {
+		p.digHintTicks--
+		if p.digHintTicks == 0 {
+			p.DigHint = ""
+		}
 	}
 	from, fired := p.Point, p.Fired
 	hpBefore := p.HP

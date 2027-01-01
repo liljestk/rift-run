@@ -7,6 +7,7 @@ import "slices"
 type roomKey struct {
 	real, compact bool
 	tier          int
+	sectorID      string
 }
 type roomPool struct {
 	lobby  *Raid
@@ -51,7 +52,7 @@ func (pool *roomPool) prune() {
 		if len(r.Players) > 0 {
 			return false
 		}
-		pool.recent[roomKey{r.Real, r.Compact, r.Tier}] = r.peak
+		pool.recent[roomKey{r.Real, r.Compact, r.Tier, r.SectorID}] = r.peak
 		return true
 	})
 }
@@ -63,13 +64,18 @@ func estimatedDistricts(population int) int {
 	return defaultDistricts
 }
 
+func (r *Raid) matchesRoom(key roomKey, post string) bool {
+	return r.accepts(post) && r.Real == key.real && r.Compact == key.compact &&
+		r.Tier == key.tier && r.SectorID == key.sectorID
+}
+
 func (pool *roomPool) destination(key roomKey, post string) (*Raid, Point) {
 	f := formatForRule(key.compact, key.real)
 	expected := pool.recent[key]
 	var best *Raid
 	var spawn Point
 	for _, r := range pool.active {
-		if !r.accepts(post) || r.Real != key.real || r.Compact != key.compact || r.Tier != key.tier {
+		if !r.matchesRoom(key, post) {
 			continue
 		}
 		expected = max(expected, r.peak)
@@ -104,9 +110,32 @@ func (r *Raid) occupancy() int {
 	return n
 }
 
+func (pool *roomPool) sectorPopBands() map[string]string {
+	counts := make(map[string]int, len(content.Sectors.Entries))
+	for _, r := range pool.active {
+		if r.Real && !r.Compact && r.SectorID != "" {
+			counts[r.SectorID] += r.occupancy()
+		}
+	}
+	bands := make(map[string]string, len(content.Sectors.Entries))
+	for _, sec := range content.Sectors.Entries {
+		bands[sec.ID] = fuzzyPopBand(counts[sec.ID])
+	}
+	return bands
+}
+
 func (pool *roomPool) join(id string, p *Pilot, in Input) {
 	delete(pool.locate(id).Players, id)
-	r, spot := pool.destination(roomKey{in.Real, in.Mode == modeVault, p.districtTier(in.Real)}, in.Posting)
+	tier := p.districtTier(in.Real)
+	sectorID := ""
+	if in.Real && in.Mode != modeVault {
+		if sec, ok := sectorByID(in.SectorID); ok {
+			sectorID, tier = sec.ID, sec.Tier
+		} else {
+			sectorID = defaultSectorForTier(tier)
+		}
+	}
+	r, spot := pool.destination(roomKey{in.Real, in.Mode == modeVault, tier, sectorID}, in.Posting)
 	delete(r.bossDamage, id)
 	p.Point = spot
 	p.input = in

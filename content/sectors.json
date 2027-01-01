@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "outer_ridge",
+      "name": "Outer Ridge",
+      "chapter": 1,
+      "minLevel": 1,
+      "tier": 1,
+      "biome": "alpine",
+      "secondaryBiome": "ruins",
+      "threat": "Low",
+      "materials": ["Scrap Steel", "Copper Wiring"],
+      "pois": [
+        "rail_checkpoint",
+        "ranger_tower",
+        "timber_lodge",
+        "signal_bunker",
+        "relay_station",
+        "mining_camp"
+      ],
+      "mapX": 16,
+      "mapY": 68,
+      "hasMagma": false,
+      "hasGuardian": false,
+      "detail": "Sparse lone scouts, shallow springs, and mild blizzards across timbered foothills."
+    },
+    {
+      "id": "frostbite_railworks",
+      "name": "Frostbite Railworks",
+      "chapter": 1,
+      "minLevel": 2,
+      "tier": 1,
+      "biome": "alpine",
+      "secondaryBiome": "ruins",
+      "threat": "Low-Med",
+      "materials": ["Scrap Steel", "Copper Wiring", "Cryo Cells"],
+      "pois": [
+        "freight_yard",
+        "switching_house",
+        "signal_bunker",
+        "rail_checkpoint",
+        "freight_bridge",
+        "relay_station"
+      ],
+      "mapX": 31,
+      "mapY": 54,
+      "hasMagma": false,
+      "hasGuardian": false,
+      "detail": "Patrol pairs guard derailed yards, cryo vents, and destructible viaducts."
+    },
+    {
+      "id": "red_mesa",
+      "name": "Red Mesa Badlands",
+      "chapter": 2,
+      "minLevel": 3,
+      "tier": 2,
+      "biome": "canyon",
+      "secondaryBiome": "ruins",
+      "threat": "Moderate",
+      "materials": ["Copper Wiring", "Sandstone Silica"],
+      "pois": [
+        "radar_array",
+        "fuel_depot",
+        "rail_checkpoint",
+        "freight_bridge",
+        "machine_depot",
+        "relay_station"
+      ],
+      "mapX": 45,
+      "mapY": 36,
+      "hasMagma": false,
+      "hasGuardian": false,
+      "detail": "Crosswind drift, volatile fuel drums, and snipers perched along stepped mesas."
+    },
+    {
+      "id": "sunken_quarry",
+      "name": "Sunken Quarry",
+      "chapter": 2,
+      "minLevel": 4,
+      "tier": 2,
+      "biome": "ruins",
+      "secondaryBiome": "alpine",
+      "threat": "Moderate",
+      "materials": ["Cryo Cells", "Sandstone Silica", "Basalt Ore"],
+      "pois": [
+        "pumping_station",
+        "sunken_armory",
+        "mining_camp",
+        "excavation_pit",
+        "research_bunker",
+        "switching_house"
+      ],
+      "mapX": 53,
+      "mapY": 66,
+      "hasMagma": false,
+      "hasGuardian": false,
+      "detail": "Flooded galleries, tight oxygen pressure, and tunneling diggers beneath cracked concrete."
+    },
+    {
+      "id": "fungal_abyss",
+      "name": "Fungal Abyss",
+      "chapter": 3,
+      "minLevel": 6,
+      "tier": 3,
+      "biome": "cavern",
+      "secondaryBiome": "ruins",
+      "threat": "High",
+      "materials": ["Bio-Spores", "Cryo Cells", "Basalt Ore"],
+      "pois": [
+        "mycology_lab",
+        "sunken_armory",
+        "research_bunker",
+        "excavation_pit",
+        "pumping_station",
+        "signal_bunker"
+      ],
+      "mapX": 68,
+      "mapY": 52,
+      "hasMagma": false,
+      "hasGuardian": true,
+      "detail": "Echo-amplified sinkholes, dark stealth caverns, and prowling stalker packs."
+    },
+    {
+      "id": "cinder_caldera",
+      "name": "Cinder Caldera",
+      "chapter": 3,
+      "minLevel": 7,
+      "tier": 3,
+      "biome": "volcanic",
+      "secondaryBiome": "canyon",
+      "threat": "High",
+      "materials": ["Basalt Ore", "Abyssal Alloy"],
+      "pois": [
+        "geothermal_plant",
+        "smelter_ruins",
+        "fuel_depot",
+        "radar_array",
+        "machine_depot",
+        "excavation_pit"
+      ],
+      "mapX": 78,
+      "mapY": 28,
+      "hasMagma": true,
+      "hasGuardian": true,
+      "detail": "Thermal vents, active magma pools, and fortified high-tier squads."
+    },
+    {
+      "id": "blackout_citadel",
+      "name": "Blackout Citadel",
+      "chapter": 4,
+      "minLevel": 8,
+      "tier": 3,
+      "biome": "ruins",
+      "secondaryBiome": "volcanic",
+      "threat": "Extreme",
+      "materials": ["Abyssal Alloy", "Rift Shards"],
+      "pois": [
+        "viaduct_fortress",
+        "smelter_ruins",
+        "geothermal_plant",
+        "sunken_armory",
+        "research_bunker",
+        "machine_depot"
+      ],
+      "mapX": 87,
+      "mapY": 62,
+      "hasMagma": true,
+      "hasGuardian": true,
+      "detail": "Ruined megastructure over magma guarded by heavy sweepers and reinforced vaults."
+    }
+  ]
+}

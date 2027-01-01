@@ -150,6 +150,11 @@ func (h *p2pHub) deployPeer(s *p2pPeer, in Input) {
 	in.Armor = outfit{}
 	if in.Real {
 		in.Gadget = 0
+		if in.Mode != modeVault && in.SectorID != "" {
+			if ok, _ := sectorUnlocked(s.profile.Career, in.SectorID, true); !ok {
+				in.SectorID = ""
+			}
+		}
 	}
 	pilot := deploy(in, Profile{Name: s.profile.Name})
 	pilot.Stage = len(campaign)
@@ -180,10 +185,14 @@ func (h *p2pHub) publish() map[string][]json.RawMessage {
 		}
 	}
 	out := make(map[string][]json.RawMessage, len(h.peers))
+	pop := h.pool.sectorPopBands()
 	for id, s := range h.peers {
 		messages := s.feed.publish(h.roomFor(s), id, &s.profile, s.real, s.compact)
 		if len(messages) == 0 {
 			continue
+		}
+		if n := len(messages); messages[n-1].Type == "lobby" {
+			messages[n-1].SectorPop = pop
 		}
 		data, err := encodeBatch(messages)
 		if err != nil {

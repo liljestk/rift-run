@@ -17,6 +17,7 @@ type catalogMessage struct {
 	Workshop    workshopCatalog
 	ArmorShop   []plate
 	Formats     []raidFormat
+	Sectors     []sectorDef
 	Suits       []Suit
 	Contracts   []Contract
 	Campaign    []campaignStage
@@ -35,7 +36,7 @@ func gameCatalog() catalogMessage {
 		formats[modeFrontier].RealSeconds = formatForRule(false, true).Seconds
 	}
 	return catalogMessage{protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		formats, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
+		formats, content.Sectors.Entries, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
 		catalogSkills(), catalogGadgets(), catalogNamed()}
 }
 
@@ -56,10 +57,11 @@ func publicProfile(p *Profile) profileView {
 }
 
 type wireMessage struct {
-	Board         *bulletin        `json:",omitempty"`
-	Layers        []stratum        `json:",omitempty"`
-	Chart         []districtSurvey `json:",omitempty"`
-	Death         *RunReport       `json:",omitempty"`
+	Board         *bulletin         `json:",omitempty"`
+	Layers        []stratum         `json:",omitempty"`
+	Chart         []districtSurvey  `json:",omitempty"`
+	Death         *RunReport        `json:",omitempty"`
+	SectorPop     map[string]string `json:",omitempty"`
 	V             int
 	Type          string
 	Revision, Seq uint64

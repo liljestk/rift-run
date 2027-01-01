@@ -20,9 +20,12 @@ const (
 )
 
 type Gate struct {
-	Kind   string `json:",omitempty"`
-	Wait   int    `json:",omitempty"`
-	hidden bool
+	Kind     string `json:",omitempty"`
+	Wait     int    `json:",omitempty"`
+	Sealed   bool   `json:",omitempty"`
+	SealSec  int    `json:",omitempty"`
+	sealTick int
+	hidden   bool
 	Point
 	HP, MaxHP int
 	ID        int

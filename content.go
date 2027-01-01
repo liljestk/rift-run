@@ -43,6 +43,7 @@ type enemyDefinition struct {
 type gameContent struct {
 	regionDefinition
 	Districts entries[districtDef]
+	Sectors   entries[sectorDef]
 	Missions  entries[Contract]
 	Campaign  entries[campaignStage]
 	Families  entries[family]
@@ -57,6 +58,7 @@ func mustLoadContent() gameContent {
 	var c gameContent
 	files := map[string]any{"frostline": &c.regionDefinition, "missions": &c.Missions, "families": &c.Families, "enemies": &c.Enemies}
 	files["districts"] = &c.Districts
+	files["sectors"] = &c.Sectors
 	files["campaign"] = &c.Campaign
 	files["caves"] = &c.Caves
 	files["elements"] = &c.Elements
@@ -97,6 +99,7 @@ func (c gameContent) validate() error {
 		c.Elements.validate,
 		func() error { return validateConditions(c.Conditions) },
 		func() error { return validateDistricts(c.Districts) },
+		func() error { return validateSectors(c.Sectors, c.Biomes) },
 		func() error { return validateMissions(c.Missions.Entries, sites) },
 		func() error { return validateCampaign(c.Campaign, sites) },
 		func() error { return validateElites(c.Elites) },
@@ -189,7 +192,8 @@ func (f family) valid() bool {
 }
 
 func validateEnemies(enemies []enemyDefinition) error {
-	kinds := strings.Fields("mite scout leaper walker digger sentry striker sniper turret colossus drifter leviathan shield_carrier repair_drone warden")
+	base := "mite scout leaper walker digger sentry striker sniper turret colossus drifter leviathan shield_carrier repair_drone warden"
+	kinds := strings.Fields(base + " sweeper stalker")
 	if len(enemies) != len(kinds) {
 		return errors.New("missing enemy definitions")
 	}

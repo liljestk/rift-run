@@ -29,7 +29,11 @@ func (h *hub) dispatch(s *session, r *Raid) []wireMessage {
 		f.board = news(h.currentTime())
 		f.post = f.board.Current.ID
 	}
-	return f.publish(r, s.id, &s.profile, s.real, s.compact)
+	msgs := f.publish(r, s.id, &s.profile, s.real, s.compact)
+	if n := len(msgs); n > 0 && msgs[n-1].Type == "lobby" {
+		msgs[n-1].SectorPop = h.pool.sectorPopBands()
+	}
+	return msgs
 }
 func (h *hub) eventJoin(s *session, in Input) (posting, bool) {
 	if in.Real {

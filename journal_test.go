@@ -18,7 +18,7 @@ func TestJournalEnemyAndWeaponTracking(t *testing.T) {
 	before := p.runJournal.Enemies
 	hookRecordEnemyKill(&p, "unknown_enemy")
 	hookRecordEnemyKill(nil, "mite")
-	if p.runJournal.Enemies != before || len(journalEnemies) != 15 {
+	if p.runJournal.Enemies != before || len(journalEnemies) != 17 {
 		t.Fatalf("unexpected enemy mask=%b count=%d", p.runJournal.Enemies, len(journalEnemies))
 	}
 

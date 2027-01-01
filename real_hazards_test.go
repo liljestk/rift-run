@@ -37,8 +37,8 @@ func verifyRealEmitters(t *testing.T, w World, label string) {
 func checkRealVaultHazards(t *testing.T) {
 	t.Helper()
 	for _, tier := range []int{foothills, depths} {
-		a := buildRegion(17, roomKey{true, true, tier}, defaultDistricts)
-		b := buildRegion(17, roomKey{true, true, tier}, defaultDistricts)
+		a := buildRegion(17, roomKey{true, true, tier, ""}, defaultDistricts)
+		b := buildRegion(17, roomKey{true, true, tier, ""}, defaultDistricts)
 		verifyRealEmitters(t, a, "real vault")
 		if !slices.Equal(a.emitters, b.emitters) {
 			t.Fatalf("real vault tier %d emitters not deterministic", tier)
@@ -80,8 +80,8 @@ func countDeepEmitters(w World) (frostN, waterN, gustN int) {
 func checkRealFrontierHazards(t *testing.T) {
 	t.Helper()
 	for _, tier := range []int{foothills, mines, depths} {
-		a := buildRegion(23, roomKey{true, false, tier}, defaultDistricts)
-		b := buildRegion(23, roomKey{true, false, tier}, defaultDistricts)
+		a := buildRegion(23, roomKey{true, false, tier, ""}, defaultDistricts)
+		b := buildRegion(23, roomKey{true, false, tier, ""}, defaultDistricts)
 		verifyRealEmitters(t, a, "real frontier")
 		if !slices.Equal(a.emitters, b.emitters) {
 			t.Fatalf("tier %d emitters not deterministic", tier)
@@ -110,7 +110,7 @@ func checkRealFrontierHazards(t *testing.T) {
 
 func checkPlaceHazardGuards(t *testing.T) {
 	t.Helper()
-	w := buildRegion(5, roomKey{true, false, foothills}, defaultDistricts)
+	w := buildRegion(5, roomKey{true, false, foothills, ""}, defaultDistricts)
 	before := len(w.emitters)
 	w.placeHazard(2, 100, water)
 	w.placeHazard(w.W-3, 100, water)

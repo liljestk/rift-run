@@ -49,7 +49,7 @@ func TestTierRoutes(t *testing.T) {
 		counts := [5]int{}
 		for seed := 0; seed < limit; seed++ {
 			size := 4 + 2*(seed%3)
-			w := buildRegion(uint64(seed), roomKey{true, false, tier}, size)
+			w := buildRegion(uint64(seed), roomKey{true, false, tier, ""}, size)
 			if w.Tier != tier || !w.validRoutes() {
 				t.Fatalf("invalid tier %d seed %d", tier, seed)
 			}

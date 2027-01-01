@@ -114,14 +114,14 @@ func verifyMinesGuardsAndTierAmber(t *testing.T) {
 	t.Helper()
 	guarded := 0
 	for seed := range uint64(5) {
-		guarded += countGuardedGalleries(buildRegion(seed, roomKey{true, false, mines}, 4))
+		guarded += countGuardedGalleries(buildRegion(seed, roomKey{true, false, mines, ""}, 4))
 	}
 	if guarded == 0 {
 		t.Fatal("Mines strata galleries have zero guards")
 	}
-	foot := buildRegion(7, roomKey{true, false, foothills}, 4)
-	mine := buildRegion(7, roomKey{true, false, mines}, 4)
-	deep := buildRegion(7, roomKey{true, false, depths}, 4)
+	foot := buildRegion(7, roomKey{true, false, foothills, ""}, 4)
+	mine := buildRegion(7, roomKey{true, false, mines, ""}, 4)
+	deep := buildRegion(7, roomKey{true, false, depths, ""}, 4)
 	if sumCacheAmber(mine) <= sumCacheAmber(foot) || sumCacheAmber(deep) <= sumCacheAmber(mine) {
 		t.Fatalf("tier amber did not scale: foothills=%d mines=%d depths=%d",
 			sumCacheAmber(foot), sumCacheAmber(mine), sumCacheAmber(deep))

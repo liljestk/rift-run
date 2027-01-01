@@ -95,8 +95,8 @@ func TestWave0CatalogAndCommands(t *testing.T) {
 			t.Fatalf("named weapon %d: got %q", id, tools[id].Name)
 		}
 	}
-	if len(content.Enemies.Entries) != 15 {
-		t.Fatalf("expected 15 enemies, got %d", len(content.Enemies.Entries))
+	if len(content.Enemies.Entries) != 17 {
+		t.Fatalf("expected 17 enemies, got %d", len(content.Enemies.Entries))
 	}
 	if _, err := decodeCommand([]byte(`{"V":2,"Type":"move","UseGadget":true,"Signal":2}`)); err != nil {
 		t.Fatalf("valid move gadget/signal rejected: %v", err)
