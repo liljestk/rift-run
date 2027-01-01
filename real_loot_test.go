@@ -278,8 +278,8 @@ func verifyResearchedFullAmmoAndDrop(t *testing.T, rareLaser int) {
 
 func TestPilotLevelBonus(t *testing.T) {
 	if pilotLevelBonus(1, foothills) != 0 || pilotLevelBonus(3, foothills) != 4 ||
-		pilotLevelBonus(3, mines) != 0 || pilotLevelBonus(5, mines) != 4 ||
-		pilotLevelBonus(6, depths) != 0 || pilotLevelBonus(10, depths) != 8 {
+		pilotLevelBonus(11, mines) != 0 || pilotLevelBonus(13, mines) != 4 ||
+		pilotLevelBonus(25, depths) != 0 || pilotLevelBonus(29, depths) != 8 {
 		t.Fatal("pilot level bonus mismatch")
 	}
 }

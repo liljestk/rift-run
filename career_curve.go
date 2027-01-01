@@ -102,14 +102,16 @@ func (c *career) spendMats(cost [matCount]int) bool {
 }
 
 func (c career) hasParts(r recipe) bool {
-	if c.Scrap >= r.Scrap && c.Circuits >= r.Circuits && c.Alloy >= r.Alloy {
+	hasLegacy := r.Scrap > 0 || r.Circuits > 0 || r.Alloy > 0
+	if hasLegacy && c.Scrap >= r.Scrap && c.Circuits >= r.Circuits && c.Alloy >= r.Alloy {
 		return true
 	}
 	return c.hasMats(r.Mats)
 }
 
 func (c *career) spendParts(r recipe) bool {
-	if c.Scrap >= r.Scrap && c.Circuits >= r.Circuits && c.Alloy >= r.Alloy {
+	hasLegacy := r.Scrap > 0 || r.Circuits > 0 || r.Alloy > 0
+	if hasLegacy && c.Scrap >= r.Scrap && c.Circuits >= r.Circuits && c.Alloy >= r.Alloy {
 		c.Scrap -= r.Scrap
 		c.Circuits -= r.Circuits
 		c.Alloy -= r.Alloy

@@ -113,6 +113,14 @@ func checkPartsAndMatsFallback(t *testing.T) {
 
 func checkRecipeMats(t *testing.T) {
 	t.Helper()
+	matOnly := recipe{Amber: 1, Mats: [matCount]int{0, 0, 2}}
+	if (career{}).hasParts(matOnly) || (&career{}).spendParts(matOnly) {
+		t.Fatal("zero-legacy recipe bypassed MatBank check")
+	}
+	funded := career{MatBank: [matCount]int{0, 0, 2}}
+	if !funded.hasParts(matOnly) || !funded.spendParts(matOnly) || funded.MatBank[2] != 0 {
+		t.Fatalf("zero-legacy recipe failed MatBank spend: %+v", funded.MatBank)
+	}
 	for key, rec := range workshop.Recipes {
 		sum := 0
 		for _, n := range rec.Mats {
@@ -185,6 +193,25 @@ func checkStationLevels(t *testing.T, idx int, st stationDef, ranks, schem, stas
 		}
 		if idx == stationArmory && lv >= 2 && def.MatCost[3]+def.MatCost[4]+def.MatCost[5]+def.MatCost[6]+def.MatCost[7] == 0 {
 			t.Fatalf("armory lv %d must require Ch 2-4 materials", lv+1)
+		}
+		if idx == stationSurvey && lv > 0 {
+			checkSurveyReachable(t, def)
+		}
+	}
+}
+
+func checkSurveyReachable(t *testing.T, def stationLevelDef) {
+	t.Helper()
+	for matIdx, need := range def.MatCost {
+		if need <= 0 {
+			continue
+		}
+		item, ok := lootByID(matIDByIndex(matIdx))
+		if !ok || !slices.ContainsFunc(item.Sectors, func(secID string) bool {
+			sec, found := sectorByID(secID)
+			return found && sec.MinSurveyLv < def.Level
+		}) {
+			t.Fatalf("survey lv %d requires unreachable mat %s before lv %d", def.Level, matIDByIndex(matIdx), def.Level)
 		}
 	}
 }
