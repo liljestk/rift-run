@@ -27,14 +27,26 @@ type career struct {
 	RealXP, ActiveTicks int
 	Cores, Hooks        int
 	parts
-	Research  [projects]bool
-	Pinned    string
-	Skills    [skillCount]uint8
-	Gadgets   [gadgetSlots]int
-	Favorites [storageSize]bool
-	ArmorFav  [armorSlots * armorGrades]bool
-	Loadouts  [loadoutSlots]savedKit
-	Journal   journalRecord
+	Research      [projects]bool
+	Pinned        string
+	Skills        [skillCount]uint8
+	Gadgets       [gadgetSlots]int
+	Favorites     [storageSize]bool
+	ArmorFav      [armorSlots * armorGrades]bool
+	Loadouts      [loadoutSlots]savedKit
+	Journal       journalRecord
+	MatBank       [matCount]int
+	BeltStock     [consumableCount]int
+	AmmoStock     [caliberCount]int
+	Headlamps     int
+	PackTier      uint8
+	CutterTier    uint8
+	SecureTier    uint8
+	RelicMask     uint32
+	SchematicMask uint32
+	Keycards      int
+	ModCopies     [maxModCopies]moddedCopy
+	Overflow      [maxOverflow]packItem
 }
 
 type project struct {

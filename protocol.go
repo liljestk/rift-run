@@ -18,6 +18,7 @@ type catalogMessage struct {
 	ArmorShop   []plate
 	Formats     []raidFormat
 	Sectors     []sectorDef
+	Loot        lootCatalog
 	Suits       []Suit
 	Contracts   []Contract
 	Campaign    []campaignStage
@@ -36,7 +37,7 @@ func gameCatalog() catalogMessage {
 		formats[modeFrontier].RealSeconds = formatForRule(false, true).Seconds
 	}
 	return catalogMessage{protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		formats, content.Sectors.Entries, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
+		formats, content.Sectors.Entries, content.Loot, suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
 		catalogSkills(), catalogGadgets(), catalogNamed()}
 }
 

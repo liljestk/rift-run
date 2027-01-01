@@ -23,6 +23,7 @@ const (
 )
 
 type pilotRC struct {
+	pilotM2
 	Gadget        int `json:",omitempty"`
 	GadgetCharges int `json:",omitempty"`
 	skills        [skillCount]uint8
@@ -71,11 +72,13 @@ type remoteCharge struct {
 }
 
 type worldRC struct {
+	worldM2
 	deferred   []queuedEncounter
 	rockDamage map[cell]uint8
 }
 
 type raidRC struct {
+	raidM2
 	signals      []SignalPing
 	events       []worldEvent
 	eventsInit   bool
