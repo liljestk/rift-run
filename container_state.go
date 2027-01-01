@@ -198,6 +198,9 @@ func dropPilotPackWithExtra(r *Raid, p *Pilot, extra []packItem) {
 	for i := range dropped {
 		retirePackItemDrop(p, &dropped[i])
 	}
+	for i := range extra {
+		extra[i].bonusDone = true
+	}
 	dropped = append(dropped, extra...)
 	if len(dropped) == 0 || len(r.containers) >= maxContainers {
 		return

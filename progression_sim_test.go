@@ -64,7 +64,7 @@ func checkAnomalyMaterialYieldAndProtocol(t *testing.T) {
 	if r.weather.Condition != "seismic" {
 		t.Fatalf("seismic_overload did not enable seismic weather: %+v", r.weather)
 	}
-	// Verify protocol only emits Anomalies on transition ("enter"/"lobby"), never steady-state "raid".
+	// Verify protocol emits Anomalies on both "enter" and "lobby" transitions, never steady-state "raid".
 	prof := Profile{Name: "Scout"}
 	p := deploy(Input{Real: false}, prof)
 	p.Status = "live"
@@ -72,12 +72,17 @@ func checkAnomalyMaterialYieldAndProtocol(t *testing.T) {
 	r.Players = map[string]*Pilot{"p": &p}
 	var f feed
 	enterBatch := f.publish(r, "p", &prof, false, false)
-	if len(enterBatch) == 0 || len(enterBatch[len(enterBatch)-1].Anomalies) == 0 {
+	if len(enterBatch) == 0 || enterBatch[len(enterBatch)-1].Type != "enter" || len(enterBatch[len(enterBatch)-1].Anomalies) == 0 {
 		t.Fatalf("expected Anomalies on enter transition: %+v", enterBatch)
 	}
 	raidBatch := f.publish(r, "p", &prof, false, false)
 	if len(raidBatch) != 1 || raidBatch[0].Type != "raid" || len(raidBatch[0].Anomalies) != 0 {
 		t.Fatalf("expected no Anomalies on steady-state raid frame: %+v", raidBatch)
+	}
+	p.Status = "lost"
+	lobbyBatch := f.publish(r, "p", &prof, false, false)
+	if len(lobbyBatch) == 0 || lobbyBatch[len(lobbyBatch)-1].Type != "lobby" || len(lobbyBatch[len(lobbyBatch)-1].Anomalies) == 0 {
+		t.Fatalf("expected Anomalies on lobby transition: %+v", lobbyBatch)
 	}
 }
 
@@ -187,7 +192,6 @@ func checkOrdinaryFourWeekCareer(t *testing.T) {
 	if lv := p.Career.level(); lv < 22 || lv > 32 {
 		t.Fatalf("week 2 rank=%d want 22..32 (xp=%d)", lv, p.Career.RealXP)
 	}
-	p.Career.SchematicMask |= schematicBit("schematic_rifle") | schematicBit("schematic_energy")
 	decodeSchematic(&p, "schematic_rifle")
 	mustUpgrade(&p, stationArmory, 3, t)
 	mustUpgrade(&p, stationResearch, 3, t)
@@ -214,7 +218,6 @@ func checkOrdinaryFourWeekCareer(t *testing.T) {
 	if p.Career.level() != maxLevel || skillPoints(p.Career.level()) != 24 {
 		t.Fatalf("week 4 rank=%d pts=%d want 50/24 (xp=%d)", p.Career.level(), skillPoints(p.Career.level()), p.Career.RealXP)
 	}
-	p.Career.SchematicMask |= schematicBit("schematic_ordnance") | schematicBit("schematic_cutter")
 	decodeSchematic(&p, "schematic_ordnance")
 	decodeSchematic(&p, "schematic_cutter")
 	for _, st := range []int{stationResearch, stationArmory, stationFabrication, stationSurvey} {

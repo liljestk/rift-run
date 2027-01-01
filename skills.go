@@ -187,19 +187,33 @@ func skillYieldScale(p *Pilot) float64 {
 	return 1 + deepAugerYieldStep*float64(p.skillRank(skillDeepAuger))
 }
 
-func grantSkillMaterialBonus(p *Pilot, c *lootContainer, item packItem, taken int) {
-	if p == nil || c == nil || c.Corpse || c.Kind == "pilot_pack" || item.Category != "material" || taken <= 0 {
+func applyDeepAugerStackBonus(p *Pilot, c *lootContainer, slot int) {
+	if p == nil || c == nil || c.Corpse || c.Kind == "pilot_pack" || slot < 0 || slot >= len(c.Items) {
+		return
+	}
+	it := &c.Items[slot]
+	if it.bonusDone || it.Category != "material" || it.Qty <= 0 {
 		return
 	}
 	scale := skillYieldScale(p)
 	if scale <= 1 {
 		return
 	}
-	extra := int(math.Ceil(float64(taken) * (scale - 1)))
-	if extra > 0 {
-		bonus := item
-		bonus.Qty = extra
-		p.pilotM2.pack.addItem(bonus)
+	extra := int(math.Ceil(float64(it.Qty) * (scale - 1)))
+	it.bonusDone = true
+	stackMax := it.Qty + extra
+	if def, ok := lootByID(it.DefID); ok && def.StackMax > 0 {
+		stackMax = def.StackMax
+	}
+	fit := min(extra, max(0, stackMax-it.Qty))
+	it.Qty += fit
+	rem := extra - fit
+	for rem > 0 && len(c.Items) < maxLootSlotIndex {
+		chunk := min(rem, max(1, stackMax))
+		overflow := *it
+		overflow.Qty = chunk
+		c.Items = append(c.Items, overflow)
+		rem -= chunk
 	}
 }
 

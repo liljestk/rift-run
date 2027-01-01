@@ -116,6 +116,70 @@ func checkDeepAugerContainerBonus(t *testing.T) {
 	if p.pilotM2.pack.Items[0].Qty != 5 {
 		t.Fatalf("pilot_pack re-take duplicated yield: %+v", p.pilotM2.pack.Items)
 	}
+	checkDeepAugerSwapAndPartialTake(t)
+}
+
+func checkDeepAugerSwapAndPartialTake(t *testing.T) {
+	t.Helper()
+	for _, kind := range []string{"toolbox", "ore_seam"} {
+		p := realPilotWith(9, 3)
+		p.Point = Point{20, 20}
+		p.pilotM2.pack = initPilotPack(career{}, false, [3]packItem{}, nil)
+		p.pilotM2.pack.Items = []packItem{makeLootPackItem("scrap_steel", 3)}
+		r := rig()
+		r.Real, r.Rows[20][20] = true, '.'
+		r.containers = []lootContainer{{ID: 2, Kind: kind, Point: p.Point, Items: []packItem{makeLootPackItem("medkit", 1)}}}
+		if !r.lootSwap(&p, 2, 0, 0) || !r.lootTake(&p, 2, 0) {
+			t.Fatalf("%s swap+take failed", kind)
+		}
+		if len(p.pilotM2.pack.Items) != 2 || p.pilotM2.pack.Items[1].Qty != 3 {
+			t.Fatalf("%s lootSwap+lootTake duplicated material: %+v", kind, p.pilotM2.pack.Items)
+		}
+	}
+	checkDeepAugerPartialAndOverflow(t)
+}
+
+func checkDeepAugerPartialAndOverflow(t *testing.T) {
+	t.Helper()
+	// Rank 1 (+12%) on a 4-unit ore_seam stack grants ceil(4*0.12)=+1 ONCE even when taken 1 unit at a time.
+	p := realPilotWith(9, 1)
+	p.Point = Point{20, 20}
+	p.pilotM2.pack = initPilotPack(career{}, false, [3]packItem{}, nil)
+	for range p.pilotM2.pack.Capacity - 1 {
+		p.pilotM2.pack.Items = append(p.pilotM2.pack.Items, packItem{DefID: "relic_compass", Category: "relic", Qty: 1})
+	}
+	p.pilotM2.pack.Items = append(p.pilotM2.pack.Items, makeLootPackItem("scrap_steel", 7))
+	r := rig()
+	r.Real, r.Rows[20][20] = true, '.'
+	r.containers = []lootContainer{{ID: 3, Kind: "ore_seam", Point: p.Point, Items: []packItem{makeLootPackItem("scrap_steel", 4)}}}
+	taken := 0
+	for len(r.containers) > 0 {
+		p.pilotM2.pack.Items[len(p.pilotM2.pack.Items)-1].Qty = 7
+		if !r.lootTake(&p, 3, 0) {
+			t.Fatalf("partial take %d failed", taken)
+		}
+		taken++
+		if taken > 10 {
+			t.Fatal("partial take loop exceeded expected count")
+		}
+	}
+	if taken != 5 {
+		t.Fatalf("partial 1-unit takes yielded %d want 5 (4 + 1 once)", taken)
+	}
+	// Overflow beyond stackMax (8 + ceil(8*0.36)=3 -> 8 + 3) must stay in container, never silently dropped.
+	p3 := realPilotWith(9, 3)
+	p3.Point = Point{20, 20}
+	p3.pilotM2.pack = initPilotPack(career{}, false, [3]packItem{}, nil)
+	r.containers = []lootContainer{{ID: 4, Kind: "ore_seam", Point: p3.Point, Items: []packItem{makeLootPackItem("scrap_steel", 8)}}}
+	if !r.lootTake(&p3, 4, 0) {
+		t.Fatal("overflow container take failed")
+	}
+	if p3.pilotM2.pack.Items[0].Qty != 8 || len(r.containers) != 1 || len(r.containers[0].Items) != 1 || r.containers[0].Items[0].Qty != 3 {
+		t.Fatalf("overflow bonus lost: pack=%+v containers=%+v", p3.pilotM2.pack.Items, r.containers)
+	}
+	if !r.lootTake(&p3, 4, 0) || p3.pilotM2.pack.Items[1].Qty != 3 || len(r.containers) != 0 {
+		t.Fatalf("remaining overflow slot not cleanly lootable: pack=%+v containers=%+v", p3.pilotM2.pack.Items, r.containers)
+	}
 }
 
 func checkOreVeinPickup(t *testing.T) {

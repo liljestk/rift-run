@@ -4,19 +4,20 @@ package main
 import "slices"
 
 type packItem struct {
-	DefID    string
-	Category string
-	ToolID   int
-	ArmorID  int
-	Qty      int
-	Strength int
-	Mods     [4]string
-	Lining   string
-	Loaded   int  `json:",omitempty"`
-	Reserve  int  `json:",omitempty"`
-	HasAmmo  bool `json:",omitempty"`
-	ref      copyRef
-	release  *bool
+	DefID     string
+	Category  string
+	ToolID    int
+	ArmorID   int
+	Qty       int
+	Strength  int
+	Mods      [4]string
+	Lining    string
+	Loaded    int  `json:",omitempty"`
+	Reserve   int  `json:",omitempty"`
+	HasAmmo   bool `json:",omitempty"`
+	ref       copyRef
+	release   *bool
+	bonusDone bool
 }
 
 type moddedCopy struct {
@@ -188,6 +189,7 @@ func (ps *packState) mergePackStack(item packItem, stackMax int) int {
 		}
 		take := min(rem, stackMax-cur.Qty)
 		cur.Qty += take
+		cur.bonusDone = cur.bonusDone || item.bonusDone
 		added += take
 		rem -= take
 	}
@@ -239,13 +241,17 @@ func (ps *packState) canStowSecure(idx int) (bool, string) {
 
 func (ps *packState) dropOnDeath() ([]packItem, []packItem) {
 	dropped := slices.Clone(ps.Items)
+	for i := range dropped {
+		dropped[i].bonusDone = true
+	}
 	for _, b := range ps.Belt {
 		if b.DefID != "" && b.Qty > 0 {
+			b.bonusDone = true
 			dropped = append(dropped, b)
 		}
 	}
 	if ps.Headlamp {
-		dropped = append(dropped, packItem{DefID: "headlamp", Category: "tool", Qty: 1})
+		dropped = append(dropped, packItem{DefID: "headlamp", Category: "tool", Qty: 1, bonusDone: true})
 	}
 	kept := slices.Clone(ps.Secure)
 	ps.Items = nil

@@ -150,13 +150,14 @@ func (r *Raid) lootTake(p *Pilot, containerID, slot int) bool {
 	if !tryUnlockContainer(p, c) {
 		return false
 	}
+	applyDeepAugerStackBonus(p, c, slot)
 	item := c.Items[slot]
+	item.bonusDone = true
 	r.assignPackWeaponRef(p, &item)
 	added, ok := p.pilotM2.pack.addItem(item)
 	if !ok {
 		return false
 	}
-	grantSkillMaterialBonus(p, c, item, added)
 	if added >= item.Qty {
 		c.Items = slices.Delete(c.Items, slot, slot+1)
 	} else {
@@ -209,6 +210,8 @@ func (r *Raid) lootSwap(p *Pilot, containerID, lootSlot, packSlot int) bool {
 	}
 	toContainer := ps.Items[packSlot]
 	toPack := c.Items[lootSlot]
+	toContainer.bonusDone = true
+	toPack.bonusDone = true
 	retirePackWeaponDrop(p, &toContainer)
 	r.assignPackWeaponRef(p, &toPack)
 	c.Items[lootSlot], ps.Items[packSlot] = toContainer, toPack
@@ -241,6 +244,7 @@ func (r *Raid) lootDrop(p *Pilot, packSlot int) bool {
 	if !ok {
 		return false
 	}
+	item.bonusDone = true
 	retirePackWeaponDrop(p, &item)
 	if mergeIdx >= 0 {
 		r.containers[mergeIdx].Items = append(r.containers[mergeIdx].Items, item)
