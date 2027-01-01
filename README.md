@@ -68,6 +68,24 @@ worth five temporary amber each in Fast. Real keeps them intact on extraction. T
 In Fast, release the grapple to carry speed or jump off with Space. Destroying a drone or hunter recharges your dash.
 Scout recharges a dash in two seconds. Vanguard starts with 135 HP and recharges in three seconds.
 
+## Controller & TV couch play
+
+Plug a **PS5 DualSense**, Xbox, or any standard W3C controller into your PC via Bluetooth/USB (or stream via Steam Link / Moonlight to a TV) and press any button — no external key remapper needed. Prompts automatically adapt to PlayStation or Xbox glyphs.
+
+| DualSense / Xbox | Live Raid | Lobby / Workshop / Spectate |
+|---|---|---|
+| Left Stick | Move, sprint (>72% or L3), climb / reel / swim | Move focus (with D-Pad) |
+| Right Stick | 360° aim (with on-screen reticle) | Scroll Loadout / Workshop panels |
+| R2 / RT | Fire weapon or armed element | Quick-step `<select>` next |
+| L2 / LT | Grapple (Fast/Hook) or throw & hold Rope (Real) | Quick-step `<select>` prev |
+| L1 / LB or ✕ / A | Jump | L1/R1 switch tabs · ✕/A confirm or edit `<select>` · Spectate prev / skip kill-cam |
+| R1 / RB | Dash (Fast) / Dig (Real) | Next lobby tab · Spectate next |
+| ○ / B | Loot / Pick up nearby item | Back / close dialog / exit spectate |
+| □ / X | Reload (tap) · Extract / Use console (hold) | — |
+| △ / Y · R3 | Cycle weapon / stow element · R3 backup slot 0 | — |
+| D-Pad | Fast: Water/Ice/Fire/Wind · Real: prev/next weapon, backup, map | Navigate menus / step editing `<select>` |
+| Options / Menu · Create / View | Toggle route map (or DualSense Touchpad) · Mute | Quick Drop in · Mute |
+
 ## Fast hourly case
 
 The board shows this hour’s prize, its Real requirements and the next prize in local time.

@@ -462,3 +462,16 @@ favoring the movement direction. Pulling down from a ledge drops a line in Real.
 neutral holds and lifting the left thumb releases. The right stick aims relative to the pilot and fires outside
 a six-pixel dead zone. Direct touches on the world also aim and fire. In Real, the Dig button toggles the
 aim control between firing and excavation. It resets on deployment and focus loss. Fast retains its dash button.
+
+### Native Gamepad API (couch play)
+
+Standard-mapped W3C Gamepad controllers (`mapping === "standard"`, auto-detecting PlayStation DualSense vs. Xbox
+glyphs from `gamepad.id`) run end-to-end across lobby, Loadout, Workshop, P2P dialog, raids and spectating with zero Go
+server changes (`web/gamepad_map.ts`, `web/gamepad_focus.ts`, `web/gamepad_hud.ts`, `web/gamepad_dom.ts`,
+`web/gamepad_nav.ts`, `web/gamepad_haptics.ts`, `web/gamepad.ts`). Live controller intents merge non-destructively with
+keyboard state in `web/field_input.ts`. Activating a controller suspends `body.touch` (`Assist: false` on join and move)
+for full 16:9 HUD, pack visibility, adaptive button prompts and a native-DPI overlay aim reticle; real keyboard, mouse
+(>12 px) or touch input exits gamepad mode seamlessly. Spatial D-pad/stick focus navigation preserves focus across
+`replaceChildren()` lobby/Workshop rebuilds and steps `<select>` menus inline (`Cross`/`A` edit mode or `L2`/`R2`).
+Polling stops when no standard pad is connected or `document.hidden` is true, and disconnect/blur immediately transmits
+neutral intents. Supported controllers emit throttled `dual-rumble` haptics on hits, blasts and completions.
