@@ -88,6 +88,9 @@ func (r *Raid) stepExits() {
 	}
 	for i := range r.exits {
 		g := &r.exits[i]
+		if g.Sealed {
+			continue
+		}
 		switch g.Kind {
 		case emergencyLift:
 			if g.Wait > 0 {
@@ -131,7 +134,7 @@ func (r *Raid) liftControl(p *Pilot) *Gate {
 	}
 	for i := range r.exits {
 		g := &r.exits[i]
-		if g.Kind == emergencyLift && g.Wait == inactive && r.canReach(p, g.Point) && !r.atGate(p) {
+		if !g.Sealed && g.Kind == emergencyLift && g.Wait == inactive && r.canReach(p, g.Point) && !r.atGate(p) {
 			return g
 		}
 	}
@@ -183,7 +186,7 @@ func (w World) nearest(p Point) Gate {
 	for _, group := range [][]Gate{w.Gates, w.exits} {
 		for _, g := range group {
 			callable := g.Kind == emergencyLift && (w.Tier > 0 || g.ID >= deepLiftBaseID)
-			if g.hidden || (g.Wait != 0 && !callable) || w.solid(g.X, g.Y) || w.wet(g.Point) {
+			if g.Sealed || g.hidden || (g.Wait != 0 && !callable) || w.solid(g.X, g.Y) || w.wet(g.Point) {
 				continue
 			}
 			if betterExit(p, g, best, line) {
@@ -203,7 +206,7 @@ func (r *Raid) exitID(p *Pilot) int {
 	best, bestDist := 0, float64(exitRadius)
 	for _, group := range [][]Gate{r.Gates, r.exits} {
 		for _, g := range group {
-			if g.hidden || g.Wait != 0 || r.solid(g.X, g.Y) || r.wet(g.Point) {
+			if g.Sealed || g.hidden || g.Wait != 0 || r.solid(g.X, g.Y) || r.wet(g.Point) {
 				continue
 			}
 			d := p.distance(g.Point)

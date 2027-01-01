@@ -123,7 +123,7 @@ func (r *Raid) eliminate(p *Pilot) {
 	r.bleed(p, p.vx*0.8, p.vy*0.4-1.4, 48, true)
 	r.recordLoss(p, "")
 	r.drop(p)
-	if r.Ticks > 0 {
+	if r.Ticks > r.endTick() {
 		p.Status = "spectating"
 		p.WatchID = r.initialWatch(p)
 	}
@@ -191,7 +191,7 @@ func (r *Raid) spectateCommand(p *Pilot, in Input) bool {
 		p.Status = "lost"
 		p.WatchID = ""
 		if finished(r) {
-			r.Ticks = 0
+			r.Ticks = r.endTick()
 		}
 		return true
 	}

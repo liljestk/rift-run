@@ -110,6 +110,9 @@ func (w *World) prepareEnemy(p Point, kind, zone string) (Drone, bool) {
 }
 
 func (w *World) forbiddenSpawn(p Point, zone string) bool {
+	if zone == "surge" {
+		return false
+	}
 	return (!w.Compact && w.nearSpawn(p)) || (zone != "approach" && w.quietRoad(p))
 }
 

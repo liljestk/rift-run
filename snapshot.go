@@ -117,7 +117,7 @@ func (r *Raid) snapshot(id string) frame {
 		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes,
 		Caches: hookNearbyCaches(r, x, y, me), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
 		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
-		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.knownExits(), CanExtract: r.atGate(me),
+		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.wireGates(), CanExtract: r.atGate(me),
 		Cores: visible(r.Cores, x, y), Torches: visible(r.Torches, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,
 		Drones: cropDrones(visibleDrones(r.Drones, x, y), focus, r.W, r.H), Ore: visible(r.Ore, x, y), Hz: hz, HoldTicks: holdTicks, Ticks: r.Ticks}
 }

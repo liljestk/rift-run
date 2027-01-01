@@ -120,7 +120,7 @@ func (r *Raid) step() {
 		r.checkRecovery()
 	}
 	for _, p := range r.Players {
-		if p.Status == "spectating" && r.Ticks <= 0 {
+		if p.Status == "spectating" && r.Ticks <= r.endTick() {
 			p.Status = "lost"
 			p.WatchID = ""
 			continue
@@ -131,9 +131,8 @@ func (r *Raid) step() {
 		switch {
 		case p.HP <= 0:
 			r.eliminate(p)
-		case r.Ticks <= 0:
-			r.recordLoss(p, "timeout")
-			r.drop(p)
+		case r.Ticks <= r.endTick():
+			r.expirePilot(p)
 		case p.Hold >= holdTicks && r.stillExtracting(p):
 			p.Status = "secured"
 			r.reserveCase(p)

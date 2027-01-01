@@ -16,6 +16,9 @@ func (r *Raid) checkRecovery() {
 			return
 		}
 	}
+	if r.surgeBlocksRecovery() {
+		return
+	}
 	for _, g := range r.Gates {
 		if r.standardRoute(g) {
 			return
@@ -29,7 +32,7 @@ func (r *Raid) checkRecovery() {
 }
 
 func (w World) standardRoute(g Gate) bool {
-	if w.wet(g.Point) || w.solid(g.X, g.Y) || g.ID <= 0 || g.ID > len(w.Starts) {
+	if g.Sealed || w.wet(g.Point) || w.solid(g.X, g.Y) || g.ID <= 0 || g.ID > len(w.Starts) {
 		return false
 	}
 	w.Real = true
