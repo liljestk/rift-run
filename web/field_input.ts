@@ -41,8 +41,24 @@ function keyboardSignal(keys: ReadonlySet<string>): number {
   return 0;
 }
 
-function selectSlot(keys: ReadonlySet<string>): number {
+function beltSlot(keys: ReadonlySet<string>): number {
+  if (keys.has("Digit5")) {
+    return 1;
+  }
+  if (keys.has("Digit6")) {
+    return 2;
+  }
+  if (keys.has("Digit7")) {
+    return 3;
+  }
+  return 0;
+}
+
+function selectSlot(keys: ReadonlySet<string>, skipBelt: boolean): number {
   for (let i = 0; i < 9; i++) {
+    if (skipBelt && i >= 5 && i <= 7) {
+      continue;
+    }
     if (keys.has("Digit" + i)) {
       return i + 1;
     }
@@ -69,6 +85,8 @@ type MoveOut = {
   Boost: boolean;
   UseGadget: boolean;
   Signal: number;
+  BeltSlot?: number;
+  HeadlampScan?: boolean;
 };
 
 function mergePad(out: MoveOut, real: boolean, pad?: PadIntent) {
@@ -105,7 +123,9 @@ export function moveState(
   firing: boolean,
   hooking: boolean,
   pad?: PadIntent,
+  hasPack?: boolean,
 ): MoveOut {
+  const packMode = Boolean(real && hasPack);
   const dig = real && (keys.has("KeyQ") || (keys.has("Dig") && firing));
   const out: MoveOut = {
     Dash: !real && keys.has("KeyQ"),
@@ -113,7 +133,7 @@ export function moveState(
     Assist: isTouchAssist(),
     Pick: keys.has("KeyF"),
     Reload: keys.has("KeyR"),
-    Select: selectSlot(keys),
+    Select: selectSlot(keys, packMode),
     Left: keys.has("KeyA"),
     Right: keys.has("KeyD"),
     Up: keys.has("KeyW"),
@@ -126,6 +146,8 @@ export function moveState(
     Boost: keys.has("ShiftLeft") || keys.has("ShiftRight"),
     UseGadget: keys.has("KeyG"),
     Signal: keyboardSignal(keys),
+    ...(packMode ? { BeltSlot: beltSlot(keys) || undefined } : {}),
+    ...(packMode && keys.has("KeyN") ? { HeadlampScan: true } : {}),
   };
   return mergePad(out, real, pad);
 }

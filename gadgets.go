@@ -241,6 +241,12 @@ func visibleCharges(r *Raid, focus Point) []RemoteChargeView {
 			out = append(out, RemoteChargeView{ID: c.ID, Owner: c.Owner, Point: c.Point, Angle: c.Angle, Armed: c.Armed})
 		}
 	}
+	// Timed breaching charges project with Armed:false and Ticks>0 so Remote Charge HUD ignores them.
+	for _, c := range r.charges2 {
+		if c.Ticks > 0 && math.Abs(c.X-focus.X) <= viewWidth && math.Abs(c.Y-focus.Y) <= viewHeight {
+			out = append(out, RemoteChargeView{ID: c.ID, Owner: c.Owner, Point: c.Point, Ticks: c.Ticks})
+		}
+	}
 	return out
 }
 

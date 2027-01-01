@@ -30,11 +30,13 @@ import "./surge_hud.css";
 import { warning } from "./events";
 import { updateElements } from "./element_bar";
 import { updateSurgeHud } from "./surge_hud";
+import { updateBeltHud, type BeltTrigger } from "./consumables_fx";
 export type HudState = {
   hurtUntil: number;
   lastStatus: string;
   stock: string;
   onStatsUpdated: () => void;
+  onBelt?: (action: BeltTrigger) => void;
 };
 
 export function element<T extends HTMLElement = HTMLElement>(selector: string) {
@@ -215,11 +217,14 @@ function refreshLobby(
   }
 }
 
-function updateLiveBars(f: Frame, live: boolean) {
+function updateLiveBars(f: Frame, live: boolean, st: HudState) {
   const me = f.Players[f.ID];
   if (live) {
     vitals(f);
     updateTouch(f);
+  }
+  if (st.onBelt) {
+    updateBeltHud(f, st.onBelt);
   }
   const rope =
     me.Tail && !me.OnRope
@@ -276,7 +281,7 @@ export function updateHud(
     live && me.Y - origin.Y > lowDepthTiles,
   );
   updateHeader(f, transport?.mode !== "server");
-  updateLiveBars(f, live);
+  updateLiveBars(f, live, st);
   spectate.sync(f);
   refreshLobby(f, transport, st, live || watching);
 }

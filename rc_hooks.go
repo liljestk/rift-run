@@ -172,6 +172,7 @@ type RemoteChargeView struct {
 	Point
 	Angle float64
 	Armed bool
+	Ticks int `json:",omitempty"`
 }
 
 func isGuardian(kind string) bool {

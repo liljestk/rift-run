@@ -1,0 +1,217 @@
+/* Live-raid inline Loot & Pack Drawer (#loot-drawer). */
+body:not(.live) #loot-drawer {
+  display: none !important;
+}
+
+#loot-drawer button::after {
+  content: none;
+}
+
+body.live #loot-drawer:not([hidden]),
+body.touch.live #loot-drawer:not([hidden]),
+.hurt #loot-drawer:not([hidden]),
+.low #loot-drawer:not([hidden]) {
+  position: absolute;
+  display: block;
+  inset: auto 2vw auto auto;
+  top: 10.5%;
+  z-index: 8;
+  width: min(680px, 92vw);
+  max-height: 74dvh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #8bdfff5c;
+  background: linear-gradient(135deg, #0b1f33f5, #071321f7);
+  backdrop-filter: none;
+  box-shadow: 0 14px 38px rgba(0, 8, 18, 0.65);
+  color: #eaf6ff;
+  font:
+    500 12px/1.3 "Space Grotesk",
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  align-items: stretch;
+  pointer-events: auto;
+}
+
+.ld-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.ld-pane {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid #91cfff33;
+  background: rgba(16, 36, 56, 0.72);
+}
+
+.ld-secure {
+  border-color: #68ffb366;
+}
+
+.ld-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font:
+    700 12px "IBM Plex Mono",
+    monospace;
+  color: #9aefff;
+}
+
+.ld-safe-note {
+  color: #7fffc0;
+  font:
+    600 10px "IBM Plex Mono",
+    monospace;
+}
+
+.ld-lock {
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: rgba(112, 22, 46, 0.75);
+  border: 1px solid #ff5e82;
+  color: #ffdce5;
+  font:
+    700 11px "IBM Plex Mono",
+    monospace;
+}
+
+.ld-lock.ok {
+  background: rgba(14, 72, 54, 0.75);
+  border-color: #68ffb3;
+  color: #d6ffec;
+}
+
+.ld-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--item-color, #9bd4f5);
+  background: rgba(6, 16, 27, 0.78);
+}
+
+.ld-item-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ld-item-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ld-item-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ld-item-main small {
+  color: #a9c4d6;
+  font:
+    600 10px "IBM Plex Mono",
+    monospace;
+}
+
+.ld-badge {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--item-color, #fff);
+  font:
+    700 9px "IBM Plex Mono",
+    monospace;
+}
+
+.ld-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.ld-btn,
+.ld-close {
+  min-height: 26px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid #96c4df55;
+  background: #14324c;
+  color: #eef9ff;
+  font:
+    700 10px "Space Grotesk",
+    sans-serif;
+  cursor: pointer;
+}
+
+.ld-btn.accent {
+  background: #165e70;
+  border-color: #70efff;
+}
+
+.ld-btn.warn {
+  background: #471c2b;
+  border-color: #ff6e8d;
+}
+
+.ld-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ld-swap-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(12, 26, 42, 0.9);
+}
+
+.ld-empty {
+  color: #7b99ad;
+  font-style: italic;
+  padding: 4px 2px;
+}
+
+.ld-stow-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: rgba(14, 48, 38, 0.85);
+  color: #9effcc;
+  font:
+    600 10px "IBM Plex Mono",
+    monospace;
+}
+
+.ld-stow-bar progress {
+  flex: 1;
+  height: 6px;
+  accent-color: #68ffb3;
+}
+
+@media (max-width: 720px) {
+  body.live #loot-drawer:not([hidden]),
+  body.touch.live #loot-drawer:not([hidden]) {
+    inset: auto 3vw auto auto;
+    top: 8%;
+    width: 94vw;
+    max-height: 82dvh;
+  }
+}
