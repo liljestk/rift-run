@@ -18,7 +18,7 @@ export type {
   SkillDef,
 } from "./rc_hooks";
 import { preview } from "./rope_preview";
-// Orthographic Three.js layers. Static textures update only on world changes.
+// Direct GPU Canvas2D compositor. Background and terrain layers update only on changes.
 import { collapse, createShake, type Fractures } from "./collapse";
 import type { Career, Parts, Workshop } from "./rank";
 import type { Protection, Locker } from "./armor";
@@ -44,16 +44,7 @@ import { materials } from "./materials";
 import { drawStations } from "./stations";
 import type { Weather } from "./weather";
 import { compositor } from "./compositor";
-import {
-  width,
-  height,
-  renderScale,
-  terrainWidth,
-  terrainHeight,
-  scale,
-  camWidth,
-  camHeight,
-} from "./art";
+import { terrainWidth, terrainHeight, scale, camWidth, camHeight } from "./art";
 import type { Claim, Exposure, RegionState } from "./events";
 export type Point = { X: number; Y: number };
 export type Gate = Point & {
@@ -204,14 +195,13 @@ function positionBackdrop(
   eye: Point,
   visible: boolean,
 ) {
-  background.plane.scale.setScalar(visible ? 1.13 : 1);
-  background.plane.position.x = visible ? 55 - (110 * eye.X) / f.Size.X : 0;
-  background.plane.position.y = visible ? -30 + (60 * eye.Y) / f.Size.Y : 0;
+  background.scale = visible ? 1.13 : 1;
+  background.position.x = visible ? 55 - (110 * eye.X) / f.Size.X : 0;
+  background.position.y = visible ? -30 + (60 * eye.Y) / f.Size.Y : 0;
 }
 
 export function createView(canvas: HTMLCanvasElement) {
-  const { camera, background, terrain, actors, render, pace } =
-    compositor(canvas);
+  const { camera, background, terrain, render, pace } = compositor(canvas);
   const effects = createEffects();
   const gore = createGore();
   const debris = collapse();
@@ -220,17 +210,12 @@ export function createView(canvas: HTMLCanvasElement) {
   const paintMarkers = createMarkers(canvas);
   const paintTerrain = terrainPainter(terrain.ctx);
   const syncVista = createVistaSync(background.ctx, (redraw) => {
-    background.map.needsUpdate = true;
     if (redraw) {
       render();
     }
   });
-  const offsetX = (width - camWidth) / 2;
-  const offsetY = (camHeight - height) / 2;
   const terrainOffsetX = (terrainWidth - camWidth) / 2;
   const terrainOffsetY = (camHeight - terrainHeight) / 2;
-  actors.plane.position.x = offsetX;
-  actors.plane.position.y = offsetY;
   return (f: Frame, showMap: boolean, eye: Point, now: number, aim: Point) => {
     syncVista(biomeAt(f));
     const status = f.Players[f.ID].Status;
@@ -238,30 +223,26 @@ export function createView(canvas: HTMLCanvasElement) {
     const visible = live || status === "spectating";
     const reduced = pace(now, visible);
     positionBackdrop(background, f, eye, visible);
-    terrain.plane.visible = visible;
-    actors.plane.visible = visible;
+    terrain.visible = visible;
     const kick = live ? shake(f, now) : { x: 0, y: 0 };
-    camera.position.set(kick.x, kick.y, 5);
+    camera.x = kick.x;
+    camera.y = kick.y;
     if (visible) {
       const stage = paintTerrain(f, eye);
-      if (stage.uploaded) {
-        terrain.map.needsUpdate = true;
-      }
-      terrain.plane.position.x =
-        terrainOffsetX + (stage.stageX - eye.X) * scale;
-      terrain.plane.position.y =
-        terrainOffsetY + (eye.Y - stage.stageY) * scale;
-      actors.ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-      draw(actors.ctx, f, eye, now, effects, gore, debris);
-      if (live) {
-        navigation(actors.ctx, f, showMap, now);
-        if (!showMap) {
-          preview(actors.ctx, f, eye, aim);
+      terrain.position.x = terrainOffsetX + (stage.stageX - eye.X) * scale;
+      terrain.position.y = terrainOffsetY + (eye.Y - stage.stageY) * scale;
+      render((c) => {
+        draw(c, f, eye, now, effects, gore, debris);
+        if (live) {
+          navigation(c, f, showMap, now);
+          if (!showMap) {
+            preview(c, f, eye, aim);
+          }
         }
-      }
-      actors.map.needsUpdate = true;
+      });
+    } else {
+      render();
     }
-    render();
     paintMarkers(f, showMap, eye, kick, now, visible, aim, reduced);
   };
 }
@@ -277,7 +258,6 @@ function draw(
   gore: ReturnType<typeof createGore>,
   debris: ReturnType<typeof collapse>,
 ) {
-  c.clearRect(0, 0, camWidth + 2, camHeight + 2);
   snowfall(c, f, eye, now);
   c.save();
   c.translate(-eye.X * scale, -eye.Y * scale);

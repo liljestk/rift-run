@@ -28,6 +28,7 @@ const {
   hashChunkMaterials,
   createChunkStore,
   needsRestage,
+  sameTerrainScene,
 } = await import("./terrain_cache.ts");
 const { computeMuzzle, beamStyle, impactChips, createBeamFx } =
   await import("./beam_fx.ts");
@@ -449,4 +450,31 @@ test("createBeamFx persists shot smoothly across ticks and expires after lifetim
   };
   fx.draw(mockCtx, 1200);
   assert.equal(strokes, 0, "expired beam should not draw after lifetime");
+});
+
+test("sameTerrainScene detects identical 30Hz snapshot contents across fresh JSON frames", () => {
+  const world = makeWorld(260, 140);
+  const f1 = sliceFrame(world, 10, 10, {
+    Ticks: 500,
+    Ore: [{ X: 50, Y: 40 }],
+    Sites: [{ X: 60, Y: 40, Base: false }],
+  });
+  const f2 = sliceFrame(world, 10, 10, {
+    Ticks: 499,
+    Ore: [{ X: 50, Y: 40 }],
+    Sites: [{ X: 60, Y: 40, Base: false }],
+  });
+  assert.equal(
+    sameTerrainScene(f1, f2),
+    true,
+    "fresh JSON frame with identical rows/ore/sites must skip 31k-tile chunk scan",
+  );
+  const f3 = sliceFrame(world, 10, 10, {
+    Ticks: 498,
+    Ore: [],
+    Sites: [{ X: 60, Y: 40, Base: false }],
+  });
+  assert.equal(sameTerrainScene(f1, f3), false);
+  const f4 = sliceFrame(world, 11, 10, { Ticks: 497 });
+  assert.equal(sameTerrainScene(f1, f4), false);
 });

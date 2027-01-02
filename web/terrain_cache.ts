@@ -2,7 +2,9 @@
 import * as art from "./art";
 import { biomeAt, type BiomeID } from "./biomes";
 import { viewTilesW as vw, viewTilesH as vh } from "./constants";
+import { sameTerrainScene } from "./terrain_scene";
 import type { Frame, Point } from "./scene";
+export { sameTerrainScene };
 
 export const CHUNK_TILES = 32;
 export const CHUNK_PAD = 2;
@@ -241,14 +243,11 @@ function blitStage(c: Paint, list: ChunkEntry[], st: Point, full: boolean) {
   return full || list.length > 0;
 }
 
-const sameScene = (a: Frame | undefined, b: Frame) =>
-  !!a &&
-  a.Materials === b.Materials &&
-  a.Ore === b.Ore &&
-  a.Sites === b.Sites &&
-  a.FallenSites === b.FallenSites;
-
-export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
+export function createTerrainCache(
+  c: Paint,
+  paintSlice: SliceFn,
+  onIdle?: (f: Frame) => void,
+) {
   const scratch = art.surface(SLICE_BACK, SLICE_BACK);
   const store = createChunkStore();
   let [worldKey, cov, st] = ["", new Uint8Array(), { ok: false, X: 0, Y: 0 }];
@@ -267,7 +266,8 @@ export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
         store.reset();
       }
       const full = !st.ok || needsRestage(st.X, st.Y, eye, f);
-      if (!full && sameScene(prev, f)) {
+      if (!full && sameTerrainScene(prev, f)) {
+        onIdle?.(f);
         return { stageX: st.X, stageY: st.Y, uploaded: false };
       }
       prev = f;
@@ -284,6 +284,9 @@ export function createTerrainCache(c: Paint, paintSlice: SliceFn) {
         e.ctx.drawImage(scratch.canvas, -PAD_BACK, -PAD_BACK);
       }
       store.markClean(dirty);
+      if (!dirty.length) {
+        onIdle?.(f);
+      }
       return {
         stageX: st.X,
         stageY: st.Y,

@@ -1,5 +1,6 @@
 // Client-side arterial blood spray, crimson mist clouds, kill shockwaves and splattered hit vignette.
 import { scale, camWidth as width, camHeight as height } from "./art";
+import { radialSprite } from "./effects";
 import { spawnGibs, stepGibs, type Gib } from "./gibs";
 import type { Frame, Point } from "./scene";
 import * as cfg from "./settings";
@@ -45,6 +46,13 @@ const maxDrops = 420;
 const maxMist = 48;
 const maxPops = 12;
 const bloodPalette = ["#3d050b", "#5c0811", "#780d17", "#2e0308", "#8f131f"];
+let mistSprite: HTMLCanvasElement | undefined;
+const bloodMist = () =>
+  (mistSprite ??= radialSprite([
+    [0, "rgba(170,12,26,0.52)"],
+    [0.55, "rgba(115,6,16,0.28)"],
+    [1, "rgba(80,0,8,0)"],
+  ]));
 
 function emitMist(mists: Mist[], ev: GoreEvent, baseAngle: number) {
   const mistCount = cfg.goreCount(ev.Fatal ? 8 : 3);
@@ -131,12 +139,8 @@ function stepMistAndPops(c: Paint, mists: Mist[], pops: Pop[], dt: number) {
     const r = m.r + m.grow * Math.sqrt(t);
     const px = m.x * scale;
     const py = m.y * scale;
-    const g = c.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, `rgba(170, 12, 26, ${(1 - t) * 0.52})`);
-    g.addColorStop(0.55, `rgba(115, 6, 16, ${(1 - t) * 0.28})`);
-    g.addColorStop(1, "rgba(80, 0, 8, 0)");
-    c.fillStyle = g;
-    c.fillRect(px - r, py - r, r * 2, r * 2);
+    c.globalAlpha = 1 - t;
+    c.drawImage(bloodMist(), px - r, py - r, r * 2, r * 2);
   }
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i];

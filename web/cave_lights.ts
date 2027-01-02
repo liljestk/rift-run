@@ -3,8 +3,36 @@
 import { scale } from "./art";
 import { biomeAt } from "./biomes";
 import { alphaHex, toneFor, type DepthLighting, type DepthTone } from "./depth";
+import { radialSprite } from "./effects";
 import { project } from "./marker_icons";
 import type { Frame, Point } from "./scene";
+
+let holeSprite: HTMLCanvasElement | undefined;
+const torchSprites = new Map<string, HTMLCanvasElement>();
+
+function darknessHole() {
+  return (holeSprite ??= radialSprite([
+    [0, "#000f"],
+    [0.2, "#000f"],
+    [1, "#0000"],
+  ]));
+}
+
+function torchGlow(color: string, alpha: number) {
+  const key = color + alphaHex(alpha);
+  let sprite = torchSprites.get(key);
+  if (!sprite) {
+    if (torchSprites.size >= 16) {
+      torchSprites.clear();
+    }
+    sprite = radialSprite([
+      [0, key],
+      [1, color + "00"],
+    ]);
+    torchSprites.set(key, sprite);
+  }
+  return sprite;
+}
 
 type Paint = CanvasRenderingContext2D;
 type Kick = { x: number; y: number };
@@ -71,17 +99,14 @@ export function caveLights(c: Paint, f: Frame, view: OverlayView, now: number) {
     c.fillStyle = tone.Dark + alphaHex(light.MaxDarkness * ratio);
     c.fillRect(-view.x, -view.y, view.w, view.h);
     c.globalCompositeOperation = "destination-out";
+    const hole = darknessHole();
     for (const [at, tiles] of lights(f, light)) {
       const pt = project(at.X, at.Y, eye, kick, sx, sy, scale);
       const r = tiles * scale * sx;
       if (r <= 0) {
         continue;
       }
-      const hole = c.createRadialGradient(pt.x, pt.y, r * 0.2, pt.x, pt.y, r);
-      hole.addColorStop(0, "#000f");
-      hole.addColorStop(1, "#0000");
-      c.fillStyle = hole;
-      c.fillRect(pt.x - r, pt.y - r, 2 * r, 2 * r);
+      c.drawImage(hole, pt.x - r, pt.y - r, 2 * r, 2 * r);
     }
     c.restore();
   }
@@ -110,11 +135,13 @@ function torch(
   }
   c.save();
   c.globalCompositeOperation = "lighter";
-  const glow = c.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, r);
-  glow.addColorStop(0, tone.Torch + alphaHex(light.TorchGlowAlpha));
-  glow.addColorStop(1, tone.Torch + "00");
-  c.fillStyle = glow;
-  c.fillRect(pt.x - r, pt.y - r, 2 * r, 2 * r);
+  c.drawImage(
+    torchGlow(tone.Torch, light.TorchGlowAlpha),
+    pt.x - r,
+    pt.y - r,
+    2 * r,
+    2 * r,
+  );
   c.restore();
   c.fillStyle = light.TorchStem;
   c.fillRect(pt.x - 1, pt.y, 2, 6 * sx);

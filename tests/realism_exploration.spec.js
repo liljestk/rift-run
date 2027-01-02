@@ -41,8 +41,8 @@ async function observeRaid(page) {
 }
 
 function installGlCounter() {
-  const gl = WebGL2RenderingContext.prototype;
-  const draw = gl.drawElements;
+  const c2d = CanvasRenderingContext2D.prototype;
+  const draw = c2d.drawImage;
   window.__glFrames = [];
   let now = 0;
   const tick = (t) => {
@@ -50,8 +50,8 @@ function installGlCounter() {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  gl.drawElements = function (...args) {
-    if (now !== window.__glFrames.at(-1)) {
+  c2d.drawImage = function (...args) {
+    if (this.canvas?.id === "view" && now !== window.__glFrames.at(-1)) {
       window.__glFrames.push(now);
     }
     return draw.apply(this, args);

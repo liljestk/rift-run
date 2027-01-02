@@ -1,15 +1,4 @@
-// The same painted layers feed WebGL and the Canvas 2D fallback.
-import {
-  CanvasTexture,
-  LinearFilter,
-  Mesh,
-  MeshBasicMaterial,
-  OrthographicCamera,
-  PlaneGeometry,
-  SRGBColorSpace,
-  Scene,
-  WebGLRenderer,
-} from "three";
+// Direct GPU-accelerated Canvas2D compositor with cached background/terrain layers.
 import {
   surface,
   renderScale,
@@ -21,48 +10,45 @@ import {
   camHeight,
 } from "./art";
 
-function layer(
-  scene: Scene,
-  z: number,
-  w = width,
-  h = height,
-  dpr = renderScale,
-) {
-  const ctx = surface(w * dpr, h * dpr);
-  const map = new CanvasTexture(ctx.canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearFilter;
-  map.generateMipmaps = false;
-  const plane = new Mesh(
-    new PlaneGeometry(w, h),
-    new MeshBasicMaterial({
-      map,
-      transparent: z > 0,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  plane.position.z = z;
-  plane.renderOrder = z;
-  scene.add(plane);
-  return { ctx, map, plane, w, h, dpr };
+export type Layer = {
+  ctx: CanvasRenderingContext2D;
+  w: number;
+  h: number;
+  position: { x: number; y: number };
+  scale: number;
+  visible: boolean;
+};
+
+function makeLayer(w = width, h = height, dpr = renderScale): Layer {
+  return {
+    ctx: surface(w * dpr, h * dpr),
+    w,
+    h,
+    position: { x: 0, y: 0 },
+    scale: 1,
+    visible: true,
+  };
 }
 
-// Drop only framebuffer resolution after sustained misses. Retain the same aiming coordinates.
-function pacing(renderer: WebGLRenderer) {
+// Drop framebuffer resolution only after sustained misses on software/slow devices.
+function pacing(canvas: HTMLCanvasElement) {
   const fullW = width * renderScale;
   const fullH = height * renderScale;
   let started = 0;
   let count = 0;
+  let misses = 0;
+  let wasLive = false;
   let reduced = false;
   return {
     step(now: number, live: boolean) {
-      if (!live || !started || now - started > 1800) {
+      if (!live || !wasLive || !started || now - started > 1800) {
+        wasLive = live;
         started = now;
         count = 0;
+        misses = 0;
         if (reduced && !live) {
-          renderer.setSize(fullW, fullH, false);
+          canvas.width = fullW;
+          canvas.height = fullH;
           reduced = false;
         }
         return reduced;
@@ -73,92 +59,60 @@ function pacing(renderer: WebGLRenderer) {
         return reduced;
       }
       const rate = (count * 1000) / span;
-      if (!reduced && rate < 50) {
-        renderer.setSize(1280, 720, false);
+      misses = rate < 45 ? misses + 1 : 0;
+      if (!reduced && misses >= 2) {
+        canvas.width = 1280;
+        canvas.height = 720;
         reduced = true;
       }
       started = now;
       count = 0;
       return reduced;
     },
-    isReduced: () => reduced,
-  };
-}
-
-function makeCamera() {
-  const hw = camWidth / 2;
-  const hh = camHeight / 2;
-  const camera = new OrthographicCamera(-hw, hw, hh, -hh, 0.1, 10);
-  camera.position.z = 5;
-  return camera;
-}
-
-type Layer = ReturnType<typeof layer>;
-
-function flatRenderer(
-  canvas: HTMLCanvasElement,
-  layers: Layer[],
-  camera: OrthographicCamera,
-) {
-  const fw = width * renderScale;
-  const fh = height * renderScale;
-  canvas.width = fw;
-  canvas.height = fh;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw Error("Canvas unavailable");
-  }
-  canvas.dataset.renderer = "2d";
-  const sx = fw / camWidth;
-  const sy = fh / camHeight;
-  return () => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, fw, fh);
-    ctx.setTransform(sx, 0, 0, sy, 0, 0);
-    for (const { plane, ctx: source, w: lw, h: lh } of layers) {
-      if (!plane.visible) {
-        continue;
-      }
-      const w = lw * plane.scale.x;
-      const h = lh * plane.scale.y;
-      const x = (camWidth - w) / 2 + plane.position.x - camera.position.x;
-      const y = (camHeight - h) / 2 - plane.position.y + camera.position.y;
-      ctx.drawImage(source.canvas, x, y, w, h);
-    }
   };
 }
 
 export function compositor(canvas: HTMLCanvasElement) {
-  const camera = makeCamera();
-  const scene = new Scene();
-  const background = layer(scene, 0);
-  const terrain = layer(scene, 1, terrainWidth, terrainHeight);
-  const actors = layer(scene, 2);
-  const layers = { background, terrain, actors, camera };
-  const context = canvas.getContext("webgl2", {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: "high-performance",
-  });
-  if (!context) {
-    const render = flatRenderer(canvas, [background, terrain, actors], camera);
-    return { ...layers, render, pace: () => false };
+  const camera = { x: 0, y: 0 };
+  const background = makeLayer();
+  const terrain = makeLayer(terrainWidth, terrainHeight);
+  canvas.width = width * renderScale;
+  canvas.height = height * renderScale;
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) {
+    throw Error("Canvas unavailable");
   }
-  const renderer = new WebGLRenderer({
-    canvas,
-    context,
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-  });
-  renderer.setSize(width * renderScale, height * renderScale, false);
-  const pacer = pacing(renderer);
+  canvas.dataset.renderer = "2d";
+  const pacer = pacing(canvas);
+
+  const blit = (l: Layer) => {
+    if (!l.visible) {
+      return;
+    }
+    const w = l.w * l.scale;
+    const h = l.h * l.scale;
+    const x = (camWidth - w) / 2 + l.position.x - camera.x;
+    const y = (camHeight - h) / 2 - l.position.y + camera.y;
+    ctx.drawImage(l.ctx.canvas, x, y, w, h);
+  };
+
   return {
-    ...layers,
-    render: () => renderer.render(scene, camera),
+    background,
+    terrain,
+    camera,
+    render(drawDynamic?: (c: CanvasRenderingContext2D) => void) {
+      const sx = canvas.width / camWidth;
+      const sy = canvas.height / camHeight;
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
+      blit(background);
+      blit(terrain);
+      if (drawDynamic) {
+        ctx.save();
+        ctx.translate(-camera.x, camera.y);
+        drawDynamic(ctx);
+        ctx.restore();
+      }
+    },
     pace: pacer.step,
   };
 }

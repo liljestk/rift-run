@@ -10,72 +10,12 @@ import {
   createTerrainCache,
   type ChunkEntry,
 } from "./terrain_cache";
+import { rockTile } from "./terrain_scene";
 import type { Frame } from "./scene";
 
 type Paint = CanvasRenderingContext2D;
-const size = 512;
 const shadowRange = 26;
 const SLICE_PX = CHUNK_SLICE * scale;
-
-function buildRockField() {
-  const roll = random(143);
-  const field = new Float32Array(size * size);
-  for (let pitch = 64; pitch >= 2; pitch /= 2) {
-    const n = size / pitch;
-    const grid = Float32Array.from({ length: n * n }, () => roll() - 0.5);
-    for (let y = 0; y < size; y++) {
-      const v = Math.floor(y / pitch);
-      const fy = y / pitch - v;
-      for (let x = 0; x < size; x++) {
-        const u = Math.floor(x / pitch);
-        const fx = x / pitch - u;
-        const next = (u + 1) % n;
-        const a = grid[v * n + u] * (1 - fx) + grid[v * n + next] * fx;
-        const b =
-          grid[((v + 1) % n) * n + u] * (1 - fx) +
-          grid[((v + 1) % n) * n + next] * fx;
-        field[y * size + x] += (a * (1 - fy) + b * fy) * Math.sqrt(pitch);
-      }
-    }
-  }
-  return field;
-}
-
-const baseField = buildRockField();
-
-// FNV-1a over UTF-16 units. Distinct biome ids get distinct seeds (cavern and canyon share a first letter).
-function hashId(id: string) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
-  }
-  return h >>> 0;
-}
-
-function rockTile(style: BiomeStyle) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const c = canvas.getContext("2d");
-  if (!c) {
-    throw Error("Missing texture context");
-  }
-  const roll = random(143 + hashId(style.id));
-  const raw = c.createImageData(size, size);
-  const data = raw.data;
-  const [br, bg, bb] = style.rock;
-  for (let i = 0; i < baseField.length; i++) {
-    const slope = baseField[i] - baseField[(i + size - 1) % baseField.length];
-    const line = Math.sin(baseField[i] * 2 + (i >> 9) * style.strata);
-    const delta = baseField[i] * 4 + slope * 24 + line * 7 + roll() * 13;
-    const o = i * 4;
-    data[o] = br + delta;
-    data[o + 1] = bg + delta;
-    data[o + 2] = bb + delta;
-    data[o + 3] = 255;
-  }
-  c.putImageData(raw, 0, 0);
-  return canvas;
-}
 
 function shadeWorld(
   f: Frame,
@@ -201,27 +141,41 @@ function relief(
 function patternCache(c: Paint) {
   const cache = new Map<string, CanvasPattern>();
   const tiles = new Map<string, HTMLCanvasElement>();
-  return (style: BiomeStyle, wall: boolean, depth?: DepthConfig) => {
-    const key = style.id + (wall ? ":wall" : "");
-    let pat = cache.get(key);
-    if (!pat) {
-      let tile = tiles.get(style.id);
-      if (!tile) {
-        tile = rockTile(style);
-        tiles.set(style.id, tile);
-      }
-      const tone = depth?.Biomes[style.id];
-      const source =
-        wall && depth && tone
-          ? wallTile(tile, tone.Dark, depth.Lighting.WallShadowAlpha)
-          : tile;
-      pat = c.createPattern(source, "repeat") ?? undefined;
+  return {
+    get(style: BiomeStyle, wall: boolean, depth?: DepthConfig) {
+      const key = style.id + (wall ? ":wall" : "");
+      let pat = cache.get(key);
       if (!pat) {
-        throw Error("Missing rock tile");
+        let tile = tiles.get(style.id);
+        if (!tile) {
+          tile = rockTile(style);
+          tiles.set(style.id, tile);
+        }
+        const tone = depth?.Biomes[style.id];
+        const source =
+          wall && depth && tone
+            ? wallTile(tile, tone.Dark, depth.Lighting.WallShadowAlpha)
+            : tile;
+        pat = c.createPattern(source, "repeat") ?? undefined;
+        if (!pat) {
+          throw Error("Missing rock tile");
+        }
+        cache.set(key, pat);
       }
-      cache.set(key, pat);
-    }
-    return pat;
+      return pat;
+    },
+    warmOne(f: Frame) {
+      for (const id of f.Biomes ?? []) {
+        const style = biomes[id as keyof typeof biomes];
+        if (!style || tiles.has(style.id)) {
+          continue;
+        }
+        const tile = rockTile(style);
+        tiles.set(style.id, tile);
+        cache.set(style.id, c.createPattern(tile, "repeat")!);
+        return;
+      }
+    },
   };
 }
 
@@ -257,8 +211,8 @@ function paintChunkSlice(
     Biomes: [entry.biome],
   };
   const style = biomes[entry.biome];
-  const texture = patternFor(style, false, world.Depth);
-  const wall = patternFor(style, true, world.Depth);
+  const texture = patternFor.get(style, false, world.Depth);
+  const wall = patternFor.get(style, true, world.Depth);
   const texScale = 1 / renderScale;
   const shift = new DOMMatrix()
     .translate(-b.padX * scale, -b.padY * scale)
@@ -291,9 +245,13 @@ function paintChunkSlice(
 
 export function terrainPainter(c: Paint) {
   let patternFor: ReturnType<typeof patternCache> | undefined;
-  const cache = createTerrainCache(c, (sc, entry, world, covered) => {
-    patternFor ??= patternCache(sc);
-    paintChunkSlice(sc, entry, world, covered, patternFor);
-  });
+  const cache = createTerrainCache(
+    c,
+    (sc, entry, world, covered) => {
+      patternFor ??= patternCache(sc);
+      paintChunkSlice(sc, entry, world, covered, patternFor);
+    },
+    (f) => patternFor?.warmOne(f),
+  );
   return cache.paint;
 }

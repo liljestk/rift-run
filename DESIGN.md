@@ -446,7 +446,7 @@ Damage is still possible. Death and timeout take precedence over extraction.
 
 ## Client and verification
 
-Three.js composites Full-HD 2× (`1920 × 1080`, `renderScale = 2` with antialiasing) orthographic layers over five
+The direct GPU-accelerated Canvas2D compositor (`web/compositor.ts`, `alpha: false`, `renderScale = 2` at `1920 × 1080`) composites cached background and terrain layers directly onto `#view` and draws dynamic world actors in-place without cross-API WebGL `CanvasTexture` uploads, over five
 photorealistic painted biome parallax vistas (`web/vista.ts`, using `frostline.png` for alpine and `vista_cavern.jpg`,
 `vista_canyon.jpg`, `vista_volcanic.jpg`, `vista_ruins.jpg` with instant procedural fallbacks). Surface biome floors
 (`world_shapes.go`) and outpost foundations (`world.go:platform`, grounded grapple gantries in `traversal.go`) fuse
@@ -455,13 +455,12 @@ continuously into deep bedrock, while surface snow/crust (`materials.go`), flora
 (`web/depth.ts`). Prebaked per-biome rock textures and seamless procedural PBR-style material patterns scaled 1:1 to
 physical HD pixels (`web/terrain_textures.ts`, `web/biomes.ts`, `web/district.ts`), quadratic organic rock contours
 (`web/contours.ts`), world-aligned padded `32 × 32` 2× HD terrain chunk caching with a 56-chunk LRU and staged
-`2064 × 1176` WebGL/2D terrain backing plane (`web/terrain_cache.ts`, `web/terrain.ts`, `web/compositor.ts`), upgraded
+`2064 × 1176` terrain backing plane (`web/terrain_cache.ts`, `web/terrain.ts`, `web/compositor.ts`), upgraded
 biome flora (`web/forest.ts`) with biome-exact destruction materials (`rock` spires, `scrap` masts, weathered `wood`
 pines), realistic grounded weapon silhouettes, tactical cases, salvage chests, faceted ore clusters, Core containment
 canisters, industrial stations and poured-concrete bunkers (`web/weapon_silhouettes.ts`, `web/props_draw.ts`,
 `web/chase.ts`, `web/stations.ts`, `web/gates.ts`), and HD muzzle-origin decaying plasma/laser beams (`web/beam_fx.ts`,
-`web/actors.ts`) preserve the realistic side view. If the browser cannot create a WebGL2 context, `web/compositor.ts`
-draws the same layers with Canvas 2D. Web Audio starts on deployment.
+`web/actors.ts`) preserve the realistic side view. Web Audio starts on deployment.
 Snapshots interpolate at display cadence through an adaptive jitter buffer (1.15–3 ticks) across consecutive or skipped frames,
 while continuous sub-tile camera framing (156 × 87.75 tiles inside the 172 × 98 snapshot overscan) prevents integer-tile camera lurching.
 Effects are bounded to 420 particles and 24 flashes. Pilot hits and kills emit bounded server gore events (`Gore` in
@@ -470,11 +469,11 @@ kill shockwaves, tumbling pilot gibs (cracked helmets, limbs, bone shards, visce
 and persistent organic terrain bloodstains with oozing wall/ceiling drips and floor puddles (capped at 420 drops,
 48 mist puffs, 64 gibs, 560 stains) that clear automatically when their tile is destroyed.
 Under sustained load below 50 FPS, the framebuffer steps down from 1920 × 1080 to 1280 × 720 until the next lobby.
-web/vite.config.js splits vendor bundles (`three`, `qr`) from the application chunk while `scripts/gen-sw.mjs` precaches all output assets.
+web/vite.config.js splits vendor bundles (`qr`) from the application chunk while `scripts/gen-sw.mjs` precaches all output assets.
 A transparent native-DPI 2D overlay (`#overlay`, `web/markers.ts` and `web/marker_icons.ts`) renders crisp icon-first
 world markers (cores, loot pips, gate beacons, directional edge pointers), pilot callsigns, and proximity-only `[F]` / `[E]`
-prompts aligned with camera shake without upscaling the WebGL canvas.
-The browser test measures WebGL submissions over four seconds of sprinting and firing.
+prompts aligned with camera shake.
+The browser test measures `#view` compositor submissions over four seconds of sprinting and firing.
 The Go benchmark measures 20 simulated pilots including serialization, excluding sockets and browser rendering.
 
 For public play add authenticated profiles, independent room workers and rate limits.

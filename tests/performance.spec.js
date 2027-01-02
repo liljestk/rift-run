@@ -1,9 +1,9 @@
-// Measure actual Three.js submissions during a moving, drilling raid.
+// Measure actual #view compositor submissions during a moving, drilling raid.
 import { test, expect } from "@playwright/test";
 test("sustained movement and drilling", async ({ page }, info) => {
   await page.addInitScript(() => {
-    const gl = WebGL2RenderingContext.prototype;
-    const draw = gl.drawElements;
+    const c2d = CanvasRenderingContext2D.prototype;
+    const draw = c2d.drawImage;
     window.framesMs = [];
     let now = 0;
     const tick = (t) => {
@@ -11,8 +11,8 @@ test("sustained movement and drilling", async ({ page }, info) => {
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    gl.drawElements = function (...args) {
-      if (now !== window.framesMs.at(-1)) {
+    c2d.drawImage = function (...args) {
+      if (this.canvas?.id === "view" && now !== window.framesMs.at(-1)) {
         window.framesMs.push(now);
       }
       return draw.apply(this, args);

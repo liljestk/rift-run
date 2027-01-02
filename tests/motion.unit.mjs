@@ -104,3 +104,10 @@ test("solidRows reuses unchanged row strings across snapshots", () => {
   assert.equal(next[0], prev.Rows[0]);
   assert.equal(next[1], "####.");
 });
+
+test("solidRows skips regex replacement on pure air/rock rows without prev match", () => {
+  const pure = "....####....####....";
+  const out = solidRows([pure, "..v.."]);
+  assert.equal(out[0], pure);
+  assert.equal(out[1], "..#..");
+});

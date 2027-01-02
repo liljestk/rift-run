@@ -5,18 +5,16 @@ import { test, expect } from "@playwright/test";
 async function deep(page, cavernLine) {
   await page.addInitScript(() => {
     window.depth = { holes: 0, torches: 0, patterns: 0 };
-    const radial = CanvasRenderingContext2D.prototype.createRadialGradient;
-    CanvasRenderingContext2D.prototype.createRadialGradient = function (
-      ...args
-    ) {
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       if (this.canvas.id === "overlay") {
-        if (args[2] === 1) {
-          window.depth.torches++;
-        } else if (Math.abs(args[2] - args[5] * 0.2) < 0.01) {
+        if (this.globalCompositeOperation === "destination-out") {
           window.depth.holes++;
+        } else if (this.globalCompositeOperation === "lighter") {
+          window.depth.torches++;
         }
       }
-      return radial.apply(this, args);
+      return drawImage.apply(this, args);
     };
     const pattern = CanvasRenderingContext2D.prototype.createPattern;
     CanvasRenderingContext2D.prototype.createPattern = function (...args) {

@@ -217,7 +217,7 @@ function schedule() {
 
 function paint(now: number) {
   pending = false;
-  const sampled = timeline.at(now);
+  const sampled = timeline.at(performance.now());
   if (!latest || !sampled || document.hidden) {
     return;
   }

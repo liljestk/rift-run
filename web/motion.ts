@@ -140,13 +140,17 @@ export function sample(a: Frame | undefined, b: Frame, elapsedMs: number) {
 
 type Entry = { frame: Frame; step: number };
 
+const specialTiles = /[asbv]/;
+
 export function solidRows(materials: string[], prev?: Frame) {
   const prevMat = prev?.Materials;
   const prevRows = prev?.Rows;
   return materials.map((row, i) =>
     prevMat && prevRows && prevMat[i] === row
       ? prevRows[i]
-      : row.replace(/[asbv]/g, "#"),
+      : specialTiles.test(row)
+        ? row.replace(/[asbv]/g, "#")
+        : row,
   );
 }
 

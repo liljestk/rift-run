@@ -5,10 +5,7 @@ export default {
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [
-            { name: "three", test: /node_modules[\\/]three[\\/]/ },
-            { name: "qr", test: /node_modules[\\/](jsqr|qrcode)[\\/]/ },
-          ],
+          groups: [{ name: "qr", test: /node_modules[\\/](jsqr|qrcode)[\\/]/ }],
         },
       },
     },
