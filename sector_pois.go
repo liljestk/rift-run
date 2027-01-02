@@ -158,7 +158,9 @@ func (w *World) placeLegacySectorPOI(rng *rand.Rand, id string, slot poiSlot, bi
 	site := landmark{Point: w.buildLandmark(id, slot.x), landmarkDef: def, Bit: 1 << bitIdx}
 	w.installStation(&site)
 	w.Chart[slot.zone].Sites = append(w.Chart[slot.zone].Sites, site)
-	w.landmarkSupply(site, rng)
+	if id == "machine_depot" || id == "research_bunker" || rng.IntN(2) == 0 {
+		w.landmarkSupply(site, rng)
+	}
 }
 
 func (w *World) placeFalloutSectorPOI(rng *rand.Rand, id string, slot poiSlot, bitIdx int) {
@@ -169,12 +171,16 @@ func (w *World) placeFalloutSectorPOI(rng *rand.Rand, id string, slot poiSlot, b
 	def := landmarkDef{ID: spec.ID, Name: spec.Name, Action: spec.Action, Hint: spec.Hint}
 	site := landmark{Point: panel, landmarkDef: def, Panel: panel, Bit: 1 << bitIdx}
 	w.Chart[slot.zone].Sites = append(w.Chart[slot.zone].Sites, site)
-	gear := w.rotation[rng.IntN(commonRotation)]
-	if w.Tier >= mines && rng.IntN(3) == 0 {
-		gear = w.rotation[commonRotation+rng.IntN(rareRotation)]
+	if rng.IntN(100) < 45 {
+		gear := w.rotation[rng.IntN(commonRotation)]
+		if w.Tier >= mines && rng.IntN(3) == 0 {
+			gear = w.rotation[commonRotation+rng.IntN(rareRotation)]
+		}
+		w.Caches = append(w.Caches, Cache{Point: panel, Gear: gear, Amber: spec.Amber})
 	}
-	w.Caches = append(w.Caches, Cache{Point: panel, Gear: gear, Amber: spec.Amber})
-	w.Ore = append(w.Ore, Point{float64(slot.x + 8), float64(roadY - 1)})
+	if rng.IntN(100) < 40 {
+		w.Ore = append(w.Ore, Point{float64(slot.x + 8), float64(roadY - 1)})
+	}
 	w.Torches = append(w.Torches, Point{float64(slot.x - 4), float64(roadY - 5)})
 }
 

@@ -95,31 +95,31 @@ func tuneRealLoot(w *World) {
 
 func keepRealWeapon(w World, c Cache, rng *rand.Rand) bool {
 	if isSealedVaultCache(w, c) {
-		return rng.IntN(100) < 38
+		return rng.IntN(100) < 34
 	}
 	if isDeepVaultCache(w, c) {
-		odds := 16
+		odds := 14
 		if w.Tier == mines {
-			odds = 22
+			odds = 18
 		} else if w.Tier >= depths {
-			odds = 26
+			odds = 22
 		}
 		return rng.IntN(100) < odds
 	}
 	if c.buried || c.gallery || c.Y > w.deepLootLine() {
-		odds := 8
+		odds := 6
 		if w.Tier == mines {
-			odds = 12
+			odds = 10
 		} else if w.Tier >= depths {
-			odds = 16
+			odds = 13
 		}
 		return rng.IntN(100) < odds
 	}
 	odds := 2
 	if w.Tier == mines {
-		odds = 4
+		odds = 3
 	} else if w.Tier >= depths {
-		odds = 6
+		odds = 4
 	}
 	return rng.IntN(100) < odds
 }

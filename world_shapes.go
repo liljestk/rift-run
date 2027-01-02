@@ -52,9 +52,11 @@ func (w *World) addVein(rng *rand.Rand, x, y int) {
 	if w.canBury(x, y) {
 		w.Ore = append(w.Ore, Point{float64(x), float64(y)})
 	}
-	nx, ny := x+2+rng.IntN(3), y+rng.IntN(5)-2
-	if w.canBury(nx, ny) {
-		w.Ore = append(w.Ore, Point{float64(nx), float64(ny)})
+	if rng.IntN(100) < 35 {
+		nx, ny := x+2+rng.IntN(3), y+rng.IntN(5)-2
+		if w.canBury(nx, ny) {
+			w.Ore = append(w.Ore, Point{float64(nx), float64(ny)})
+		}
 	}
 }
 

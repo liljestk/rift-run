@@ -125,7 +125,7 @@ func (w *World) shapeSectorSurface(rng *rand.Rand, sec sectorDef) {
 func (w *World) placeSectorSurfaceDetails(rng *rand.Rand, sec sectorDef) {
 	wildSpans := [][2]int{{500, 960}, {1860, 2400}, {3300, 3740}}
 	for _, span := range wildSpans {
-		for x := span[0] + 40; x < span[1]-40; x += 110 + rng.IntN(45) {
+		for x := span[0] + 40; x < span[1]-40; x += 165 + rng.IntN(60) {
 			if sec.Biome == biomeRuins {
 				w.arch(x-20, x+20, spawnY-44, 5, 0, '#')
 			} else {

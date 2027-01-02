@@ -20,37 +20,51 @@ func (w *World) buildSectorUnderground(rng *rand.Rand, sec sectorDef) {
 	w.Torches = slices.DeleteFunc(w.Torches, func(pt Point) bool { return w.solid(pt.X, pt.Y) })
 }
 
+func pickZones(rng *rand.Rand, count int) [sectorZones]bool {
+	var picked [sectorZones]bool
+	order := rng.Perm(sectorZones)
+	for i := 0; i < min(count, sectorZones); i++ {
+		picked[order[i]] = true
+	}
+	return picked
+}
+
 func (w *World) carveSectorStratum2(st *exploreState) {
+	withCache := pickZones(st.rng, 3)
 	for zi := range sectorZones {
 		ox := zi * district
-		for range 3 {
+		for t := range 3 {
 			x0 := ox + 80 + st.rng.IntN(district-160)
 			y0 := stratum2Y + 45 + st.rng.IntN(160)
 			x1 := min(w.W-40, x0+90+st.rng.IntN(110))
 			y1 := stratum2Y + 55 + st.rng.IntN(155)
 			w.carveTunnel(st.keep, x0, y0, x1, y1, 3)
-			w.placeDeepOre((x0+x1)/2, y0+8)
+			if t == 0 || (t == 1 && st.rng.IntN(2) == 0) {
+				w.placeDeepOre((x0+x1)/2, y0+8)
+			}
 		}
 		cx, cy := ox+220+st.rng.IntN(200), stratum2Y+100+st.rng.IntN(90)
 		w.carveSafeEllipse(st.keep, cx, cy, 18, 8)
 		w.spendBasin(st, cx, cy+4, 16, 4, water)
 		w.Torches = append(w.Torches, Point{float64(cx) + .5, float64(cy-1) + .5})
-		w.placeDeepOre(cx-16, cy+1)
-		w.Caches = append(w.Caches, Cache{
-			Point: Point{float64(cx+10) + .5, float64(cy+2) + .5},
-			Gear:  -1,
-			Amber: 2,
-			Parts: w.coreParts(),
-		})
+		if withCache[zi] {
+			w.Caches = append(w.Caches, Cache{
+				Point: Point{float64(cx+10) + .5, float64(cy+2) + .5},
+				Gear:  -1,
+				Amber: 2,
+				Parts: w.coreParts(),
+			})
+		}
 	}
 }
 
 func (w *World) carveSectorStratum3(st *exploreState) {
+	withCache := pickZones(st.rng, 4)
 	for zi := range sectorZones {
 		ox := zi * district
 		hx, hy := ox+280+st.rng.IntN(120), stratum3Y+100+st.rng.IntN(110)
 		w.carveVaultedHall(st, hx, hy, 32, 13)
-		w.carveSubterraneanLake(st, hx, hy+9)
+		w.carveSubterraneanLake(st, hx, hy+9, withCache[zi])
 		if zi+1 < sectorZones {
 			w.carveTunnel(st.keep, hx+28, hy, ox+district+260, stratum3Y+110, 4)
 		}
@@ -80,12 +94,15 @@ func (w *World) carveSectorStratum4(st *exploreState, sec sectorDef) {
 	if sec.HasMagma {
 		fluid = lava
 	}
+	withBuried := pickZones(st.rng, 4)
 	for zi := range sectorZones {
 		ox := zi * district
 		cx, cy := ox+240+st.rng.IntN(160), stratum4Y+120+st.rng.IntN(90)
 		w.carveSafeEllipse(st.keep, cx, cy, 32, 14)
 		w.carveCoreLake(st, cx, cy+9, fluid)
-		w.placeBuriedMineralCache(cx-34, cy+2)
+		if withBuried[zi] {
+			w.placeBuriedMineralCache(cx-34, cy+2)
+		}
 		if zi == 1 || zi == 3 || zi == 5 {
 			w.placeVaultAlloyChamber(st, ox+480, stratum4Y+170)
 		}
@@ -116,9 +133,7 @@ func (w *World) placeVaultAlloyChamber(st *exploreState, cx, floorY int) {
 	} else if w.Tier == mines {
 		gear, amber = w.rotation[commonRotation+st.rng.IntN(rareRotation)], 9
 	}
-	w.Caches = append(w.Caches,
-		Cache{Point: Point{float64(cx-3) + .5, float64(y1-1) + .5}, Gear: gear, Amber: amber, Parts: p},
-		Cache{Point: Point{float64(cx+3) + .5, float64(y1-1) + .5}, Gear: -1, Amber: 8, Parts: p})
+	w.Caches = append(w.Caches, Cache{Point: Point{float64(cx-3) + .5, float64(y1-1) + .5}, Gear: gear, Amber: amber, Parts: p})
 }
 
 func (w *World) populateSectorEnemies(rng *rand.Rand, sec sectorDef) {

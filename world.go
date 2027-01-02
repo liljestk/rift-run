@@ -177,7 +177,7 @@ func (w *World) placeDistrictExtras(rng *rand.Rand, x int) {
 		} else {
 			w.arch(tx-18, tx+18, top, 6, 4, '#')
 		}
-		if i == 1 || i == 4 {
+		if i == 1 {
 			w.buryCache(tx, top+9, rng)
 		}
 	}
@@ -217,13 +217,13 @@ func (w *World) base(x, y int, rng *rand.Rand) {
 	w.Cores = append(w.Cores, Point{float64(x), float64(y - 2)})
 	for i, dx := range []int{-32, -10, 11, 32} {
 		p := Point{float64(x + dx), float64(y)}
-		if i == 0 || i == 2 {
+		if i == 0 || (i == 2 && w.Compact) {
 			w.Caches = append(w.Caches, Cache{Point: p, Amber: 3})
 		} else if i == 3 {
 			id := rollArmor(rng, baseArmorGrades)
 			w.Caches = append(w.Caches, Cache{Point: p, Armor: id, Strength: armorShop[id-1].Strength, Gear: -1})
 		}
-		if i == 1 || i == 2 {
+		if i == 2 || (i == 1 && w.Compact) {
 			w.Ore = append(w.Ore, Point{p.X + 2, p.Y})
 		}
 	}
@@ -259,7 +259,7 @@ func (w *World) build(x, y int, base bool) {
 }
 
 func (w *World) finish(rng *rand.Rand) {
-	for i := 4; i < len(w.Ore)-4; i += 14 {
+	for i := 4; i < len(w.Ore)-4; i += 26 {
 		o := w.Ore[i]
 		pos := Point{o.X - 5, o.Y}
 		if !w.solid(pos.X, pos.Y) {

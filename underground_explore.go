@@ -126,7 +126,6 @@ func (w *World) exploreUpperSprings(st *exploreState) {
 		w.spendBasin(st, cx, cy+3, 14+st.rng.IntN(5), 4, water)
 		w.Torches = append(w.Torches, Point{float64(cx) + .5, float64(cy-2) + .5})
 		w.placeDeepOre(cx-13, cy+1)
-		w.placeDeepOre(cx+13, cy+1)
 	}
 }
 func (w *World) springAreaClear(keep map[cell]bool, cx, cy int) bool {
@@ -151,7 +150,7 @@ func (w *World) exploreDeepCaverns(st *exploreState, idx int) {
 	if idx+1 < len(w.Chart) {
 		w.carveTunnel(st.keep, h2x+20, h2y, st.offset+district+230, 565, 4)
 	}
-	w.carveSubterraneanLake(st, h2x, h2y+10)
+	w.carveSubterraneanLake(st, h2x, h2y+10, idx%2 == 0)
 	if idx%2 == 0 {
 		w.placeDeepLift(st, idx, h1x, h1y, h2x, h2y)
 	}
@@ -175,9 +174,8 @@ func (w *World) carveVaultedHall(st *exploreState, cx, cy, rx, ry int) {
 	}
 	w.Torches = append(w.Torches, Point{float64(cx-rx/2) + .5, float64(cy) + .5}, Point{float64(cx+rx/2) + .5, float64(cy) + .5})
 	w.placeDeepOre(cx-rx-1, cy+2)
-	w.placeDeepOre(cx+rx+1, cy+2)
 }
-func (w *World) carveSubterraneanLake(st *exploreState, cx, floor int) {
+func (w *World) carveSubterraneanLake(st *exploreState, cx, floor int, withCache bool) {
 	span, depth := 28+st.rng.IntN(10), 7+st.rng.IntN(3)
 	w.spendBasin(st, cx, floor, span, depth, water)
 	ax := cx + span/2 + 8
@@ -195,12 +193,14 @@ func (w *World) carveSubterraneanLake(st *exploreState, cx, floor int) {
 	}
 	w.fillRockBox(ax-5, floor+3, ax+5, floor+3)
 	w.Torches = append(w.Torches, Point{float64(ax) + .5, float64(floor-2) + .5})
-	gear := w.rotation[st.rng.IntN(commonRotation)]
-	if !w.Real || w.Tier >= mines {
-		gear = w.rotation[commonRotation+st.rng.IntN(rareRotation)]
+	if withCache {
+		gear := w.rotation[st.rng.IntN(commonRotation)]
+		if !w.Real || w.Tier >= mines {
+			gear = w.rotation[commonRotation+st.rng.IntN(rareRotation)]
+		}
+		w.Caches = append(w.Caches, Cache{Point: Point{float64(ax) + .5, float64(floor+2) + .5}, Gear: gear, Amber: 5})
+		w.placeDeepOre(ax+5, floor+1)
 	}
-	w.Caches = append(w.Caches, Cache{Point: Point{float64(ax) + .5, float64(floor+2) + .5}, Gear: gear, Amber: 5})
-	w.placeDeepOre(ax+5, floor+1)
 }
 func (w *World) placeDeepLift(st *exploreState, idx, h1x, h1y, h2x, h2y int) {
 	lx, floorY := st.offset+375+st.rng.IntN(50), 566+st.rng.IntN(28)
@@ -229,7 +229,6 @@ func (w *World) exploreAbyssalCore(st *exploreState, idx int) {
 	w.carveCoreLake(st, c1x, c1y+8, fluid)
 	w.carveCoreLake(st, c2x, c2y+8, fluid)
 	w.placeBuriedMineralCache(c1x-30, c1y+2)
-	w.placeBuriedMineralCache(c2x+30, c2y+2)
 	if idx%2 == 1 {
 		w.placeAncientDeepVault(st, st.offset+385+st.rng.IntN(45), 815+st.rng.IntN(28))
 	}
@@ -260,7 +259,7 @@ func (w *World) placeBuriedMineralCache(x, y int) {
 		amber = 5
 	}
 	w.Caches = append(w.Caches, Cache{Point: Point{float64(x) + .5, float64(y) + .5}, Gear: -1, Amber: amber, Parts: w.coreParts()})
-	for _, d := range [3][2]int{{-2, 0}, {2, 0}, {0, -2}} {
+	for _, d := range [2][2]int{{-2, 0}, {2, 0}} {
 		w.placeDeepOre(x+d[0], y+d[1])
 	}
 }
@@ -282,8 +281,7 @@ func (w *World) placeAncientDeepVault(st *exploreState, cx, floorY int) {
 	} else if w.Tier == mines {
 		gear, amber = w.rotation[commonRotation+st.rng.IntN(rareRotation)], 7
 	}
-	w.Caches = append(w.Caches, Cache{Point: Point{float64(cx-3) + .5, float64(y1-1) + .5}, Gear: gear, Amber: amber, Parts: p},
-		Cache{Point: Point{float64(cx+3) + .5, float64(y1-1) + .5}, Gear: -1, Amber: 7, Parts: p})
+	w.Caches = append(w.Caches, Cache{Point: Point{float64(cx-3) + .5, float64(y1-1) + .5}, Gear: gear, Amber: amber, Parts: p})
 }
 func (w *World) placeDeepOre(x, y int) {
 	if w.canBury(x, y) {

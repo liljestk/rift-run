@@ -11,7 +11,7 @@ import (
 
 const (
 	upperCaveBottom      = 490
-	maxCabinsPerDistrict = 2
+	maxCabinsPerDistrict = 1
 	minCabinSpacing      = 60
 )
 
@@ -84,7 +84,7 @@ func (w *World) worm(rng *rand.Rand, cfg caveConfig, state *districtCaves) {
 			pockets++
 			w.carvePocket(rng, cfg, state, int(x), int(y))
 		}
-		if i%wc.OreStride == wc.OreStride/2 && ores < wc.OrePerWorm {
+		if i%wc.OreStride == wc.OreStride/2 && ores < max(1, wc.OrePerWorm/3) {
 			if w.placeTunnelOre(int(x), int(y)+radius+1) {
 				ores++
 			}
