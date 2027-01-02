@@ -153,7 +153,7 @@ func (l lightingConfig) valid() bool {
 		inInt(l.FadeRows, 1, 60),
 		inInt(l.TintRows, 10, 200),
 		inInt(l.DarkRows, 10, 200),
-		inFloat(l.MaxDarkness, 0, 0.85),
+		inFloat(l.MaxDarkness, 0, 0.98),
 		inFloat(l.WallShadowAlpha, 0, 0.95),
 		inFloat(l.RockTintAlpha, 0, 0.8),
 		inInt(l.SoilDepth, 0, 10),

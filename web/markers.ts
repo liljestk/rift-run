@@ -13,7 +13,7 @@ import { whiteout } from "./weather";
 import { stationPrompt } from "./stations";
 import { touchMap } from "./navigation";
 import { missionMarkers, missionPointers } from "./objectives";
-import { caveLights } from "./cave_lights";
+import { canSeePilotLabel, caveLights, type LightSample } from "./cave_lights";
 import { cacheLoot } from "./chase";
 import { gateHealth, gateNearView, gatePalette } from "./gates";
 import {
@@ -69,32 +69,24 @@ const showExitLabel = (g: Gate) =>
 const finalGateSet = (f: Frame) =>
   new Set(f.Surge?.Phase === 3 ? (f.Surge.Final ?? []) : []);
 
-function drawGatesOverlay(
-  c: Paint,
-  f: Frame,
-  eye: Point,
-  kick: Kick,
-  sx: number,
-  sy: number,
-  live: boolean,
-) {
+function drawGatesOverlay(c: Paint, f: Frame, v: Layer, live: boolean) {
   const offer =
     live && !document.body.classList.contains("touch") && canExtract(f);
   const finals = finalGateSet(f);
   for (const g of f.Gates) {
-    if (!gateNearView(g, eye)) {
+    if (!gateNearView(g, v.eye)) {
       continue;
     }
-    const pt = project(g.X, g.Y, eye, kick, sx, sy, scale);
+    const pt = project(g.X, g.Y, v.eye, v.kick, v.sx, v.sy, scale);
     const isFinal = finals.has(g.ID);
     const inRange = offer && !g.Sealed && f.Exit.ID === g.ID;
     if (showExitLabel(g)) {
-      const ly = pt.y - (f.Real && !g.Kind ? 20 : 0) * sy;
-      exitLabel(c, g, pt.x, ly, sy, f.Hz, inRange, isFinal);
+      const ly = pt.y - (f.Real && !g.Kind ? 20 : 0) * v.sy;
+      exitLabel(c, g, pt.x, ly, v.sy, f.Hz, inRange, isFinal);
     } else {
       const color = isFinal ? "#75ffdc" : gatePalette(gateHealth(g)).frame;
       const key = isGamepadMode() ? padGlyphs().use : "E";
-      const y = pt.y - (f.Real ? 50 : 36) * sy;
+      const y = pt.y - (f.Real ? 50 : 36) * v.sy;
       drawGateBeacon(c, pt.x, y, color, inRange, key);
     }
   }
@@ -103,23 +95,22 @@ function drawGatesOverlay(
 function drawCachesOverlay(
   c: Paint,
   f: Frame,
-  eye: Point,
-  kick: Kick,
-  sx: number,
-  sy: number,
+  v: Layer,
   live: boolean,
+  lightAt: LightSample,
 ) {
   const me = f.Players[f.ID];
+  const scanned = (f.ScanUntil ?? 0) > 0;
   for (const cache of f.Caches) {
     const row = f.Rows[Math.floor(cache.Y) - f.Origin.Y];
     if (row?.[Math.floor(cache.X) - f.Origin.X] === "#") {
       continue;
     }
     const dist = Math.hypot(cache.X - me.X, cache.Y - me.Y);
-    if (dist > 14) {
+    if (dist > 14 || (!scanned && lightAt(cache.X, cache.Y) < 0.08)) {
       continue;
     }
-    const pt = project(cache.X, cache.Y, eye, kick, sx, sy, scale);
+    const pt = project(cache.X, cache.Y, v.eye, v.kick, v.sx, v.sy, scale);
     const info = cacheInfo(cache, f);
     if (
       live &&
@@ -127,9 +118,9 @@ function drawCachesOverlay(
       !document.body.classList.contains("touch")
     ) {
       const key = isGamepadMode() ? padGlyphs().pick : "F";
-      drawKeyPrompt(c, pt.x, pt.y - 20 * sy, key, info.title, info.color);
+      drawKeyPrompt(c, pt.x, pt.y - 20 * v.sy, key, info.title, info.color);
     } else {
-      drawCachePip(c, pt.x, pt.y - 16 * sy, info.kind, info.color, info.rare);
+      drawCachePip(c, pt.x, pt.y - 16 * v.sy, info.kind, info.color, info.rare);
     }
   }
 }
@@ -182,40 +173,39 @@ function drawEdgePointers(
 function drawActorsOverlay(
   ctx: Paint,
   f: Frame,
-  eye: Point,
-  kick: Kick,
-  sx: number,
-  sy: number,
+  v: Layer,
   now: number,
+  lightAt: LightSample,
 ) {
   for (const core of f.Cores) {
     const bobY = core.Y + (Math.sin(now * 0.004) * 2) / scale;
-    const pt = project(core.X, bobY, eye, kick, sx, sy, scale);
+    const pt = project(core.X, bobY, v.eye, v.kick, v.sx, v.sy, scale);
     drawCoreMarker(ctx, pt.x, pt.y, now);
   }
   for (const [id, p] of Object.entries(f.Players)) {
     if (
       p.Status !== "live" ||
       !p.Name ||
+      !canSeePilotLabel(f, id, p, lightAt) ||
       (id === f.ID && document.body.classList.contains("touch"))
     ) {
       continue;
     }
-    const pt = project(p.X, p.Y, eye, kick, sx, sy, scale);
+    const pt = project(p.X, p.Y, v.eye, v.kick, v.sx, v.sy, scale);
     drawCallsign(
       ctx,
       pt.x,
-      pt.y - 24 * sy,
+      pt.y - 24 * v.sy,
       p.Mastery ? p.Name + " ✦" + p.Mastery : p.Name,
       id === f.ID,
     );
   }
-  missionMarkers(ctx, f, eye, kick, sx, sy);
+  missionMarkers(ctx, f, v.eye, v.kick, v.sx, v.sy);
 }
 
 type Layer = Parameters<typeof caveLights>[2];
 
-// Darkness first, so every marker and label stays readable on top of it.
+// Actors draw first so cave darkness conceals unlit hostiles while HUD stays readable.
 function drawWorldLayers(
   ctx: Paint,
   f: Frame,
@@ -225,12 +215,12 @@ function drawWorldLayers(
   focus: Point,
   live: boolean,
 ) {
-  caveLights(ctx, f, v, now);
   drawPilotsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now, aim);
+  const lightAt = caveLights(ctx, f, v, now, aim);
   whiteout(ctx, f, focus, v.eye, v.sx, v.sy);
-  drawGatesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
-  drawCachesOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, live);
-  drawActorsOverlay(ctx, f, v.eye, v.kick, v.sx, v.sy, now);
+  drawGatesOverlay(ctx, f, v, live);
+  drawCachesOverlay(ctx, f, v, live, lightAt);
+  drawActorsOverlay(ctx, f, v, now, lightAt);
   runOverlayWorld(ctx, f, v, now);
   if (live && isGamepadMode()) {
     drawGamepadReticle(ctx, f, v.eye, v.kick, v.sx, v.sy, aim);

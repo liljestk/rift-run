@@ -85,9 +85,8 @@ declare a finds, kills or cores fallback. content/campaign.json, content/caves.j
   stratum-aware `nearest()` routing so surface pilots never route downward through rock), and Stratum 4 Abyssal / Magma
   Core (`700..892`, natural sunken basalt lava lakes, obsidian bridges, buried Alloy/Ore seams and sealed Ancient Deep
   Vaults in Fast and Real Depths; cool flooded chambers with Scrap/Circuits and zero lava/Alloy in Real Foothills/Mines).
-  The catalog sends the resolved depth line, lighting parameters and biome palettes as `Depth`. web/depth.ts draws
-  biome-tinted cave backdrop walls, deeper rock tinting, topsoil and ore glints; web/cave_lights.ts draws underground
-  darkness with light holes around pilots, torches and cores before HUD markers; web/weather.ts stops snow below the
+  The catalog sends the resolved depth line, lighting parameters and biome palettes as `Depth`, and `snapshot.go` sends a per-column `Sky` exposure mask (`'1'`/`'0'` above `Origin.Y`, omitted in Vault Run). `web/depth.ts` draws
+  biome-tinted cave backdrop walls, deeper rock tinting, topsoil and ore glints; `web/light_grid.ts`, `web/light_propagate.ts`, `web/light_rays.ts`, `web/light_sources.ts` and `web/cave_lights.ts` compute a `172 × 98` tile-blocked lightmap over world actors (before HUD markers) where depth scales darkness and daylight bounce (softly shaded outdoor overhangs/bridges via wide surface sky reflection, ramping to deep `maxDarkness: 0.95` darkness underground), open roofs/entryways cast vertical daylight and angled sunbeams (`dx = -0.38` / `+0.28`) with air-only bounce propagation and 4-ring solid wall bleed (zero bleed across solid rock walls), local pilots cast DDA ray-marched personal glows (`pilotLight: 6`, plus aimed surface-bouncing cones for Real `Headlamp` and Fast suit visors and `LowLightOptic` night-vision lift), and wall torches, chem flares, lava, fire, Cores, active shots/blasts, shelter lamps and unsealed gates illuminate reachable air while `web/markers.ts` conceals unlit cache pips (unless scanned) and unlit non-Pact non-Core rival callsigns; `web/weather.ts` stops snow below the
   cavern line. stealth.go couples cave darkness to enemy vision: unlit pilots below the cavern line (or under cavern
   roofs) cut enemy sight to 0.52× until illuminated by nearby torches, Cores, burning, or a 1-second muzzle flash, and
   shots, blasts, water and wind can extinguish wall torches. Vault Run has no caves.
@@ -125,7 +124,7 @@ Real has a persistent Workshop, rank and stash. Death, disconnect and timeout fo
 taken into the raid and any unextracted finds. Banked amber, stored weapons and armor,
 contract progress, achievements and Fast XP remain safe. Offline P2P supports both movement rules with local stats only.
 
-Real uses a 1.8 metre pilot scale. Walk at 0.22 tiles/tick, sprint at 0.54 (about 4 and 9.7 m/s) with no dash.
+Real uses a 1.8 metre pilot scale. Walk at 0.54 tiles/tick, sprint at 0.81 (about 9.7 and 14.6 m/s) with no dash.
 Hold RMB to throw up to 24 tiles. The throw follows a gravity arc with a nominal speed of 1.2 tiles per tick.
 The first solid surface catches the line. It hangs vertically to the ground or its length limit. Walk within 1.25 tiles
 to grab it. Hold S when starting at a lip to lower the line over the edge. W and S climb at 0.15 tiles per tick.
@@ -285,7 +284,7 @@ The room retains that tier. Both formats scale rewards and enemies. Frontier add
 
 ## Movement and combat
 
-Go advances at 30 Hz. In Fast, a held grapple attaches to the first solid tile within 88 tiles. The rope limits radial movement
+Go advances at 30 Hz. `locomotion.go` resolves pilot ground contact across a `±0.45`-tile stance (narrower `±0.35`-tile ceiling probe), stepping cleanly up 1- or 2-tile terrain rises with exact 3-tile headroom and snapping down 1- or 2-tile uneven cave slopes without losing ground support; `web/camera_step.ts` and `web/pilot_rig.ts` smoothly damp grounded micro-step vertical offsets. In Fast, a held grapple attaches to the first solid tile within 88 tiles. The rope limits radial movement
 while preserving tangential velocity. Reeling adjusts the constraint. A release keeps momentum,
 a jump detaches with upward speed, and drilling out the anchor breaks the line on the next step.
 Downward impacts above 2.78 tiles per tick cause damage. The rope can cross terrain without wrapping.

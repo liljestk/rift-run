@@ -63,6 +63,7 @@ type frame struct {
 	ID                   string
 	Seed                 uint64
 	Rows                 []string
+	Sky                  string `json:",omitempty"`
 	CoreHint, Carrier    *Point
 	Drones               []Drone
 	Ore                  []Point
@@ -82,6 +83,35 @@ func visible(points []Point, x, y int) []Point {
 		}
 	}
 	return out
+}
+
+// skyMask reports per visible column whether every cell above row y is open air.
+// Scanning upward from y-1 exits in a few rows underground once rock covers columns.
+func (r *Raid) skyMask(x, y, cols int) string {
+	if r.Compact || cols <= 0 {
+		return ""
+	}
+	mask := make([]byte, cols)
+	var active [viewWidth]int
+	for i := range cols {
+		mask[i] = '1'
+		active[i] = i
+	}
+	open := cols
+	for ry := y - 1; ry >= 0 && open > 0; ry-- {
+		row := r.Rows[ry]
+		for k := 0; k < open; {
+			col := active[k]
+			if row[x+col] != '.' {
+				mask[col] = '0'
+				open--
+				active[k] = active[open]
+				continue
+			}
+			k++
+		}
+	}
+	return string(mask)
 }
 
 func (r *Raid) snapshot(id string) frame {
@@ -129,7 +159,7 @@ func (r *Raid) snapshot(id string) frame {
 		Shots: shots, Blasts: blasts, Gore: r.visibleGore(focus),
 		Sites: sites, Online: online, Compact: r.Compact, Biomes: r.Biomes,
 		Caches: hookNearbyCaches(r, x, y, me), CoreHint: nearestPoint(r.Cores, focus), Carrier: r.nearestCarrier(id, focus),
-		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Origin: Point{float64(x), float64(y)},
+		Real: r.Real, Reach: me.lineReach(r.World), ID: id, Seed: r.Seed, Rows: rows, Sky: r.skyMask(x, y, cols), Origin: Point{float64(x), float64(y)},
 		Size: Point{float64(r.W), float64(r.H)}, Players: local, Exit: r.nearest(focus), Gates: r.wireGates(), CanExtract: r.atGate(me),
 		Cores: visible(r.Cores, x, y), Torches: visible(r.Torches, x, y), CoreValue: coreValue, ChargeTicks: chargeTicks, DashDelay: dashDelay,
 		Drones: cropDrones(visibleDrones(r.Drones, x, y), focus, r.W, r.H), Ore: visible(r.Ore, x, y), Hz: hz, HoldTicks: holdTicks, Ticks: r.Ticks}

@@ -1,17 +1,18 @@
 import { test, expect } from "@playwright/test";
 
-// Shift incoming frames below the catalog's CavernLine so the client draws cave
-// walls, darkness and torches. caves_test.go covers generation on the server.
-async function deep(page, cavernLine) {
+// Shift incoming frames below the catalog's CavernLine with sealed overhead sky
+// so the client renders tile-blocked cave darkness, lightmap glows and torches.
+async function deep(page, cavernLine, openShaft = false) {
   await page.addInitScript(() => {
-    window.depth = { holes: 0, torches: 0, patterns: 0 };
+    window.depth = { lightmap: 0, torches: 0, patterns: 0 };
     const drawImage = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       if (this.canvas.id === "overlay") {
-        if (this.globalCompositeOperation === "destination-out") {
-          window.depth.holes++;
-        } else if (this.globalCompositeOperation === "lighter") {
+        const src = args[0];
+        if (this.globalCompositeOperation === "lighter") {
           window.depth.torches++;
+        } else if (src && src.width >= 100 && src.height >= 60) {
+          window.depth.lightmap++;
         }
       }
       return drawImage.apply(this, args);
@@ -32,6 +33,20 @@ async function deep(page, cavernLine) {
         f.Origin.Y += shift;
         for (const p of Object.values(f.Players)) {
           p.Y += shift;
+        }
+        const cols = f.Rows?.[0]?.length ?? 172;
+        if (openShaft) {
+          const camX = Math.max(78, Math.min(f.Size.X - 78, me.X));
+          const mid = Math.max(
+            8,
+            Math.min(cols - 8, Math.round(camX - f.Origin.X)),
+          );
+          f.Rows = f.Rows.map((row, idx) =>
+            idx > f.Rows.length - 8 ? "#".repeat(cols) : ".".repeat(cols),
+          );
+          f.Sky = "0".repeat(mid - 3) + "111111" + "0".repeat(cols - mid - 3);
+        } else {
+          f.Sky = "0".repeat(cols);
         }
         f.Torches = [{ X: me.X + 6, Y: me.Y - 3 }];
         f.Drones = [];
@@ -62,24 +77,50 @@ for (const touch of [false, true]) {
       await page.goto("/");
       await page.getByRole("button", { name: "Drop in" }).click();
       await expect
-        .poll(() => page.evaluate(() => window.depth))
-        .toMatchObject({
-          holes: expect.any(Number),
-          torches: expect.any(Number),
-        });
-      await expect
         .poll(() =>
           page.evaluate(
-            () => window.depth.torches > 0 && window.depth.holes > 0,
+            () => window.depth.torches > 0 && window.depth.lightmap > 0,
           ),
         )
         .toBe(true);
       expect(await page.evaluate(() => window.depth.patterns)).toBeGreaterThan(
         1,
       );
+      // Unlit top-left cave corner should carry strong darkness overlay alpha.
+      const cornerAlpha = await page.evaluate(() => {
+        const c = document.getElementById("overlay");
+        const ctx = c.getContext("2d");
+        return ctx.getImageData(12, 12, 1, 1).data[3];
+      });
+      expect(cornerAlpha).toBeGreaterThan(150);
       await page.screenshot({ path: info.outputPath("cave.png") });
       expect(errors).toEqual([]);
       await page.close();
     },
   );
 }
+
+test("Opened cave shaft lets daylight brighten only the exposed band", async ({
+  page,
+}, info) => {
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const catalog = await (await page.request.get("/catalog")).json();
+  await deep(page, catalog.Depth.CavernLine, true);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Drop in" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.depth.lightmap > 0))
+    .toBe(true);
+  const sample = await page.evaluate(() => {
+    const c = document.getElementById("overlay");
+    const ctx = c.getContext("2d");
+    const lit = ctx.getImageData(Math.floor(c.width / 2), 24, 1, 1).data[3];
+    const dark = ctx.getImageData(12, 24, 1, 1).data[3];
+    return { lit, dark };
+  });
+  expect(sample.lit).toBeLessThan(40);
+  expect(sample.dark).toBeGreaterThan(180);
+  await page.screenshot({ path: info.outputPath("cave_shaft.png") });
+  expect(errors).toEqual([]);
+});

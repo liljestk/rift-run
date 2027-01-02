@@ -42,6 +42,7 @@ export type DepthConfig = {
 
 export type DepthLayer = {
   Depth?: DepthConfig;
+  Sky?: string;
   Torches?: Point[] | null;
 };
 

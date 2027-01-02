@@ -89,3 +89,40 @@ func TestSessionDeliverPipelining(t *testing.T) {
 		t.Fatalf("expected reliable control frames to queue cleanly, stalled=%v len=%d", s.stalled, len(s.updates))
 	}
 }
+
+func TestSnapshotSkyMask(t *testing.T) {
+	r := auditLab(240, 420)
+	r.Starts = []Point{{120, 60}}
+	for y := 120; y < 140; y++ {
+		for x := 0; x < r.W; x++ {
+			r.Rows[y][x] = '#'
+		}
+	}
+	p := &Pilot{Status: "live", Point: Point{120, 60}}
+	r.Players["p"] = p
+	surface := r.snapshot("p")
+	if len(surface.Sky) != viewWidth || bytes.Contains([]byte(surface.Sky), []byte{'0'}) {
+		t.Fatalf("expected open surface sky mask, got len=%d", len(surface.Sky))
+	}
+
+	p.Point = Point{120, 260}
+	sealed := r.snapshot("p")
+	if len(sealed.Sky) != viewWidth || bytes.Contains([]byte(sealed.Sky), []byte{'1'}) {
+		t.Fatalf("expected sealed underground sky mask to be all 0, got %q", sealed.Sky)
+	}
+
+	breachX := int(sealed.Origin.X) + 40
+	for y := 120; y < 140; y++ {
+		r.Rows[y][breachX] = '.'
+		r.Rows[y][breachX+1] = '.'
+	}
+	opened := r.snapshot("p")
+	if opened.Sky[40] != '1' || opened.Sky[41] != '1' || opened.Sky[39] != '0' || opened.Sky[42] != '0' {
+		t.Fatalf("expected only breached shaft columns open, got %q", opened.Sky[38:44])
+	}
+
+	r.Compact = true
+	if compact := r.snapshot("p"); compact.Sky != "" {
+		t.Fatalf("expected compact vault room to omit Sky mask, got len=%d", len(compact.Sky))
+	}
+}

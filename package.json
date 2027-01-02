@@ -6,7 +6,7 @@
     "build:wasm": "node scripts/build-wasm.mjs",
     "build": "npm run build:wasm && tsc --noEmit && vite build web --base=./ && node scripts/gen-sw.mjs",
     "start": "npm run build && go run .",
-    "check": "npm run build && eslint web/*.ts tests/*.js *.config.js --max-warnings 0 && node --experimental-strip-types --test tests/pilot_rig.unit.mjs tests/p2p_signal.unit.mjs tests/protocol.unit.mjs tests/motion.unit.mjs tests/gamepad.unit.mjs tests/mission_map.unit.mjs tests/pack_ui.unit.mjs tests/m3_hideout_codex.unit.mjs tests/m4_standing_truce.unit.mjs web/motion_cache.test.mjs && go vet . && go test . && playwright test"
+    "check": "npm run build && eslint web/*.ts tests/*.js *.config.js --max-warnings 0 && node --experimental-strip-types --test tests/pilot_rig.unit.mjs tests/p2p_signal.unit.mjs tests/protocol.unit.mjs tests/motion.unit.mjs tests/lighting.unit.mjs tests/gamepad.unit.mjs tests/mission_map.unit.mjs tests/pack_ui.unit.mjs tests/m3_hideout_codex.unit.mjs tests/m4_standing_truce.unit.mjs web/motion_cache.test.mjs && go vet . && go test . && playwright test"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
