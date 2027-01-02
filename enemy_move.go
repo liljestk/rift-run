@@ -65,16 +65,11 @@ func (r *Raid) avoidWhisker(b *Drone, ux, uy float64) (float64, float64) {
 	if !r.solid(b.X+ux*probe, b.Y+uy*probe) {
 		return ux, uy
 	}
-	candidates := [][2]float64{
-		{-uy, ux},
-		{uy, -ux},
-		{ux * 0.4, -1},
-		{0, -1},
-		{-ux, -0.5},
-	}
-	for _, c := range candidates {
-		if !r.solid(b.X+c[0]*probe, b.Y+c[1]*probe) {
-			return c[0], c[1]
+	base := math.Atan2(uy, ux)
+	for _, off := range [...]float64{0.6, -0.6, 1.3, -1.3, 2.1, -2.1, math.Pi} {
+		cx, cy := math.Cos(base+off), math.Sin(base+off)
+		if !r.solid(b.X+cx*probe, b.Y+cy*probe) {
+			return cx, cy
 		}
 	}
 	return ux, uy
@@ -90,6 +85,19 @@ func (r *Raid) flyToward(b *Drone, goal Point, speed, accel float64) {
 			b.Facing = faceToward(b.X, goal.X)
 		}
 	}
+	if d > 2.0 && b.distance(b.lastPos) < 0.08 {
+		b.stuckTicks++
+		if b.stuckTicks > 18 {
+			ux, uy = -uy, ux
+			if b.stuckTicks > 36 {
+				b.hasWaypoint = false
+				b.stuckTicks = 0
+			}
+		}
+	} else {
+		b.stuckTicks = 0
+	}
+	b.lastPos = b.Point
 	sx, sy := r.separation(b)
 	b.VX = b.VX*0.9 + ux*speed*accel*4.2 + sx
 	b.VY = b.VY*0.9 + uy*speed*accel*4.2 + sy
@@ -119,22 +127,40 @@ func (r *Raid) walkSmart(b *Drone, dir, speed, accel float64, canJump bool) bool
 	}
 	h := hullFor(b)
 	feet := b.Y + h.sole
+	if b.intelTier >= intelSquad && r.hazardAhead(b, dir) {
+		b.VX *= 0.4
+		return false
+	}
 	ahead := b.X + dir*(h.half+0.6)
 	hasFloor := r.solid(ahead, feet+0.05) || r.solid(ahead, feet+1.05)
 	lowWall := r.solid(ahead, feet-0.2) && r.solid(ahead, feet-1.2)
-	if (!hasFloor || lowWall) && canJump && r.fitsEnemy(h, b.X, b.Y-1) {
-		if (lowWall && !r.solid(ahead, feet-2.4)) || (!hasFloor && r.canCrossGap(b, dir)) {
-			b.VX = dir * max(speed*2.1, 0.36)
-			b.VY = -0.88
-			b.Grounded = false
-			return true
-		}
+	if (!hasFloor || lowWall) && canJump && r.tryWalkJump(b, h, dir, speed, feet, ahead, hasFloor, lowWall) {
+		return true
+	}
+	if !hasFloor && !lowWall && r.canDropLedge(b, dir) {
+		b.VX += (dir*speed - b.VX) * min(1.0, accel*8)
+		return true
 	}
 	if !hasFloor || lowWall {
 		b.VX *= 0.4
 		return false
 	}
 	b.VX += (dir*speed - b.VX) * min(1.0, accel*8)
+	return true
+}
+
+func (r *Raid) tryWalkJump(b *Drone, h enemyHull, dir, speed, feet, ahead float64, hasFloor, lowWall bool) bool {
+	if !r.fitsEnemy(h, b.X, b.Y-1) {
+		return false
+	}
+	canVault := lowWall && !r.solid(ahead, feet-2.4)
+	canLeap := !hasFloor && r.canCrossGap(b, dir)
+	if !canVault && !canLeap {
+		return false
+	}
+	b.VX = dir * max(speed*2.1, 0.36)
+	b.VY = -0.88
+	b.Grounded = false
 	return true
 }
 

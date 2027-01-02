@@ -219,6 +219,9 @@ func (r *Raid) sensePilotTarget(b *Drone) (*Pilot, float64) {
 }
 
 func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {
+	if target == nil && r.stepNPCCombat(b) {
+		return
+	}
 	if hookStepSupportEnemy(r, b, target, dist) {
 		return
 	}

@@ -26,6 +26,7 @@ type Shot struct {
 	gravity       float64
 	blast         int
 	cause         string
+	faction       uint8
 }
 type Blast struct {
 	Point

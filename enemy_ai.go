@@ -34,7 +34,7 @@ func (r *Raid) scoutStep(b *Drone, target *Pilot, dist float64) {
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
-			r.flyToward(b, b.lastSeen, spec.Speed*0.75, spec.Accel)
+			r.flyToward(b, r.searchGoal(b), spec.Speed*0.75, spec.Accel)
 			return
 		}
 		if b.roamRadius > 24 {
@@ -79,7 +79,13 @@ func (r *Raid) sentryStep(b *Drone, target *Pilot, dist float64) {
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
-			r.flyToward(b, b.lastSeen, spec.Speed*0.7, spec.Accel)
+			r.flyToward(b, r.searchGoal(b), spec.Speed*0.7, spec.Accel)
+			return
+		}
+		if b.roamRadius > 24 {
+			if goal, move := r.stepRoamGoal(b, false); move {
+				r.flyToward(b, goal, spec.Speed*0.5, spec.Accel)
+			}
 			return
 		}
 		b.State = "patrol"
@@ -118,7 +124,13 @@ func (r *Raid) strikerStep(b *Drone, target *Pilot, dist float64) {
 	if target == nil {
 		if b.memory > 0 {
 			b.State = "search"
-			r.flyToward(b, b.lastSeen, spec.Speed*0.7, spec.Accel)
+			r.flyToward(b, r.searchGoal(b), spec.Speed*0.7, spec.Accel)
+			return
+		}
+		if b.roamRadius > 24 {
+			if goal, move := r.stepRoamGoal(b, false); move {
+				r.flyToward(b, goal, spec.Speed*0.5, spec.Accel)
+			}
 			return
 		}
 		b.State = "patrol"
@@ -151,8 +163,9 @@ func (r *Raid) strikerStep(b *Drone, target *Pilot, dist float64) {
 }
 
 func (r *Raid) strikerMove(b *Drone, target *Pilot, dist float64, spec enemySpec) {
-	strafe := math.Sin(float64(r.Ticks+b.phase)*0.06) * 5
-	goal := Point{b.X + strafe*0.4, target.Y - 7}
+	side := r.flankSideFor(b, target.Point)
+	strafe := math.Sin(float64(r.Ticks+b.phase)*0.06)*4 + side*6
+	goal := Point{target.X + strafe, target.Y - 7}
 	if dist < spec.MinRange {
 		goal = Point{b.X + (b.X-target.X)*1.2, target.Y - 8}
 	} else if dist > 26 {
@@ -166,19 +179,9 @@ func (r *Raid) strikerMove(b *Drone, target *Pilot, dist float64, spec enemySpec
 
 func (r *Raid) drifterStep(b *Drone, target *Pilot, dist float64) {
 	spec := specFor(b.Kind)
-	if (target != nil && dist < spec.MinRange) || b.provoked > 0 {
-		b.State = "flee"
-		threat := b.lastSeen
-		if target != nil {
-			threat = target.Point
-		}
-		away := Point{b.X + (b.X-threat.X)*1.6, b.Y - 4.5}
-		r.flyToward(b, away, spec.Speed*1.35, spec.Accel*1.4)
-		if target != nil && b.provoked > 0 && dist < spec.AttackRange && b.cool == 0 && r.clearLine(b.Point, target.Point) {
-			a := math.Atan2(target.Y-b.Y, target.X-b.X)
-			r.spawnHostileShot(b.Point, a, 1.35, 6, "alpine drifter")
-			b.cool = 50
-		}
+	fauna, hasFauna := r.drifterThreatPoint(b)
+	if (target != nil && dist < spec.MinRange) || b.provoked > 0 || hasFauna {
+		r.drifterFlee(b, target, dist, spec, fauna, hasFauna)
 		return
 	}
 	if loot, ok := r.findNearbyLoot(b.home, 26); ok {
@@ -202,6 +205,22 @@ func (r *Raid) drifterStep(b *Drone, target *Pilot, dist float64) {
 		return
 	}
 	b.State = "patrol"
-	goal := r.orbitPoint(b.home, b.phase, 14, 4, 0.022)
-	r.flyToward(b, goal, spec.Speed*0.55, spec.Accel)
+	r.flyToward(b, r.orbitPoint(b.home, b.phase, 14, 4, 0.022), spec.Speed*0.55, spec.Accel)
+}
+
+func (r *Raid) drifterFlee(b *Drone, target *Pilot, dist float64, spec enemySpec, fauna Point, hasFauna bool) {
+	b.State = "flee"
+	threat := b.lastSeen
+	if target != nil {
+		threat = target.Point
+	} else if hasFauna {
+		threat = fauna
+	}
+	away := Point{b.X + (b.X-threat.X)*1.6, b.Y - 4.5}
+	r.flyToward(b, away, spec.Speed*1.35, spec.Accel*1.4)
+	if target != nil && b.provoked > 0 && dist < spec.AttackRange && b.cool == 0 && r.clearLine(b.Point, target.Point) {
+		a := math.Atan2(target.Y-b.Y, target.X-b.X)
+		r.spawnHostileShot(b.Point, a, 1.35, 6, "alpine drifter")
+		b.cool = 50
+	}
 }

@@ -19,6 +19,7 @@ import {
 } from "./enemy_heavy";
 import { drawDiggerWorld, drawTurretHD } from "./enemy_special";
 import { drawStalkerHD, drawSweeperHD } from "./enemy_surge";
+import { drawAlertCue, drawDroneVariety, factionColor } from "./enemy_variety";
 import type { EnemyPose } from "./enemy_rig";
 
 export type Drone = {
@@ -48,6 +49,11 @@ export type Drone = {
   ShieldMax?: number;
   ShieldAngle?: number;
   RepairTarget?: number;
+  Faction?: number;
+  Variant?: number;
+  Alert?: number;
+  Cloak?: number;
+  Segments?: { X: number; Y: number }[];
 };
 
 type Paint = CanvasRenderingContext2D;
@@ -89,23 +95,29 @@ function drawLock(c: Paint, x: number, y: number, bot: Drone) {
   c.restore();
 }
 
-function drawStatusBar(c: Paint, bot: Drone, x: number, y: number, sz: number) {
+function drawStatusBar(
+  c: Paint,
+  bot: Drone,
+  x: number,
+  y: number,
+  sz: number,
+  now: number,
+) {
   const top = y - 21 * sz;
   if (bot.HP < bot.MaxHP) {
     const w = 18 * sz;
     c.fillStyle = "rgba(8,15,22,0.85)";
     c.fillRect(x - w / 2 - 0.5, top - 0.5, w + 1, 3.0);
-    c.fillStyle = bot.Neutral ? "#45e6cf" : "#ff524f";
+    c.fillStyle = bot.Neutral
+      ? "#45e6cf"
+      : factionColor(bot.Faction) || "#ff524f";
     c.fillRect(x - w / 2, top, w * ratio(bot.HP, bot.MaxHP), 2.0);
   }
   if (bot.Kind === "colossus" || bot.Kind === "turret") {
     c.fillStyle = "#b8d4e8";
     c.fillRect(x + 9 * sz + 2, top - 0.5, 2.5, 3.0);
   }
-  if (bot.State === "search") {
-    c.fillStyle = "#ffd166dd";
-    c.fillRect(x - 1, top - 6, 2, 4);
-  }
+  drawAlertCue(c, bot, x, top, now);
   drawElementPips(c, bot, x, top - 5);
 }
 
@@ -137,7 +149,7 @@ export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
       : "#38e8d4"
     : bot.Kind === "sweeper" || bot.Kind === "stalker"
       ? "#ff3d8c"
-      : "#ff2d4f";
+      : factionColor(bot.Faction) || "#ff2d4f";
   const a = bot.State === "windup" ? 0.55 : 0.34;
   light(c, x, y, 24 * sz, col, a);
   if (bot.Heat || bot.Burn) {
@@ -207,13 +219,13 @@ export function drawEnemyHD(
   }
   if (runEnemyDraw(c, bot, pose, now)) {
     if (bot.Kind !== "warden") {
-      drawStatusBar(c, bot, x, y, sz);
+      drawStatusBar(c, bot, x, y, sz, now);
     }
     return;
   }
   if (bot.Kind === "digger") {
     drawDiggerWorld(c, bot, pose, now);
-    drawStatusBar(c, bot, x, y, sz);
+    drawStatusBar(c, bot, x, y, sz, now);
     return;
   }
   if (bot.Kind === "sniper") {
@@ -223,6 +235,7 @@ export function drawEnemyHD(
   c.translate(x, y);
   c.scale(sz, sz);
   drawEnemyBody(c, bot, pose, now);
+  drawDroneVariety(c, bot, pose, now);
   c.restore();
-  drawStatusBar(c, bot, x, y, sz);
+  drawStatusBar(c, bot, x, y, sz, now);
 }

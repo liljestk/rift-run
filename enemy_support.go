@@ -85,7 +85,7 @@ func absorbCarrierSelf(r *Raid, d *Drone, origin Point, dmg int, source *Pilot) 
 }
 
 func carrierCoversAlly(sc, ally *Drone, origin Point) bool {
-	if sc.Kind != "shield_carrier" || sc.ID == ally.ID || sc.ShieldHP <= 0 || sc.shieldDown > 0 {
+	if sc.Kind != "shield_carrier" || sc.ID == ally.ID || sc.ShieldHP <= 0 || sc.shieldDown > 0 || factionsHostile(sc.Faction, ally.Faction) {
 		return false
 	}
 	if sc.distance(ally.Point) > shieldCarrierAllyRange {
@@ -158,17 +158,43 @@ func (r *Raid) carrierIntent(b *Drone, target *Pilot, dist float64, spec enemySp
 		dir := faceToward(b.X, target.X)
 		aim := leadPoint(b.Point, target, 1.45, spec.LeadFactor)
 		b.Angle = math.Atan2(aim.Y-b.Y, aim.X-b.X)
+		if ally := r.nearestRangedAlly(b); ally != nil {
+			guardX := ally.X + faceToward(ally.X, target.X)*3.2
+			if math.Abs(b.X-guardX) > 1.5 {
+				return faceToward(b.X, guardX), true
+			}
+			return dir, false
+		}
 		return dir, dist > spec.MinRange+2
 	}
 	if b.memory > 0 {
 		b.State = "search"
-		return faceToward(b.X, b.lastSeen.X), math.Abs(b.X-b.lastSeen.X) >= 2
+		goal := r.searchGoal(b)
+		return faceToward(b.X, goal.X), math.Abs(b.X-goal.X) >= 2
 	}
 	b.State = "patrol"
 	if math.Abs(b.X-b.home.X) > 18 {
 		return faceToward(b.X, b.home.X), true
 	}
 	return b.Facing, true
+}
+
+func (r *Raid) nearestRangedAlly(b *Drone) *Drone {
+	var best *Drone
+	bestD := 15.0
+	for i := range r.Drones {
+		o := &r.Drones[i]
+		if o.ID == b.ID || o.Neutral || o.HP <= 0 || factionsHostile(b.Faction, o.Faction) {
+			continue
+		}
+		if o.Kind != "walker" && o.Kind != "sniper" && o.Kind != "sentry" && o.Kind != "striker" {
+			continue
+		}
+		if d := b.distance(o.Point); d < bestD {
+			bestD, best = d, o
+		}
+	}
+	return best
 }
 
 func (r *Raid) pickRepairTarget(b *Drone) *Drone {
@@ -193,7 +219,7 @@ func (r *Raid) pickRepairTarget(b *Drone) *Drone {
 }
 
 func eligibleRepairAlly(b, o *Drone) bool {
-	return o.ID != b.ID && !o.Neutral && !isGuardian(o.Kind) && o.Kind != "repair_drone" && o.HP > 0 && o.HP < o.MaxHP
+	return o.ID != b.ID && !o.Neutral && !isGuardian(o.Kind) && o.Kind != "repair_drone" && o.HP > 0 && o.HP < o.MaxHP && !factionsHostile(b.Faction, o.Faction)
 }
 
 func (r *Raid) repairDroneStep(b *Drone, target *Pilot, dist float64) {
@@ -203,7 +229,11 @@ func (r *Raid) repairDroneStep(b *Drone, target *Pilot, dist float64) {
 		b.State = "repair"
 		b.Facing = faceToward(b.X, ally.X)
 		b.Angle = math.Atan2(ally.Y-b.Y, ally.X-b.X)
-		r.flyToward(b, Point{ally.X, ally.Y - 4.2}, spec.Speed, spec.Accel)
+		hover := Point{ally.X, ally.Y - 4.2}
+		if target != nil {
+			hover = Point{ally.X - faceToward(ally.X, target.X)*3.2, ally.Y - 3.8}
+		}
+		r.flyToward(b, hover, spec.Speed, spec.Accel)
 		b.burst++
 		if b.burst >= repairInterval {
 			ally.HP = min(ally.MaxHP, ally.HP+1)

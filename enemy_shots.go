@@ -3,6 +3,34 @@ package main
 
 import "math"
 
+// Ranged telegraph lengths in ticks, and shot speeds in tiles per tick that
+// both the lead calculation and the projectile use.
+const (
+	strikerWindup       = 14
+	sniperWindup        = 20
+	turretWindup        = 12
+	colossusWindup      = 18
+	strikerShotSpeed    = 1.65
+	sniperShotSpeed     = 2.8
+	turretShotSpeed     = 1.9
+	colossusMortarSpeed = 1.55
+)
+
+// holdTelegraph restarts an interrupted windup.
+func holdTelegraph(b *Drone, windup int) {
+	if b.cool > 0 && b.cool <= windup {
+		b.cool = windup + 1
+	}
+}
+
+// melee lands a contact hit unless the pilot is dashing through it.
+func (r *Raid) melee(target *Pilot, dmg int, vx, vy float64, cause string) {
+	if target.Evade > 0 {
+		return
+	}
+	r.inflict(target, dmg, vx, vy, cause, "", 0)
+}
+
 func (r *Raid) spawnHostileShot(at Point, angle, speed float64, damage int, cause string) {
 	r.spawnHostileTyped(at, angle, speed, damage, 0, 0, "", cause)
 }
@@ -26,6 +54,24 @@ func (r *Raid) spawnHostileTyped(at Point, angle, speed float64, damage int, gra
 	})
 }
 
+func (r *Raid) spawnFactionShot(at Point, angle, speed float64, damage int, style, cause string, faction uint8) {
+	if len(r.shots) >= shotLimit {
+		return
+	}
+	r.serial++
+	r.shots = append(r.shots, Shot{
+		Point:   at,
+		VX:      math.Cos(angle) * speed,
+		VY:      math.Sin(angle) * speed,
+		ID:      r.serial,
+		Hostile: true,
+		Style:   style,
+		damage:  damage,
+		cause:   cause,
+		faction: faction,
+	})
+}
+
 func (r *Raid) advanceHostile(s *Shot) bool {
 	s.Age++
 	s.VY += s.gravity
@@ -43,7 +89,7 @@ func (r *Raid) advanceHostile(s *Shot) bool {
 			return true
 		}
 		s.Point = next
-		if r.hitPilotHostile(s) {
+		if r.hitRivalDroneHostile(s) || r.hitPilotHostile(s) {
 			return true
 		}
 	}

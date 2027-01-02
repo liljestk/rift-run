@@ -21,11 +21,17 @@ func (r *Raid) walkerStep(b *Drone, target *Pilot, dist float64) {
 		}
 	} else if b.memory > 0 {
 		b.State = "search"
-		dir = faceToward(b.X, b.lastSeen.X)
+		goal := r.searchGoal(b)
+		dir = faceToward(b.X, goal.X)
 		b.Facing = dir
-		if math.Abs(b.X-b.lastSeen.X) < 2 {
+		if math.Abs(b.X-goal.X) < 2 {
 			wantMove = false
 		}
+	} else if b.roamRadius > 24 {
+		goal, move := r.stepRoamGoal(b, true)
+		wantMove = move
+		dir = faceToward(b.X, goal.X)
+		b.Facing = dir
 	} else if math.Abs(b.X-b.home.X) > 22 {
 		dir = faceToward(b.X, b.home.X)
 		b.Facing = dir
@@ -66,14 +72,22 @@ func (r *Raid) leaperStep(b *Drone, target *Pilot, dist float64) {
 	if target == nil {
 		b.windup = 0
 		b.State = "patrol"
+		wantMove := true
 		if b.memory > 0 {
 			b.State = "search"
-			b.Facing = faceToward(b.X, b.lastSeen.X)
+			b.Facing = faceToward(b.X, r.searchGoal(b).X)
+		} else if b.roamRadius > 24 {
+			goal, move := r.stepRoamGoal(b, true)
+			wantMove = move
+			b.Facing = faceToward(b.X, goal.X)
 		} else if math.Abs(b.X-b.home.X) > 18 {
 			b.Facing = faceToward(b.X, b.home.X)
 		}
-		if !r.walkSmart(b, b.Facing, spec.Speed*0.65, spec.Accel, true) {
+		if wantMove && !r.walkSmart(b, b.Facing, spec.Speed*0.65, spec.Accel, true) {
 			b.Facing = -b.Facing
+			b.hasWaypoint = false
+		} else if !wantMove {
+			b.VX *= 0.5
 		}
 		r.groundPhysics(b)
 		return
@@ -118,14 +132,7 @@ func (r *Raid) leaperPounce(b *Drone, target *Pilot, dist float64, spec enemySpe
 func (r *Raid) sniperStep(b *Drone, target *Pilot, dist float64) {
 	spec := b.combatSpec(dist, r.Real)
 	if target == nil {
-		holdTelegraph(b, sniperWindup)
-		b.State = "patrol"
-		if b.memory > 0 {
-			b.State = "search"
-			b.Facing = faceToward(b.X, b.lastSeen.X)
-		}
-		b.VX *= 0.5
-		r.groundPhysics(b)
+		r.stepSniperPatrol(b, spec)
 		return
 	}
 	b.Facing = faceToward(b.X, target.X)
@@ -138,7 +145,13 @@ func (r *Raid) sniperStep(b *Drone, target *Pilot, dist float64) {
 		r.groundPhysics(b)
 		return
 	}
-	b.VX *= 0.45
+	if b.relocateCool > 0 {
+		b.relocateCool--
+		dir := r.sniperPickPerch(b, target.Point)
+		r.walkSmart(b, dir, spec.Speed*0.95, spec.Accel, true)
+	} else {
+		b.VX *= 0.45
+	}
 	r.groundPhysics(b)
 	if dist > spec.AttackRange || !r.clearLine(b.Point, target.Point) {
 		b.State = "alert"
@@ -156,6 +169,7 @@ func (r *Raid) sniperStep(b *Drone, target *Pilot, dist float64) {
 	}
 	if b.cool == 1 {
 		r.spawnHostileTyped(Point{b.X + b.Facing*1.1, b.Y - 0.5}, b.Angle, sniperShotSpeed, 19, 0, 0, "sniper", "sniper marksman")
+		b.relocateCool = 55
 	}
 }
 
@@ -174,20 +188,11 @@ func (r *Raid) turretStep(b *Drone, target *Pilot, dist float64) bool {
 	}
 	spec := b.combatSpec(dist, r.Real)
 	target, dist = r.resolveTurretTarget(b, target, dist)
+	if target == nil && r.turretNPCCombat(b) {
+		return true
+	}
 	if target == nil || dist > spec.AttackRange || !r.clearLine(b.Point, target.Point) {
-		holdTelegraph(b, turretWindup)
-		if b.memory > 0 {
-			b.State = "search"
-			b.Facing = faceToward(b.X, b.lastSeen.X)
-			b.Angle = turnToward(b.Angle, math.Atan2(b.lastSeen.Y-b.Y, b.lastSeen.X-b.X), .22)
-			return true
-		}
-		b.State = "patrol"
-		sweep := -math.Pi/2 + math.Sin(float64(r.Ticks+b.phase)*0.035)*0.8
-		if b.Ceiling {
-			sweep = -sweep
-		}
-		b.Angle = turnToward(b.Angle, sweep, 0.08)
+		r.turretIdleSweep(b)
 		return true
 	}
 	aim := leadPoint(b.Point, target, turretShotSpeed, spec.LeadFactor)
@@ -207,6 +212,22 @@ func (r *Raid) turretStep(b *Drone, target *Pilot, dist float64) bool {
 		r.spawnHostileShot(b.Point, b.Angle, turretShotSpeed, 10, "defense turret")
 	}
 	return true
+}
+
+func (r *Raid) turretIdleSweep(b *Drone) {
+	holdTelegraph(b, turretWindup)
+	if b.memory > 0 {
+		b.State = "search"
+		b.Facing = faceToward(b.X, b.lastSeen.X)
+		b.Angle = turnToward(b.Angle, math.Atan2(b.lastSeen.Y-b.Y, b.lastSeen.X-b.X), .22)
+		return
+	}
+	b.State = "patrol"
+	sweep := -math.Pi/2 + math.Sin(float64(r.Ticks+b.phase)*0.035)*0.8
+	if b.Ceiling {
+		sweep = -sweep
+	}
+	b.Angle = turnToward(b.Angle, sweep, 0.08)
 }
 
 func (r *Raid) colossusStep(b *Drone, target *Pilot, dist float64) {
@@ -266,34 +287,4 @@ func (r *Raid) colossusAttack(b *Drone, target *Pilot, dist float64, aim Point, 
 		muzzle := Point{b.X + b.Facing*1.4, b.Y - 1.4}
 		r.spawnHostileTyped(muzzle, launch, colossusMortarSpeed, 18, 0.055, 2, "mortar", "colossus mortar")
 	}
-}
-
-// Ranged telegraph lengths in ticks, and shot speeds in tiles per tick that
-// both the lead calculation and the projectile use.
-const (
-	strikerWindup       = 14
-	sniperWindup        = 20
-	turretWindup        = 12
-	colossusWindup      = 18
-	strikerShotSpeed    = 1.65
-	sniperShotSpeed     = 2.8
-	turretShotSpeed     = 1.9
-	colossusMortarSpeed = 1.55
-)
-
-// holdTelegraph restarts an interrupted windup. The shared cooldown keeps
-// counting without a target, so a pilot who breaks line of sight would
-// otherwise be shot with no warning the moment they reappear.
-func holdTelegraph(b *Drone, windup int) {
-	if b.cool > 0 && b.cool <= windup {
-		b.cool = windup + 1
-	}
-}
-
-// melee lands a contact hit unless the pilot is dashing through it.
-func (r *Raid) melee(target *Pilot, dmg int, vx, vy float64, cause string) {
-	if target.Evade > 0 {
-		return
-	}
-	r.inflict(target, dmg, vx, vy, cause, "", 0)
 }
