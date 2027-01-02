@@ -35,7 +35,7 @@ func rollContainerItems(w *World, rng *rand.Rand, sec sectorDef, kind string) []
 	case "medical_pouch":
 		return rollMedicalItems(rng)
 	case "ammo_tin":
-		return rollAmmoItems(rng, 1+rng.IntN(2))
+		return rollAmmoItems(rng, 1)
 	case "ore_seam":
 		return rollOreSeamItems(rng, sec)
 	case "vault_safe":
@@ -50,19 +50,19 @@ func rollToolboxItems(rng *rand.Rand, sec sectorDef) []packItem {
 	if len(mats) == 0 {
 		mats = []string{"scrap_steel", "copper_wiring"}
 	}
-	count := 1 + rng.IntN(3)
+	count := 1 + rng.IntN(2)
 	out := make([]packItem, 0, count)
 	for range count {
-		out = append(out, makeLootPackItem(mats[rng.IntN(len(mats))], 1+rng.IntN(3)))
+		out = append(out, makeLootPackItem(mats[rng.IntN(len(mats))], 1+rng.IntN(2)))
 	}
 	return out
 }
 
 func rollArmoryItems(w *World, rng *rand.Rand, sec sectorDef) []packItem {
-	out := rollAmmoItems(rng, 1+rng.IntN(2))
-	rareOdds := 15
+	out := []packItem{makeLootPackItem(ammoDefs[rng.IntN(len(ammoDefs))], 1)}
+	rareOdds := 12
 	if sec.Chapter >= 2 {
-		rareOdds = 25
+		rareOdds = 20
 	}
 	if rng.IntN(100) < rareOdds && len(out) < containerMaxItems {
 		if rng.IntN(2) == 0 {
@@ -80,12 +80,15 @@ func rollArmoryItems(w *World, rng *rand.Rand, sec sectorDef) []packItem {
 
 func rollServerRackItems(rng *rand.Rand, sec sectorDef) []packItem {
 	schems := []string{"schematic_pistol", "schematic_rifle", "schematic_energy", "schematic_ordnance", "schematic_cutter"}
-	out := []packItem{makeLootPackItem("encrypted_drive", 1)}
-	if rng.IntN(2) == 0 {
-		out[0] = makeLootPackItem(schems[rng.IntN(len(schems))], 1)
+	out := []packItem{makeLootPackItem("copper_wiring", 1+rng.IntN(2))}
+	if rng.IntN(100) < 55 {
+		if rng.IntN(2) == 0 {
+			out = append(out, makeLootPackItem(schems[rng.IntN(len(schems))], 1))
+		} else {
+			out = append(out, makeLootPackItem("encrypted_drive", 1))
+		}
 	}
-	out = append(out, makeLootPackItem("copper_wiring", 1+rng.IntN(2)))
-	if sec.Chapter >= 2 && rng.IntN(100) < 35 {
+	if sec.Chapter >= 2 && rng.IntN(100) < 30 {
 		out = append(out, makeLootPackItem("vault_keycard", 1))
 	}
 	return out
@@ -93,10 +96,14 @@ func rollServerRackItems(rng *rand.Rand, sec sectorDef) []packItem {
 
 func rollMedicalItems(rng *rand.Rand) []packItem {
 	pool := []string{"medkit", "o2_canister", "smoke_dampener", "chem_flare"}
-	count := 1 + rng.IntN(3)
+	count := 1 + rng.IntN(2)
 	out := make([]packItem, 0, count)
 	for range count {
-		out = append(out, makeLootPackItem(pool[rng.IntN(len(pool))], 1+rng.IntN(2)))
+		qty := 1
+		if rng.IntN(4) == 0 {
+			qty = 2
+		}
+		out = append(out, makeLootPackItem(pool[rng.IntN(len(pool))], qty))
 	}
 	return out
 }
@@ -121,10 +128,10 @@ func rollOreSeamItems(rng *rand.Rand, sec sectorDef) []packItem {
 	default:
 		pool = append(pool, "abyssal_alloy", "rift_shards", "basalt_ore")
 	}
-	count := 2 + rng.IntN(2)
+	count := 1 + rng.IntN(2)
 	out := make([]packItem, 0, count)
 	for range count {
-		out = append(out, makeLootPackItem(pool[rng.IntN(len(pool))], 1+rng.IntN(3)))
+		out = append(out, makeLootPackItem(pool[rng.IntN(len(pool))], 1+rng.IntN(2)))
 	}
 	return out
 }
@@ -143,6 +150,6 @@ func rollVaultSafeItems(rng *rand.Rand, sec sectorDef) []packItem {
 	} else if sec.Chapter <= 2 {
 		alloyID = "basalt_ore"
 	}
-	out = append(out, makeLootPackItem(alloyID, 1+rng.IntN(3)))
+	out = append(out, makeLootPackItem(alloyID, 1+rng.IntN(2)))
 	return out
 }

@@ -1,40 +1,19 @@
-// Sector-matched grounded multi-item container placement.
+// Grounded multi-item container placement helpers, randomized scanning, and keycard guarantees.
 package main
 
 import "math/rand/v2"
 
 const (
-	containerMinCount   = 18
-	containerMaxCount   = 24
-	containerStartClear = 16.0
-	containerSpacing    = 6.0
-	containerMaxItems   = 4
+	containerMinCount        = 12
+	containerMaxCount        = 15
+	containerStartClear      = 16.0
+	containerSpacing         = 28.0
+	containerFallbackSpacing = 16.0
+	containerCacheClear      = 10.0
+	containerMaxItems        = 4
 )
 
-var (
-	surfaceContainerKinds = []string{"toolbox", "armory_case", "server_rack", "medical_pouch", "ammo_tin"}
-	entryContainerKinds   = []string{"toolbox", "medical_pouch", "ammo_tin", "armory_case"}
-	deepContainerKinds    = []string{"ore_seam", "toolbox", "medical_pouch", "ammo_tin", "server_rack"}
-)
-
-func populateSectorContainers(w *World, rng *rand.Rand, sec sectorDef) {
-	if !w.Real || w.W == 0 || w.H == 0 {
-		return
-	}
-	target := containerMinCount + rng.IntN(containerMaxCount-containerMinCount+1)
-	if sec.Chapter >= 2 {
-		w.placeSectorVaultSafe(rng, sec)
-	}
-	w.placePOIContainers(rng, sec, target)
-	w.placeEntrywayContainers(rng, sec, target)
-	w.placeStrataContainers(rng, sec, target)
-	if sec.Chapter >= 2 && !hasLockedVaultSafe(w.containers) {
-		w.forceFallbackVaultSafe(rng, sec)
-	}
-	if sec.Chapter >= 2 {
-		w.ensureVaultKeycard()
-	}
-}
+var entryContainerKinds = []string{"toolbox", "medical_pouch", "ammo_tin", "armory_case"}
 
 func hasLockedVaultSafe(list []lootContainer) bool {
 	for _, c := range list {
@@ -117,9 +96,11 @@ func (w *World) appendContainer(pt Point, kind string, locked bool, keyID string
 }
 
 func (w *World) placeSectorVaultSafe(rng *rand.Rand, sec sectorDef) {
-	for _, zi := range []int{1, 3, 5} {
+	zones := []int{1, 3, 5}
+	rng.Shuffle(len(zones), func(i, j int) { zones[i], zones[j] = zones[j], zones[i] })
+	for _, zi := range zones {
 		cx := zi*district + 480
-		if pt, ok := w.scanContainerSpot(cx-8, cx+8, stratum4Y+158, stratum4Y+172, 2); ok {
+		if pt, ok := w.scanContainerSpot(rng, cx-8, cx+8, stratum4Y+158, stratum4Y+172, 2, containerFallbackSpacing, 0); ok {
 			w.appendContainer(pt, "vault_safe", true, "vault_keycard", rollContainerItems(w, rng, sec, "vault_safe"))
 			return
 		}
@@ -127,9 +108,9 @@ func (w *World) placeSectorVaultSafe(rng *rand.Rand, sec sectorDef) {
 }
 
 func (w *World) forceFallbackVaultSafe(rng *rand.Rand, sec sectorDef) {
-	for i := range w.containers {
+	for i := len(w.containers) - 1; i >= 0; i-- {
 		c := &w.containers[i]
-		if c.Y >= stratum2Y || !w.quietRoad(c.Point) {
+		if c.Y >= stratum3Y || !w.quietRoad(c.Point) {
 			c.Kind = "vault_safe"
 			c.Locked = true
 			c.KeyID = "vault_keycard"
@@ -139,74 +120,27 @@ func (w *World) forceFallbackVaultSafe(rng *rand.Rand, sec sectorDef) {
 	}
 }
 
-func (w *World) placePOIContainers(rng *rand.Rand, sec sectorDef, target int) {
-	for _, area := range w.Chart {
-		for _, site := range area.Sites {
-			if len(w.containers) >= target {
-				return
-			}
-			x := int(site.Panel.X)
-			y := int(site.Panel.Y)
-			kind := surfaceContainerKinds[rng.IntN(len(surfaceContainerKinds))]
-			if pt, ok := w.scanContainerSpot(x-18, x+18, max(20, y-12), min(stratum2Y-2, y+8), 3); ok {
-				w.appendContainer(pt, kind, false, "", rollContainerItems(w, rng, sec, kind))
-			}
-		}
+func (w *World) scanWithFallback(rng *rand.Rand, minX, maxX, minY, maxY, stepX int) (Point, bool) {
+	if pt, ok := w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerSpacing, containerCacheClear); ok {
+		return pt, true
 	}
+	return w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerFallbackSpacing, 0)
 }
 
-func (w *World) placeEntrywayContainers(rng *rand.Rand, sec sectorDef, target int) {
-	for _, e := range w.Entryways {
-		if len(w.containers) >= target {
-			return
-		}
-		kind := entryContainerKinds[rng.IntN(len(entryContainerKinds))]
-		if pt, ok := w.scanContainerSpot(e.BottomX-20, e.BottomX+20, max(stratum2Y, e.BottomY-18), min(w.H-6, e.BottomY+12), 3); ok {
-			w.appendContainer(pt, kind, false, "", rollContainerItems(w, rng, sec, kind))
-		}
-	}
-}
-
-func (w *World) placeStrataContainers(rng *rand.Rand, sec sectorDef, target int) {
-	bands := [3][2]int{
-		{stratum2Y + 25, stratum3Y - 12},
-		{stratum3Y + 25, stratum4Y - 12},
-		{stratum4Y + 25, w.H - 12},
-	}
-	for _, band := range bands {
-		w.fillStratumBand(rng, sec, band[0], band[1], target)
-	}
-	for zi := 0; zi < sectorZones && len(w.containers) < target; zi++ {
-		ox := zi * district
-		if pt, ok := w.scanContainerSpot(ox+60, ox+district-60, stratum2Y+20, w.H-12, 8); ok {
-			w.appendContainer(pt, "ore_seam", false, "", rollContainerItems(w, rng, sec, "ore_seam"))
-		}
-	}
-}
-
-func (w *World) fillStratumBand(rng *rand.Rand, sec sectorDef, minY, maxY, target int) {
-	for zi := 0; zi < sectorZones && len(w.containers) < target; zi++ {
-		ox := zi * district
-		pt, ok := w.scanContainerSpot(ox+140, ox+district-120, minY, maxY, 8)
-		if !ok {
-			continue
-		}
-		kind := deepContainerKinds[rng.IntN(len(deepContainerKinds))]
-		if minY >= stratum4Y && rng.IntN(2) == 0 {
-			kind = "ore_seam"
-		}
-		w.appendContainer(pt, kind, false, "", rollContainerItems(w, rng, sec, kind))
-	}
-}
-
-func (w *World) scanContainerSpot(minX, maxX, minY, maxY, stepX int) (Point, bool) {
+func (w *World) scanContainerSpot(rng *rand.Rand, minX, maxX, minY, maxY, stepX int, spacing, cacheClear float64) (Point, bool) {
 	loX, hiX := max(14, minX), min(w.W-14, maxX)
 	loY, hiY := max(10, minY), min(w.H-4, maxY)
-	for x := loX; x <= hiX; x += stepX {
+	if loX > hiX || loY >= hiY {
+		return Point{}, false
+	}
+	cols := (hiX-loX)/stepX + 1
+	startCol := rng.IntN(cols)
+	for k := range cols {
+		x := loX + ((startCol+k)%cols)*stepX
 		fx := float64(x) + 0.5
 		for y := loY; y < hiY; y++ {
 			pt := Point{fx, float64(y)}
-			if w.validContainerSpot(pt) {
+			if w.validContainerSpot(pt, spacing, cacheClear) {
 				return pt, true
 			}
 		}
@@ -214,7 +148,7 @@ func (w *World) scanContainerSpot(minX, maxX, minY, maxY, stepX int) (Point, boo
 	return Point{}, false
 }
 
-func (w *World) validContainerSpot(pt Point) bool {
+func (w *World) validContainerSpot(pt Point, spacing, cacheClear float64) bool {
 	if w.solid(pt.X, pt.Y) || w.solid(pt.X, pt.Y-1) || !w.solid(pt.X, pt.Y+1) {
 		return false
 	}
@@ -227,8 +161,15 @@ func (w *World) validContainerSpot(pt Point) bool {
 		}
 	}
 	for _, c := range w.containers {
-		if pt.distance(c.Point) < containerSpacing {
+		if pt.distance(c.Point) < spacing {
 			return false
+		}
+	}
+	if cacheClear > 0 {
+		for _, c := range w.Caches {
+			if !w.isStarterCache(c) && pt.distance(c.Point) < cacheClear {
+				return false
+			}
 		}
 	}
 	return true

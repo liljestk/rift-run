@@ -169,12 +169,29 @@ func pickSurfaceGuardKind(rng *rand.Rand, sec sectorDef) string {
 
 func (w *World) spawnSectorDeepGuards(rng *rand.Rand, sec sectorDef) {
 	for _, c := range w.Caches {
-		if c.Y < stratum2Y || w.nearDrone(c.Point, 58) {
-			continue
+		if c.Y >= stratum2Y && !w.nearSpawn(c.Point) && !w.nearDrone(c.Point, 54) {
+			w.trySpawnDeepGuard(rng, sec, c.Point)
 		}
-		kind := pickDeepGuardKind(rng, sec)
-		budget := fortifiedSiteBudget
-		w.trySpawnBudgeted(Point{c.X + float64(rng.IntN(7)-3), c.Y}, kind, "loot", &budget)
+	}
+	for _, c := range w.containers {
+		if c.Y >= stratum2Y && !w.nearSpawn(c.Point) && !w.nearDrone(c.Point, 54) {
+			w.trySpawnDeepGuard(rng, sec, c.Point)
+		}
+	}
+}
+
+func (w *World) trySpawnDeepGuard(rng *rand.Rand, sec sectorDef, pt Point) {
+	kind := pickDeepGuardKind(rng, sec)
+	budget := fortifiedSiteBudget
+	off := float64(rng.IntN(7) - 3)
+	for _, dx := range []float64{off, 0, -4, 4, -2, 2} {
+		cand := Point{pt.X + dx, pt.Y - 1}
+		if w.trySpawnBudgeted(cand, kind, "loot", &budget) {
+			return
+		}
+	}
+	if kind != "digger" {
+		w.trySpawnBudgeted(pt, "digger", "loot", &budget)
 	}
 }
 

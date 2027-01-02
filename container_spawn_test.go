@@ -1,23 +1,124 @@
 package main
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
 
 func TestSectorContainersPopulate(t *testing.T) {
 	for _, sec := range content.Sectors.Entries {
+		for _, seed := range []uint64{7, 17, 42} {
+			w, ok := buildSectorWorld(seed, sec.ID)
+			if !ok {
+				t.Fatalf("%s seed %d: buildSectorWorld failed", sec.ID, seed)
+			}
+			if len(w.containers) < 12 || len(w.containers) > 15 {
+				t.Fatalf("%s seed %d: containers=%d, want 12..15", sec.ID, seed, len(w.containers))
+			}
+			checkSectorContainerBatch(t, sec, w)
+			checkStrataDistribution(t, sec, w)
+			checkContainerSpacing(t, sec, w)
+		}
+	}
+	checkSnapshotCloning(t)
+	checkEnsureVaultKeycard(t)
+}
+
+func checkStrataDistribution(t *testing.T, sec sectorDef, w World) {
+	t.Helper()
+	var s1, s2, s3, s4 int
+	for _, c := range w.containers {
+		switch {
+		case c.Y < stratum2Y:
+			s1++
+		case c.Y < stratum3Y:
+			s2++
+		case c.Y < stratum4Y:
+			s3++
+		default:
+			s4++
+		}
+	}
+	minS4 := 1
+	if sec.Chapter >= 2 {
+		minS4 = 2
+	}
+	if s1 < 2 || s2 < 2 || s3 < 2 || s4 < minS4 {
+		t.Fatalf("%s: poor stratum spread s1=%d s2=%d s3=%d s4=%d (want >=2/2/2/%d)", sec.ID, s1, s2, s3, s4, minS4)
+	}
+}
+
+func checkContainerSpacing(t *testing.T, sec sectorDef, w World) {
+	t.Helper()
+	wide := 0
+	for i, a := range w.containers {
+		best := 1e9
+		for j, b := range w.containers {
+			if i == j {
+				continue
+			}
+			if d := a.distance(b.Point); d < best {
+				best = d
+			}
+		}
+		if best < 16.0 {
+			t.Fatalf("%s: containers clumped at %.1f tiles (< 16)", sec.ID, best)
+		}
+		if best >= 24.0 {
+			wide++
+		}
+	}
+	if wide*4 < len(w.containers)*3 {
+		t.Fatalf("%s: only %d/%d containers spaced >= 24 tiles", sec.ID, wide, len(w.containers))
+	}
+}
+
+func TestPOIContainerThemes(t *testing.T) {
+	rng := rand.New(rand.NewPCG(11, 22))
+	cases := map[string][]string{
+		"sunken_armory":    {"armory_case"},
+		"viaduct_fortress": {"armory_case"},
+		"signal_bunker":    {"server_rack"},
+		"radar_array":      {"server_rack"},
+		"relay_station":    {"server_rack"},
+		"mycology_lab":     {"medical_pouch"},
+		"timber_lodge":     {"medical_pouch"},
+		"rail_checkpoint":  {"ammo_tin", "toolbox"},
+		"machine_depot":    {"ammo_tin", "toolbox"},
+		"smelter_ruins":    {"toolbox", "ore_seam"},
+		"excavation_pit":   {"toolbox", "ore_seam"},
+	}
+	for poi, want := range cases {
+		for range 8 {
+			got := poiContainerKind(poi, rng)
+			if !slices.Contains(want, got) {
+				t.Fatalf("poi %s rolled %q want one of %v", poi, got, want)
+			}
+		}
+	}
+}
+
+func TestDeepContainersHaveGuards(t *testing.T) {
+	for _, sec := range content.Sectors.Entries {
 		w, ok := buildSectorWorld(17, sec.ID)
 		if !ok {
 			t.Fatalf("%s: buildSectorWorld failed", sec.ID)
 		}
-		if len(w.containers) < 18 || len(w.containers) > 24 {
-			t.Fatalf("%s: containers=%d, want 18..24", sec.ID, len(w.containers))
+		deep, guarded := 0, 0
+		for _, c := range w.containers {
+			if c.Y < stratum2Y || w.nearSpawn(c.Point) {
+				continue
+			}
+			deep++
+			if w.nearDrone(c.Point, 58) {
+				guarded++
+			}
 		}
-		checkSectorContainerBatch(t, sec, w)
+		if deep == 0 || guarded*2 < deep {
+			t.Fatalf("%s: deep containers under-guarded: %d/%d", sec.ID, guarded, deep)
+		}
 	}
-	checkSnapshotCloning(t)
-	checkEnsureVaultKeycard(t)
 }
 
 func checkSectorContainerBatch(t *testing.T, sec sectorDef, w World) {

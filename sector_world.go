@@ -56,7 +56,6 @@ func generateSectorLayout(seed uint64, sec sectorDef) World {
 	w.buildSectorUnderground(eRng, sec)
 	w.applyEntrywayLandings(landings)
 	w.finishSectorWorld(tRng, sec)
-	hookPopulateContainers(&w, rand.New(rand.NewPCG(seed, containerStream)), sec)
 	return w
 }
 
@@ -238,6 +237,7 @@ func (w *World) finishSectorWorld(rng *rand.Rand, sec sectorDef) {
 	w.sediment()
 	w.realHazards()
 	w.placeSectorCores()
+	hookPopulateContainers(w, rand.New(rand.NewPCG(w.Seed, containerStream)), sec)
 	w.populateSectorEnemies(rng, sec)
 	hookSpawnOutpostTurrets(w, rng, sec)
 	w.markBuried()
