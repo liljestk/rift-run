@@ -107,7 +107,7 @@ func (w *World) sectorWardenPos(home string, h enemyHull) (Point, bool) {
 			return pos, true
 		}
 	}
-	for _, dx := range []float64{22, -22, 28, -28, 34, -34, 40, -40, 46, -46} {
+	for _, dx := range []float64{22, -22, 28, -28, 34, -34, 40, -40, 46, -46, 54, -54, 62, -62} {
 		spot, found := w.groundSpot(site.Panel.X+dx, float64(roadY-2))
 		if !found {
 			continue
@@ -117,7 +117,7 @@ func (w *World) sectorWardenPos(home string, h enemyHull) (Point, bool) {
 			return pos, true
 		}
 	}
-	for _, roofY := range []int{roadY - 12, roadY - 15, roadY - 16, roadY - 18, roadY - 20} {
+	for _, roofY := range []int{roadY - 12, roadY - 15, roadY - 16, roadY - 18, roadY - 20, roadY - 28, roadY - 36, roadY - 44} {
 		pos := Point{site.Panel.X, float64(roofY) - h.sole}
 		if !w.quietRoad(pos) && w.fitsEnemy(h, pos.X, pos.Y) {
 			return pos, true

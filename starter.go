@@ -85,7 +85,7 @@ func (r *Raid) advanceHandgun(s *Shot) bool {
 	for range int(steps) {
 		s.X += s.VX / steps
 		s.Y += s.VY / steps
-		if r.solid(s.X, s.Y) || r.strike(s.owner, s.Point, handgunID) {
+		if r.hitFortFeatures(s.Point, 1.4, s.owner) || r.solid(s.X, s.Y) || r.strike(s.owner, s.Point, handgunID) {
 			return true
 		}
 	}

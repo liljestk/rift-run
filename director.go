@@ -167,7 +167,7 @@ func stepDirector(r *Raid) {
 			keep = append(keep, r.deferred[idx:]...)
 			break
 		}
-		if (q.zone != "surge" && ((q.zone != "approach" && r.quietRoad(q.at)) || (!r.Compact && r.nearSpawn(q.at)))) || !tierAllowsKind(r.Real, r.Tier, q.kind) {
+		if (q.zone != "surge" && ((q.zone != "approach" && r.quietRoad(q.at)) || (!r.Compact && r.nearSpawn(q.at)))) || !r.directorAllowsKind(q.kind) {
 			continue
 		}
 		if r.nearLivePilot(q.at, directorPilotSafeRadius) {
@@ -212,6 +212,13 @@ func (r *Raid) spawnDirectorSquad(center Point, entries []squadEntry, zone strin
 		}
 	}
 	return placed
+}
+
+func (r *Raid) directorAllowsKind(kind string) bool {
+	if r.SectorID != "" && r.Tier >= mines && (kind == "sniper" || kind == "turret") {
+		return true
+	}
+	return tierAllowsKind(r.Real, r.Tier, kind)
 }
 
 func filterDeferredTier(deferred []queuedEncounter, real bool, tier int) []queuedEncounter {

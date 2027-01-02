@@ -118,6 +118,7 @@ func (r *Raid) step() {
 	r.loose()
 	r.markDronesDirty()
 	r.hunt()
+	r.stepForts()
 	r.react()
 	r.advanceCase()
 	if len(r.Chart) > 0 && r.Ticks%hz == 0 {

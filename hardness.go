@@ -66,6 +66,9 @@ func (w World) cellHardness(x, y int) int {
 		}
 		return 2
 	}
+	if fh := w.fortWallHardness(x, y); fh > 0 {
+		return fh
+	}
 	return 1
 }
 

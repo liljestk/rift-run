@@ -177,6 +177,7 @@ func (w *World) spawnSectorSurfaceGuards(rng *rand.Rand, sec sectorDef) {
 		}
 	}
 	w.spawnSectorRoamers(rng, sec)
+	w.spawnFortTurrets(sec)
 }
 
 func pickSurfaceGuardKind(rng *rand.Rand, sec sectorDef) string {

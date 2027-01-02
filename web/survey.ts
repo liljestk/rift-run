@@ -2,6 +2,7 @@
 import type { Frame, Gate, Point } from "./scene";
 import type { Landmark } from "./district";
 import { exitName, exitStatus } from "./exits";
+import { factionColor } from "./enemy_variety";
 import {
   drawBountyRows,
   drawCrossSectionBounties,
@@ -158,6 +159,7 @@ function route(c: Paint, f: Frame, cur: number, w: number, now: number) {
   }
   drawRouteGates(c, f, w);
   drawRouteBounties(c, f, w, now);
+  drawRouteForts(c, f, w, now);
   if (f.Op?.SectorActive && f.Op.Target && !f.Op.Done) {
     c.save();
     c.translate((w * f.Op.Target.X) / f.Size.X, 37);
@@ -179,6 +181,28 @@ function route(c: Paint, f: Frame, cur: number, w: number, now: number) {
   c.fillStyle = ice;
   c.fill();
   c.restore();
+}
+
+function drawRouteForts(c: Paint, f: Frame, w: number, now: number) {
+  for (const s of f.Sites ?? []) {
+    if (!s.Tier || s.Tier < 2) {
+      continue;
+    }
+    const sx = (w * s.X) / f.Size.X;
+    c.save();
+    c.translate(sx, 26);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = factionColor(s.Faction) || gold;
+    c.fillRect(-2.5, -2.5, 5, 5);
+    c.restore();
+    if (s.Contested && Math.sin(now * 0.014) > 0) {
+      c.strokeStyle = "#ff5c77";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(sx, 26, 6, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
 }
 
 function siteNote(

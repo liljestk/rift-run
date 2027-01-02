@@ -29,10 +29,6 @@ func (p Point) distSq(q Point) float64 {
 	return dx*dx + dy*dy
 }
 
-type Site struct {
-	Point
-	Base bool
-}
 type World struct {
 	Tier      int
 	SectorID  string
@@ -213,7 +209,7 @@ func (w *World) vault(rng *rand.Rand) {
 
 func (w *World) base(x, y int, rng *rand.Rand) {
 	w.platform(x-45, x+45, y+4, 22)
-	w.build(x, y+4, true)
+	w.buildBaseFort(x, y, rng)
 	w.Cores = append(w.Cores, Point{float64(x), float64(y - 2)})
 	for i, dx := range []int{-32, -10, 11, 32} {
 		p := Point{float64(x + dx), float64(y)}
@@ -248,7 +244,7 @@ func (w *World) build(x, y int, base bool) {
 	if base {
 		span, h = 24, 20
 	}
-	w.Sites = append(w.Sites, Site{Point{float64(x), float64(y)}, base})
+	w.Sites = append(w.Sites, Site{Point: Point{float64(x), float64(y)}, Base: base})
 	for i := y - h; i < y-6; i++ {
 		w.Rows[i][x-span] = 'b'
 		w.Rows[i][x+span] = 'b'
@@ -269,11 +265,8 @@ func (w *World) finish(rng *rand.Rand) {
 	w.rotateLoot(rng)
 	w.sediment()
 	for _, site := range w.Sites {
-		radius := 15
-		if site.Base {
-			radius = 26
-		}
-		for x := int(site.X) - radius; x <= int(site.X)+radius; x++ {
+		radius := site.effSpan()
+		for x := max(0, int(site.X)-radius); x <= min(w.W-1, int(site.X)+radius); x++ {
 			w.Rows[int(site.Y)][x] = 'b'
 		}
 	}

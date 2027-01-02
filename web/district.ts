@@ -17,6 +17,20 @@ export type Landmark = Point & {
   Cuts?: Point[];
 };
 
+export type SiteView = Point & {
+  Base: boolean;
+  ID?: number;
+  Span?: number;
+  Height?: number;
+  Tier?: number;
+  Style?: number;
+  Faction?: number;
+  Alarm?: number;
+  Contested?: boolean;
+  AlarmPos?: Point;
+  BreachPts?: Point[];
+};
+
 export type District = {
   CompletedSites?: number;
   FallenSites?: number;
@@ -27,7 +41,7 @@ export type District = {
     Amber: number;
   };
   Chart?: { Name: string; Sites: Landmark[] | null }[];
-  Sites: (Point & { Base: boolean })[] | null;
+  Sites: SiteView[] | null;
   Compact: boolean;
   Biomes?: string[];
   Online: number;
@@ -174,8 +188,8 @@ function floorAndBulkhead(c: Paint, w: number, h: number, base: boolean) {
 
 export function interiors(c: Paint, f: Frame) {
   for (const site of f.Sites ?? []) {
-    const w = site.Base ? 144 : 78;
-    const h = site.Base ? 120 : 72;
+    const w = site.Span ? site.Span * scale : site.Base ? 144 : 78;
+    const h = site.Height ? site.Height * scale : site.Base ? 120 : 72;
     c.save();
     c.translate((site.X - f.Origin.X) * scale, (site.Y - f.Origin.Y) * scale);
     corrugatedWall(c, w, h, site.Base);

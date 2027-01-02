@@ -96,25 +96,22 @@ func (r *Raid) demolishBy(p Point, radius int, owner *Pilot) {
 func (r *Raid) demolishScaled(p Point, radius int, owner *Pilot, structScale float64) {
 	eff := float64(radius) * max(1.0, structScale)
 	r.Sites = slices.DeleteFunc(r.Sites, func(s Site) bool {
-		span, h, threshold := 15, 12, 5
-		if s.Base {
-			span, h, threshold = 26, 20, 9
-		}
+		span, h, threshold := s.effSpan(), s.effHeight(), s.effThreshold()
 		if math.Abs(p.X-s.X) > float64(span+radius) || p.Y < s.Y-float64(h+radius) || p.Y > s.Y+float64(radius) {
 			return false
 		}
 		x, y := int(s.X), int(s.Y)
 		supports := 0
-		for i := x - span; i <= x+span; i++ {
-			if r.Rows[y][i] == 'b' && r.Rows[y+1][i] == '#' {
+		for i := max(0, x-span); i <= min(r.W-1, x+span); i++ {
+			if r.Rows[y][i] == 'b' && y+1 < r.H && r.Rows[y+1][i] == '#' {
 				supports++
 			}
 		}
 		if eff < float64(threshold) && supports >= span {
 			return false
 		}
-		for j := y - h; j <= y; j++ {
-			for i := x - span; i <= x+span; i++ {
+		for j := max(0, y-h); j <= min(r.H-1, y); j++ {
+			for i := max(0, x-span); i <= min(r.W-1, x+span); i++ {
 				if r.Rows[j][i] == 'b' && !r.isHardAnchored(cell{i, j}) {
 					r.Rows[j][i] = '.'
 					r.wake(i, j-1)
@@ -179,6 +176,7 @@ func (r *Raid) fractureBy(p Point, radius int, owner *Pilot) {
 
 func (r *Raid) fractureScaled(p Point, radius int, owner *Pilot, structScale float64) {
 	r.cutStationsBy(p, radius, owner)
+	r.hitFortFeatures(p, float64(radius), owner)
 	if radius >= 3 && len(r.impulses) < 16 {
 		r.impulses = append(r.impulses, shock{p, float64(radius + 5)})
 	}

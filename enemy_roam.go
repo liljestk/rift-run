@@ -52,6 +52,11 @@ func (r *Raid) pickRoamWaypoint(b *Drone, ground bool) Point {
 	if goal, ok := r.squadLeaderGoal(b); ok && r.safeRoamPoint(b, goal) {
 		return goal
 	}
+	if b.zone == "patrol" && (b.ID+r.Ticks)%5 < 2 {
+		if target, ok := r.rivalFortRaidTarget(b); ok {
+			return target
+		}
+	}
 	rad := b.roamRadius
 	seed := uint64(b.ID)*2654435761 ^ uint64(max(1, r.Ticks+b.phase*13))*73856093
 	for attempt := range 8 {
