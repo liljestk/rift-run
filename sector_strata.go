@@ -165,8 +165,7 @@ func (w *World) spawnSectorSurfaceGuards(rng *rand.Rand, sec sectorDef) {
 			kind := pickSurfaceGuardKind(rng, sec)
 			if spot, ok := w.groundSpot(site.Panel.X+14, site.Panel.Y); ok {
 				budget := standardEncounterBudget
-				if w.trySpawnBudgeted(spot, kind, "base", &budget) {
-					d := &w.Drones[len(w.Drones)-1]
+				if d := w.spawnLiveBudgeted(spot, kind, "base", &budget); d != nil {
 					d.Faction = fac
 					d.roamCenter = spot
 					d.roamRadius = 36
@@ -209,8 +208,7 @@ func (w *World) trySpawnDeepGuard(rng *rand.Rand, sec sectorDef, pt Point) {
 	off := float64(rng.IntN(7) - 3)
 	for _, dx := range []float64{off, 0, -4, 4, -2, 2} {
 		cand := Point{pt.X + dx, pt.Y - 1}
-		if w.trySpawnBudgeted(cand, kind, "loot", &budget) {
-			d := &w.Drones[len(w.Drones)-1]
+		if d := w.spawnLiveBudgeted(cand, kind, "loot", &budget); d != nil {
 			d.Faction = factionFauna
 			d.roamCenter = cand
 			d.roamRadius = 65
@@ -218,12 +216,13 @@ func (w *World) trySpawnDeepGuard(rng *rand.Rand, sec sectorDef, pt Point) {
 			return
 		}
 	}
-	if kind != "digger" && w.trySpawnBudgeted(pt, "digger", "loot", &budget) {
-		d := &w.Drones[len(w.Drones)-1]
-		d.Faction = factionFauna
-		d.roamCenter = pt
-		d.roamRadius = 65
-		applyEnemyVariety(w, d, w.Seed+uint64(len(w.Drones)*29), roleSolo)
+	if kind != "digger" {
+		if d := w.spawnLiveBudgeted(pt, "digger", "loot", &budget); d != nil {
+			d.Faction = factionFauna
+			d.roamCenter = pt
+			d.roamRadius = 65
+			applyEnemyVariety(w, d, w.Seed+uint64(len(w.Drones)*29), roleSolo)
+		}
 	}
 }
 

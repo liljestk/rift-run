@@ -17,7 +17,7 @@ export function isWraithStealthed(bot: Drone): boolean {
 }
 
 function syncCloakReveal(_c: Paint, f: Frame) {
-  const mods = (f as { WeaponMods?: string[] }).WeaponMods;
+  const mods = f.Pack?.WeaponMods;
   thermalRevealActive = Boolean(
     (f.ScanUntil ?? 0) > 0 || mods?.includes("thermal_optic"),
   );

@@ -64,17 +64,15 @@ func isFactionProtected(d *Drone) bool {
 }
 
 func (r *Raid) inActiveBubble(at Point) bool {
-	hasLive := false
+	if len(r.Players) == 0 {
+		return true
+	}
 	for _, p := range r.Players {
-		if p.Status != "live" {
-			continue
-		}
-		hasLive = true
-		if p.distance(at) <= activeBubbleRadius {
+		if p.Status == "live" && p.distance(at) <= activeBubbleRadius {
 			return true
 		}
 	}
-	return !hasLive
+	return false
 }
 
 func (r *Raid) damageDroneNPC(i, dmg int, ix, iy float64) bool {
@@ -99,6 +97,9 @@ func (r *Raid) acquireRivalDrone(b *Drone) (*Drone, float64) {
 	bestDist := reach + 1
 	r.forEachDroneX(b.X-reach, b.X+reach, func(_ int, o *Drone) bool {
 		if o.ID == b.ID || o.HP <= 0 || isFactionProtected(o) || !factionsHostile(b.Faction, o.Faction) {
+			return true
+		}
+		if r.quietRoad(o.Point) || (!r.Compact && r.nearSpawn(o.Point)) {
 			return true
 		}
 		if d := b.distance(o.Point); d < bestDist {
@@ -188,7 +189,7 @@ func (r *Raid) removeDrones(source *Pilot, hit func(Drone) bool) int {
 		return true
 	})
 	for _, d := range gone {
-		r.onEnemyDestroyed(d.Point, d.Kind, source, d.skipDrop)
+		r.onEnemyDestroyed(d.Point, d.Kind, source, d.skipDrop || source == nil)
 	}
 	return len(gone)
 }

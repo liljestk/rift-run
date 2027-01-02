@@ -155,6 +155,7 @@ func (r *Raid) detonateCharge(p *Pilot, idx int) {
 		r.blasts = append(r.blasts, Blast{Point: at, Radius: chargeBlastRadius, ID: r.serial})
 	}
 	r.extinguishTorches(at, float64(chargeBlastRadius)+1)
+	r.emitVibration(at, 3)
 	r.triggerSourcesBy(at, chargeBlastRadius, p)
 	scale := chargeStructScale * hookSkillDemolition(p)
 	power, canBreach := blastBreakPower(0, true)

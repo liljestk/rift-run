@@ -27,8 +27,7 @@ func (w *World) spawnSectorDrifterFlocks(rng *rand.Rand, squadID *int) {
 			if k == 0 {
 				role = roleLeader
 			}
-			if w.trySpawnBudgeted(pt, "drifter", "ambient", nil) {
-				d := &w.Drones[len(w.Drones)-1]
+			if d := w.spawnLiveBudgeted(pt, "drifter", "ambient", nil); d != nil {
 				d.Faction = factionNeutral
 				d.squadID = *squadID
 				d.roamCenter = pt
@@ -76,10 +75,10 @@ func (w *World) spawnPatrolGroup(rng *rand.Rand, sec sectorDef, spot Point, biom
 		} else if g, ok := w.groundSpot(pt.X, spot.Y-2); ok {
 			pt = g
 		}
-		if !w.trySpawnBudgeted(pt, kind, "patrol", &budget) {
+		d := w.spawnLiveBudgeted(pt, kind, "patrol", &budget)
+		if d == nil {
 			continue
 		}
-		d := &w.Drones[len(w.Drones)-1]
 		d.Faction = fac
 		d.squadID = squadID
 		d.roamCenter = spot
@@ -121,16 +120,23 @@ func (w *World) spawnSectorWyrms(rng *rand.Rand, sec sectorDef) {
 		count = 2
 	}
 	for i := range count {
-		x := float64(1100 + i*1900 + rng.IntN(400))
-		y := float64(stratum3Y + 120 + i*220)
-		d := spawnDrone(Point{x, y}, "wyrm")
-		d.ID = w.nextDroneID()
-		d.zone = "patrol"
-		d.Faction = factionFauna
-		d.roamCenter = d.Point
-		d.roamRadius = 220
-		initWyrmSegments(&d)
-		w.Drones = append(w.Drones, d)
+		for attempt := range 16 {
+			x := float64(1050 + i*1900 + rng.IntN(320) + attempt*45)
+			y := float64(stratum3Y + 120 + i*220)
+			pt := Point{x, y}
+			if w.wyrmProtectedPoint(pt) {
+				continue
+			}
+			d := spawnDrone(pt, "wyrm")
+			d.ID = w.nextDroneID()
+			d.zone = "patrol"
+			d.Faction = factionFauna
+			d.roamCenter = pt
+			d.roamRadius = 220
+			initWyrmSegments(&d)
+			w.Drones = append(w.Drones, d)
+			break
+		}
 	}
 }
 
@@ -142,10 +148,10 @@ func (w *World) spawnSkitterCavePack(rng *rand.Rand, pt Point, squadID int) {
 		if g, ok := w.groundSpot(cand.X, pt.Y-1); ok {
 			cand = g
 		}
-		if !w.trySpawnBudgeted(cand, "skitter", "patrol", &budget) {
+		d := w.spawnLiveBudgeted(cand, "skitter", "patrol", &budget)
+		if d == nil {
 			continue
 		}
-		d := &w.Drones[len(w.Drones)-1]
 		d.Faction = factionFauna
 		d.squadID = squadID
 		d.roamCenter = pt
@@ -171,11 +177,11 @@ func (w *World) spawnSectorWraiths(rng *rand.Rand, sec sectorDef, order []int, s
 			continue
 		}
 		budget := fortifiedSiteBudget
-		if !w.trySpawnBudgeted(pt, "wraith", "patrol", &budget) {
+		d := w.spawnLiveBudgeted(pt, "wraith", "patrol", &budget)
+		if d == nil {
 			continue
 		}
 		*squadID++
-		d := &w.Drones[len(w.Drones)-1]
 		d.Faction = factionFauna
 		d.Cloak = 90
 		d.roamCenter = pt

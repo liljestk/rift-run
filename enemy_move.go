@@ -75,7 +75,20 @@ func (r *Raid) avoidWhisker(b *Drone, ux, uy float64) (float64, float64) {
 	return ux, uy
 }
 
+func (r *Raid) forbiddenEnemyPos(b *Drone, pt Point) bool {
+	if b.Neutral || b.zone == "approach" || b.zone == "surge" {
+		return false
+	}
+	return r.quietRoad(pt) || (!r.Compact && r.nearSpawn(pt))
+}
+
 func (r *Raid) flyToward(b *Drone, goal Point, speed, accel float64) {
+	if r.forbiddenEnemyPos(b, goal) {
+		goal = b.home
+		if b.roamCenter != (Point{}) {
+			goal = b.roamCenter
+		}
+	}
 	dx, dy := goal.X-b.X, goal.Y-b.Y
 	d := math.Hypot(dx, dy)
 	ux, uy := 0.0, 0.0
@@ -120,6 +133,10 @@ func (r *Raid) canCrossGap(b *Drone, dir float64) bool {
 	return false
 }
 
+func (r *Raid) walkBlockedAhead(b *Drone, dir, ahead float64) bool {
+	return (b.intelTier >= intelSquad && r.hazardAhead(b, dir)) || r.forbiddenEnemyPos(b, Point{ahead, b.Y})
+}
+
 func (r *Raid) walkSmart(b *Drone, dir, speed, accel float64, canJump bool) bool {
 	if !b.Grounded {
 		b.VX = b.VX*0.96 + dir*accel*0.35
@@ -127,11 +144,11 @@ func (r *Raid) walkSmart(b *Drone, dir, speed, accel float64, canJump bool) bool
 	}
 	h := hullFor(b)
 	feet := b.Y + h.sole
-	if b.intelTier >= intelSquad && r.hazardAhead(b, dir) {
+	ahead := b.X + dir*(h.half+0.6)
+	if r.walkBlockedAhead(b, dir, ahead) {
 		b.VX *= 0.4
 		return false
 	}
-	ahead := b.X + dir*(h.half+0.6)
 	hasFloor := r.solid(ahead, feet+0.05) || r.solid(ahead, feet+1.05)
 	lowWall := r.solid(ahead, feet-0.2) && r.solid(ahead, feet-1.2)
 	if (!hasFloor || lowWall) && canJump && r.tryWalkJump(b, h, dir, speed, feet, ahead, hasFloor, lowWall) {

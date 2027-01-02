@@ -104,8 +104,31 @@ func (r *Raid) disableFortTurrets(siteID int, owner *Pilot) {
 	}
 }
 
+func (r *Raid) hitFortOrWorldTarget(source *Pilot, hit Point, gear int) bool {
+	return r.hitFortFeatures(hit, 0.2, source) || r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, gear)
+}
+
+func (r *Raid) hitsFortFeatureInFlight(at Point, pad float64) bool {
+	reach := pad + 1.5
+	for i := range r.Sites {
+		s := &r.Sites[i]
+		if s.Tier < 3 {
+			continue
+		}
+		if s.AlarmPos != (Point{}) && at.distance(s.AlarmPos) <= reach {
+			return true
+		}
+		for _, bp := range s.BreachPts {
+			if at.distance(bp) <= reach {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (r *Raid) triggerFortAlarm(s *Site, threat Point) {
-	if s.AlarmPos == (Point{}) || s.Alarm > 0 {
+	if s.AlarmPos == (Point{}) || s.Alarm > 0 || s.Faction == factionNone {
 		return
 	}
 	s.Alarm = 12 * hz

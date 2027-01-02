@@ -24,7 +24,7 @@ func (rep RunReport) returnXP(introductory bool) (int, int) {
 	switch {
 	case introductory && rep.Bonus > 0, rep.Guardian, rep.Jammed:
 		return fullExitXP, fullContractXP
-	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0, rep.Cores >= 2, rep.HunterKill:
+	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.WyrmKills > 0, rep.Kills >= 3, rep.Discoveries > 0, rep.Cores >= 2, rep.HunterKill:
 		return exploreXP, exploreXP
 	case rep.Cores > 0:
 		return coreXP, coreXP

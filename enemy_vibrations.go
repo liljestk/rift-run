@@ -47,7 +47,7 @@ func (r *Raid) stepVibrations() {
 }
 
 func (r *Raid) emitPilotStepVibration(p *Pilot) {
-	if p == nil || p.Status != "live" || !p.Grounded {
+	if p == nil || p.Status != "live" || !p.Grounded || math.Abs(p.vx) < 0.1 {
 		return
 	}
 	if !p.input.Boost && math.Abs(p.vx) <= 0.72 {

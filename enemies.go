@@ -104,7 +104,8 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 	if d.HP > 0 {
 		return false
 	}
-	pos, kind, zone, elite, eid, skipDrop := d.Point, d.Kind, d.zone, d.Elite != "", d.ID, d.skipDrop
+	pos, kind, zone, elite, eid := d.Point, d.Kind, d.zone, d.Elite != "", d.ID
+	skipDrop := d.skipDrop || source == nil
 	r.Drones = slices.Delete(r.Drones, i, i+1)
 	if elite {
 		r.creditEliteID(eid, pos, source)
@@ -169,7 +170,17 @@ func (r *Raid) hunt() {
 	r.stepVibrations()
 	r.reactToBlasts()
 	for i := len(r.Drones) - 1; i >= 0; i-- {
+		if i >= len(r.Drones) {
+			i = len(r.Drones) - 1
+		}
+		if i < 0 {
+			break
+		}
+		curID := r.Drones[i].ID
 		r.tickOneDrone(i)
+		if i > 0 && i-1 < len(r.Drones) && r.Drones[i-1].ID == curID {
+			i--
+		}
 	}
 }
 

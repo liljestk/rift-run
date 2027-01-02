@@ -29,8 +29,8 @@ func (w *World) populateEnemies(rng *rand.Rand) {
 		}
 	}
 	w.spawnLootGuards(rng)
-	w.spawnWanderers(rng)
 	w.spawnFastUndergroundFauna(rng)
+	w.spawnWanderers(rng)
 	w.tagFrontierEcosystem()
 	hookSpawnGuardian(w)
 }
@@ -47,25 +47,34 @@ func (w *World) spawnFastUndergroundFauna(rng *rand.Rand) {
 			continue
 		}
 		w.spawnSkitterCavePack(rng, pt, 400+i)
+		wPt, wok := w.scanCaveRoamSpot(ox+district/2, ox+district-80, cavernY+20, w.H-40)
+		if !wok {
+			wPt = pt
+		}
 		budget := fortifiedSiteBudget
-		if w.trySpawnBudgeted(Point{pt.X + 18, pt.Y}, "wraith", "patrol", &budget) {
-			d := &w.Drones[len(w.Drones)-1]
+		if d := w.spawnLiveBudgeted(wPt, "wraith", "patrol", &budget); d != nil {
 			d.Faction = factionFauna
 			d.Cloak = 90
-			d.roamCenter = pt
+			d.roamCenter = wPt
 			d.roamRadius = 85
 		}
 	}
 	if w.H >= stratum3Y+120 {
-		pt := Point{float64(w.W/2 + rng.IntN(300) - 150), float64(stratum3Y + 90)}
-		d := spawnDrone(pt, "wyrm")
-		d.ID = w.nextDroneID()
-		d.zone = "patrol"
-		d.Faction = factionFauna
-		d.roamCenter = pt
-		d.roamRadius = 220
-		initWyrmSegments(&d)
-		w.Drones = append(w.Drones, d)
+		for attempt := range 12 {
+			pt := Point{float64(w.W/2 + rng.IntN(300) - 150 + attempt*30), float64(stratum3Y + 90)}
+			if w.wyrmProtectedPoint(pt) {
+				continue
+			}
+			d := spawnDrone(pt, "wyrm")
+			d.ID = w.nextDroneID()
+			d.zone = "patrol"
+			d.Faction = factionFauna
+			d.roamCenter = pt
+			d.roamRadius = 220
+			initWyrmSegments(&d)
+			w.Drones = append(w.Drones, d)
+			break
+		}
 	}
 }
 
@@ -143,6 +152,7 @@ func (w *World) spawnMitePack(rng *rand.Rand, center Point, zone string, budget 
 }
 
 func (w *World) spawnBaseGarrison(s Site, template int) {
+	before := len(w.Drones)
 	budget := fortifiedSiteBudget
 	switch template {
 	case 0:
@@ -162,6 +172,12 @@ func (w *World) spawnBaseGarrison(s Site, template int) {
 		w.spawnGroundUnit(s.X-6, s.Y-2, "shield_carrier", "base", &budget)
 		w.spawnRoofSniper(s, &budget)
 		w.spawnGroundUnit(s.X+9, s.Y-2, "leaper", "base", &budget)
+	}
+	if s.ID > 0 {
+		for i := before; i < len(w.Drones); i++ {
+			w.Drones[i].homeSiteID = s.ID
+			w.Drones[i].Faction = s.Faction
+		}
 	}
 }
 

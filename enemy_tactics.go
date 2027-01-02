@@ -64,17 +64,23 @@ func (r *Raid) flankSideFor(b *Drone, target Point) float64 {
 }
 
 func (r *Raid) searchGoal(b *Drone) Point {
-	if b.intelTier < intelSquad || math.Hypot(b.lastVel.X, b.lastVel.Y) < 0.04 {
-		return b.lastSeen
+	goal := b.lastSeen
+	if b.intelTier >= intelSquad && math.Hypot(b.lastVel.X, b.lastVel.Y) >= 0.04 {
+		proj := Point{
+			X: clampFloat(b.lastSeen.X+clampFloat(b.lastVel.X*12, -14, 14), 14, float64(max(28, r.W-14))),
+			Y: clampFloat(b.lastSeen.Y+clampFloat(b.lastVel.Y*8, -8, 8), 10, float64(max(20, r.H-8))),
+		}
+		if !r.solid(proj.X, proj.Y) {
+			goal = proj
+		}
 	}
-	proj := Point{
-		X: clampFloat(b.lastSeen.X+clampFloat(b.lastVel.X*12, -14, 14), 14, float64(max(28, r.W-14))),
-		Y: clampFloat(b.lastSeen.Y+clampFloat(b.lastVel.Y*8, -8, 8), 10, float64(max(20, r.H-8))),
+	if !b.Neutral && b.zone != "approach" && b.zone != "surge" && (r.quietRoad(goal) || (!r.Compact && r.nearSpawn(goal))) {
+		if b.roamCenter != (Point{}) {
+			return b.roamCenter
+		}
+		return b.home
 	}
-	if r.solid(proj.X, proj.Y) {
-		return b.lastSeen
-	}
-	return proj
+	return goal
 }
 
 func (r *Raid) stepSniperPatrol(b *Drone, spec enemySpec) {
@@ -125,7 +131,10 @@ func (r *Raid) drifterThreatPoint(b *Drone) (Point, bool) {
 }
 
 func (r *Raid) stepNPCCombat(b *Drone) bool {
-	if isFactionProtected(b) {
+	if isFactionProtected(b) || b.Kind == "wyrm" || b.Kind == "digger" || b.Kind == "repair_drone" {
+		return false
+	}
+	if b.Kind == "shield_carrier" && b.shieldDown > 0 {
 		return false
 	}
 	rivalIdx, rival := r.resolveRivalTarget(b)
@@ -140,6 +149,9 @@ func (r *Raid) stepNPCCombat(b *Drone) bool {
 	spec := specFor(b.Kind)
 	if isGroundRoamerKind(b.Kind) {
 		r.stepGroundNPCCombat(b, rivalIdx, rival, dist, spec)
+		if b.Kind == "wraith" {
+			r.updateWraithCloak(b)
+		}
 		return true
 	}
 	r.stepAirNPCCombat(b, rivalIdx, rival, dist, spec)
@@ -190,8 +202,13 @@ func (r *Raid) npcEngageRival(b *Drone, rivalIdx int, rival *Drone, dist float64
 		return
 	}
 	if dist < b.Radius+rival.Radius+1.6 {
-		r.damageDroneNPC(rivalIdx, max(6, spec.HP/4), b.Facing*0.9, -0.4)
 		b.cool = 24
+		if b.Kind == "wraith" {
+			b.Cloak = 0
+			b.cloakBreak = 2 * hz
+		}
+		facing := b.Facing
+		r.damageDroneNPC(rivalIdx, max(6, spec.HP/4), facing*0.9, -0.4)
 		return
 	}
 	if spec.AttackRange < 8 || dist > spec.AttackRange || !r.clearLine(b.Point, rival.Point) {
@@ -204,6 +221,10 @@ func (r *Raid) npcEngageRival(b *Drone, rivalIdx int, rival *Drone, dist float64
 		spd, dmg, cool = strikerShotSpeed, 11, 44
 	} else if b.Kind == "colossus" {
 		spd, dmg, style, cool = colossusMortarSpeed, 16, "mortar", 72
+	} else if b.Kind == "wraith" {
+		spd, dmg, style, cool = 2.0, 14, "sniper", 44
+		b.Cloak = 0
+		b.cloakBreak = 2 * hz
 	}
 	r.spawnFactionShot(Point{b.X + b.Facing*0.9, b.Y - 0.3}, b.Angle, spd, dmg, style, b.Kind, b.Faction)
 	b.cool = cool

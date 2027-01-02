@@ -112,6 +112,9 @@ func (r *Raid) flash(at Point, rad int) {
 }
 
 func (r *Raid) hostileSplash(at Point, s *Shot) {
+	if s.blast >= 2 {
+		r.emitVibration(at, 3)
+	}
 	r.crater(at, s.blast)
 	reach := float64(s.blast) + 2.4
 	if isGuardian(s.cause) {

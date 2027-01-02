@@ -156,7 +156,17 @@ func (r *Raid) advanceFarRoamStep(b *Drone, cand, goal Point, ground bool) {
 		b.Facing = faceToward(b.X, goal.X)
 		return
 	}
-	free := b.Kind == "digger" || b.Kind == "wyrm" || r.fitsEnemy(hullFor(b), cand.X, cand.Y)
+	if b.Kind == "wyrm" {
+		if r.wyrmProtectedPoint(cand) {
+			b.hasWaypoint = false
+			return
+		}
+		b.X, b.Y = cand.X, cand.Y
+		b.Facing = faceToward(b.X, goal.X)
+		updateWyrmSegments(b)
+		return
+	}
+	free := b.Kind == "digger" || r.fitsEnemy(hullFor(b), cand.X, cand.Y)
 	if r.safeRoamPoint(b, cand) && free {
 		b.X, b.Y = cand.X, cand.Y
 		b.Facing = faceToward(b.X, goal.X)

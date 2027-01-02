@@ -85,7 +85,7 @@ function mockLivingDrones(cx, cy) {
   ];
 }
 
-function injectLivingWorld(msg, reveal) {
+function injectLivingWorld(msg, mode) {
   if (msg.Type !== "raid" || !msg.Players || !msg.ID) {
     return;
   }
@@ -95,8 +95,11 @@ function injectLivingWorld(msg, reveal) {
   }
   msg.Sites = [...(msg.Sites || []), mockFortSite(me.X, me.Y)];
   msg.Drones = [...(msg.Drones || []), ...mockLivingDrones(me.X, me.Y)];
-  if (reveal) {
+  if (mode === "scan") {
     msg.ScanUntil = 120;
+  } else if (mode === "thermal") {
+    msg.ScanUntil = 0;
+    msg.Pack = { ...(msg.Pack || {}), WeaponMods: ["thermal_optic"] };
   }
 }
 
@@ -104,7 +107,7 @@ test("living world forts, cloaked wraith, and 12-segment wyrm render cleanly", a
   page,
 }) => {
   const errors = trackErrors(page);
-  let reveal = false;
+  let mode = "cloak";
   await page.routeWebSocket("**/raid", (ws) => {
     const srv = ws.connectToServer();
     ws.onMessage((raw) => srv.send(raw));
@@ -114,7 +117,7 @@ test("living world forts, cloaked wraith, and 12-segment wyrm render cleanly", a
         return;
       }
       const msg = JSON.parse(raw);
-      injectLivingWorld(msg, reveal);
+      injectLivingWorld(msg, mode);
       ws.send(JSON.stringify(msg));
     });
   });
@@ -123,10 +126,12 @@ test("living world forts, cloaked wraith, and 12-segment wyrm render cleanly", a
   await expect(page.locator("#drop")).toBeEnabled({ timeout: 15000 });
   await page.locator("#drop").click();
   await expect(page.locator("body")).toHaveClass(/live/, { timeout: 15000 });
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(300);
 
-  reveal = true;
-  await page.waitForTimeout(250);
+  mode = "thermal";
+  await page.waitForTimeout(200);
+  mode = "scan";
+  await page.waitForTimeout(200);
   await page.keyboard.down("m");
   await page.waitForTimeout(250);
   await page.keyboard.up("m");

@@ -123,27 +123,44 @@ func (w *World) forbiddenSpawn(p Point, zone string) bool {
 }
 
 func (w *World) trySpawnBudgeted(p Point, kind, zone string, budget *int) bool {
+	_, placed, deferred := w.spawnBudgeted(p, kind, zone, budget)
+	return placed || deferred
+}
+
+func (w *World) spawnLiveBudgeted(p Point, kind, zone string, budget *int) *Drone {
+	d, _, _ := w.spawnBudgeted(p, kind, zone, budget)
+	return d
+}
+
+func (w *World) spawnBudgeted(p Point, kind, zone string, budget *int) (*Drone, bool, bool) {
 	cost := enemyBudgetCost(kind, false)
 	if budget != nil && cost > *budget {
-		return false
+		return nil, false, false
 	}
 	d, ok := w.prepareEnemy(p, kind, zone)
 	if !ok {
-		return false
+		return nil, false, false
 	}
 	if isOrdinaryKind(kind) && zone != "case" && ordinaryHostileCount(w.Drones) >= maxOrdinaryHostiles {
-		w.deferred = append(w.deferred, queuedEncounter{at: d.Point, kind: kind, zone: zone, budget: cost})
+		q := queuedEncounter{at: d.Point, kind: kind, zone: zone, budget: cost, roamRadius: 85}
+		if kind == "wraith" {
+			q.cloak = 90
+			q.faction = factionFauna
+		} else if kind == "skitter" || d.Y >= float64(content.Caves.cavernLine()) {
+			q.faction = factionFauna
+		}
+		w.deferred = append(w.deferred, q)
 		if budget != nil {
 			*budget -= cost
 		}
-		return true
+		return nil, false, true
 	}
 	d.ID = w.nextDroneID()
 	w.Drones = append(w.Drones, d)
 	if budget != nil {
 		*budget -= cost
 	}
-	return true
+	return &w.Drones[len(w.Drones)-1], true, false
 }
 
 func (r *Raid) nearLivePilot(at Point, radius float64) bool {
@@ -181,12 +198,24 @@ func stepDirector(r *Raid) {
 		if !ok {
 			continue
 		}
-		d.ID = r.nextDroneID()
+		r.hydrateDeferredDrone(&d, q)
 		r.Drones = append(r.Drones, d)
 		active++
 		drained++
 	}
 	r.deferred = keep
+}
+
+func (r *Raid) hydrateDeferredDrone(d *Drone, q queuedEncounter) {
+	d.ID = r.nextDroneID()
+	d.Faction = q.faction
+	d.Cloak = q.cloak
+	d.homeSiteID = q.homeSiteID
+	d.roamCenter = d.Point
+	d.roamRadius = q.roamRadius
+	if d.Faction == factionNone && (!r.Real || r.SectorID != "") && !r.Compact && !d.Neutral && !isGuardian(d.Kind) {
+		d.Faction = biomeFaction(r.biomeAt(int(d.X)), max(0, int(d.X)/district), r.Seed)
+	}
 }
 
 type squadEntry struct {

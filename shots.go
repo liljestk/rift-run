@@ -172,6 +172,7 @@ func (r *Raid) advance(s *Shot) bool {
 }
 
 func (r *Raid) detonateShot(s *Shot) {
+	r.hitFortFeatures(s.Point, 1.5, s.owner)
 	if s.Mini && s.owner != nil {
 		prev := s.owner.feastCount
 		s.owner.feastCount = -1
@@ -262,7 +263,7 @@ func (r *Raid) touches(s *Shot) bool {
 	if hitDrone || r.wyrmHitIndex(s.Point, 0.2) >= 0 {
 		return true
 	}
-	if r.shotHitsPilot(s) || r.emitterAt(s.Point) {
+	if r.shotHitsPilot(s) || r.emitterAt(s.Point) || r.hitsFortFeatureInFlight(s.Point, 0.2) {
 		return true
 	}
 	return r.shotHitsGate(s)

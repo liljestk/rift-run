@@ -163,13 +163,13 @@ func (r *Raid) strikerStep(b *Drone, target *Pilot, dist float64) {
 }
 
 func (r *Raid) strikerMove(b *Drone, target *Pilot, dist float64, spec enemySpec) {
-	side := r.flankSideFor(b, target.Point)
-	strafe := math.Sin(float64(r.Ticks+b.phase)*0.06)*4 + side*6
-	goal := Point{target.X + strafe, target.Y - 7}
+	strafe := math.Sin(float64(r.Ticks+b.phase)*0.06) * 5
+	goal := Point{b.X + strafe*0.4, target.Y - 7}
 	if dist < spec.MinRange {
 		goal = Point{b.X + (b.X-target.X)*1.2, target.Y - 8}
 	} else if dist > 26 {
-		goal = Point{target.X + strafe, target.Y - 7}
+		side := r.flankSideFor(b, target.Point)
+		goal = Point{target.X + side*(spec.MinRange+3) + strafe*0.5, target.Y - 7}
 	}
 	r.flyToward(b, goal, spec.Speed, spec.Accel)
 	if r.Ticks%6 == 0 {

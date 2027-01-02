@@ -116,7 +116,7 @@ func (r *Raid) wyrmAdvance(b *Drone, goal Point, spd float64) {
 }
 
 func (r *Raid) wyrmDetour(b *Drone, spd float64) (Point, bool) {
-	for _, turn := range [...]float64{0.45, -0.45, 0.95, -0.95, math.Pi} {
+	for _, turn := range [...]float64{0.45, -0.45, 0.95, -0.95, 1.55, -1.55, 2.2, -2.2, math.Pi} {
 		candA := b.Angle + turn
 		cand := Point{b.X + math.Cos(candA)*spd, b.Y + math.Sin(candA)*spd}
 		if !r.wyrmProtectedPoint(cand) {
@@ -137,36 +137,36 @@ func (r *Raid) wyrmCheckBite(b *Drone, target *Pilot, dist float64) {
 	}
 }
 
-func (r *Raid) wyrmProtectedPoint(at Point) bool {
-	if at.X < 6 || at.X >= float64(r.W-6) || at.Y < 8 || at.Y >= float64(r.H-6) {
+func (w *World) wyrmProtectedPoint(at Point) bool {
+	if at.X < 6 || at.X >= float64(w.W-6) || at.Y < 8 || at.Y >= float64(w.H-6) {
 		return true
 	}
-	if r.H > stratum2Y+40 && at.Y < float64(stratum2Y-6) {
+	if w.H > stratum2Y+40 && at.Y < float64(stratum2Y-6) {
 		return true
 	}
-	if r.quietRoad(at) || r.wyrmNearVaultAlloy(at) {
+	if w.quietRoad(at) || w.wyrmNearVaultAlloy(at) {
 		return true
 	}
-	return r.wyrmNearAnchor(at)
+	return w.wyrmNearAnchor(at)
 }
 
-func (r *Raid) wyrmNearAnchor(at Point) bool {
-	for _, s := range r.Starts {
+func (w *World) wyrmNearAnchor(at Point) bool {
+	for _, s := range w.Starts {
 		if at.distance(s) < 20 {
 			return true
 		}
 	}
-	for _, g := range r.Gates {
-		if at.distance(g.Point) < 10 {
+	for _, g := range w.Gates {
+		if at.distance(g.Point) < 20 {
 			return true
 		}
 	}
-	for _, g := range r.exits {
-		if at.distance(g.Point) < 10 {
+	for _, g := range w.exits {
+		if at.distance(g.Point) < 20 {
 			return true
 		}
 	}
-	for _, s := range r.Sites {
+	for _, s := range w.Sites {
 		span, h := float64(s.effSpan())+4, float64(s.effHeight())+4
 		if math.Abs(at.X-s.X) <= span && at.Y >= s.Y-h && at.Y <= s.Y+6 {
 			return true
@@ -175,11 +175,11 @@ func (r *Raid) wyrmNearAnchor(at Point) bool {
 	return false
 }
 
-func (r *Raid) wyrmNearVaultAlloy(at Point) bool {
+func (w *World) wyrmNearVaultAlloy(at Point) bool {
 	cx, cy := int(at.X), int(at.Y)
-	for y := max(0, cy-2); y <= min(r.H-1, cy+2); y++ {
-		for x := max(0, cx-2); x <= min(r.W-1, cx+2); x++ {
-			if r.Rows[y][x] == vaultAlloy {
+	for y := max(0, cy-2); y <= min(w.H-1, cy+2); y++ {
+		for x := max(0, cx-2); x <= min(w.W-1, cx+2); x++ {
+			if w.Rows[y][x] == vaultAlloy {
 				return true
 			}
 		}

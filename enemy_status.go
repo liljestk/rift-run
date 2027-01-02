@@ -85,10 +85,12 @@ func (r *Raid) senseEnemyMatter(d *Drone) {
 			d.Wet = hz * 2
 			d.Burn = 0
 		case lava:
-			d.Heat = hz
-			d.Burn = hz * 2
+			if d.Kind != "wyrm" {
+				d.Heat = hz
+				d.Burn = hz * 2
+			}
 		case flame:
-			if d.Wet == 0 {
+			if d.Wet == 0 && d.Kind != "wyrm" {
 				d.Burn = hz*2 + 15
 			}
 		}
@@ -141,7 +143,9 @@ func visibleDrones(drones []Drone, x, y int) []Drone {
 	out := make([]Drone, 0, 20)
 	for _, d := range drones {
 		margin := 6.
-		if isGuardian(d.Kind) {
+		if d.Kind == "wyrm" {
+			margin = 34
+		} else if isGuardian(d.Kind) {
 			margin = 12
 		}
 		if math.Abs(d.X-float64(x+viewWidth/2)) < viewWidth/2+margin && math.Abs(d.Y-float64(y+viewHeight/2)) < viewHeight/2+margin {

@@ -7,6 +7,7 @@ const fortCaptureTicks = 5 * hz
 
 type fortPresence struct {
 	defenders int
+	turrets   int
 	raiders   int
 	domFac    uint8
 	raiderPos Point
@@ -51,10 +52,14 @@ func (r *Raid) scanFortPresence(s *Site) fortPresence {
 	h := float64(s.effHeight()) + 12
 	for i := range r.Drones {
 		d := &r.Drones[i]
-		if d.HP <= 0 || isTurretKind(d.Kind) || isFactionProtected(d) {
+		if d.HP <= 0 || isFactionProtected(d) {
 			continue
 		}
-		if math.Abs(d.X-s.X) > span || d.Y < s.Y-h || d.Y > s.Y+6 {
+		if d.Kind == "turret" && d.homeSiteID == s.ID && d.Faction == s.Faction {
+			pres.turrets++
+			continue
+		}
+		if isTurretKind(d.Kind) || !inFortBounds(s, d.Point, span, h) {
 			continue
 		}
 		if d.Faction == s.Faction && s.Faction != factionNone {
@@ -69,6 +74,10 @@ func (r *Raid) scanFortPresence(s *Site) fortPresence {
 	}
 	pres.domFac = dominantRaiderFaction(counts)
 	return pres
+}
+
+func inFortBounds(s *Site, pt Point, span, h float64) bool {
+	return math.Abs(pt.X-s.X) <= span && pt.Y >= s.Y-h && pt.Y <= s.Y+6
 }
 
 func isSurfaceFaction(f uint8) bool {
@@ -86,10 +95,17 @@ func dominantRaiderFaction(counts [4]int) uint8 {
 }
 
 func (r *Raid) updateFortControl(s *Site, pres fortPresence) {
+	if pres.defenders > 0 || pres.turrets > 0 {
+		s.hadDefenders = true
+	}
 	if pres.raiders == 0 {
 		s.Contested = false
 		s.captureTick = 0
 		s.captureFac = factionNone
+		if s.hadDefenders && pres.defenders == 0 && pres.turrets == 0 && s.Faction != factionNone {
+			s.Faction = factionNone
+			s.Alarm = 0
+		}
 		return
 	}
 	if pres.defenders > 0 {
@@ -143,10 +159,10 @@ func (r *Raid) rivalFortRaidTarget(b *Drone) (Point, bool) {
 		return Point{}, false
 	}
 	for _, s := range r.Sites {
-		if s.Tier == 0 || s.Faction == b.Faction || s.Faction == factionNone {
+		if s.Tier == 0 || s.Faction == b.Faction {
 			continue
 		}
-		if b.distance(s.Point) <= 95 && r.safeRoamPoint(b, Point{s.X, s.Y - 2}) {
+		if b.distance(s.Point) <= 240 && r.safeRoamPoint(b, Point{s.X, s.Y - 2}) {
 			return Point{s.X, s.Y - 2}, true
 		}
 	}

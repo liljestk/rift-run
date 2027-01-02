@@ -245,7 +245,7 @@ func (r *Raid) pulse(p *Pilot) {
 
 func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 	r.extinguishTorches(hit, torchHitRadius)
-	if r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, gear) {
+	if r.hitFortOrWorldTarget(source, hit, gear) {
 		return true
 	}
 	hitIdx := -1

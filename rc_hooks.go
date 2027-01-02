@@ -50,10 +50,14 @@ type droneRC struct {
 }
 
 type queuedEncounter struct {
-	at     Point
-	kind   string
-	zone   string
-	budget int
+	at         Point
+	kind       string
+	zone       string
+	budget     int
+	faction    uint8
+	cloak      uint8
+	homeSiteID int
+	roamRadius float64
 }
 
 type worldEvent struct {

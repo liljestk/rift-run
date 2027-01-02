@@ -5,21 +5,22 @@ import "math/rand/v2"
 
 type Site struct {
 	Point
-	Base        bool
-	ID          int     `json:",omitempty"`
-	Span        int     `json:",omitempty"`
-	Height      int     `json:",omitempty"`
-	Threshold   int     `json:",omitempty"`
-	Tier        uint8   `json:",omitempty"`
-	Style       uint8   `json:",omitempty"`
-	Faction     uint8   `json:",omitempty"`
-	Alarm       int     `json:",omitempty"`
-	Contested   bool    `json:",omitempty"`
-	AlarmPos    Point   `json:",omitempty"`
-	BreachPts   []Point `json:",omitempty"`
-	captureTick int
-	captureFac  uint8
-	turretsDown bool
+	Base         bool
+	ID           int     `json:",omitempty"`
+	Span         int     `json:",omitempty"`
+	Height       int     `json:",omitempty"`
+	Threshold    int     `json:",omitempty"`
+	Tier         uint8   `json:",omitempty"`
+	Style        uint8   `json:",omitempty"`
+	Faction      uint8   `json:",omitempty"`
+	Alarm        int     `json:",omitempty"`
+	Contested    bool    `json:",omitempty"`
+	AlarmPos     Point   `json:",omitempty"`
+	BreachPts    []Point `json:",omitempty"`
+	captureTick  int
+	captureFac   uint8
+	turretsDown  bool
+	hadDefenders bool
 }
 
 func (s Site) effSpan() int {
@@ -237,8 +238,7 @@ func (w *World) placeFortTurret(s Site, tx float64) {
 			spot = pt
 		}
 		budget := fortifiedSiteBudget
-		if w.trySpawnBudgeted(spot, "turret", "base", &budget) {
-			d := &w.Drones[len(w.Drones)-1]
+		if d := w.spawnLiveBudgeted(spot, "turret", "base", &budget); d != nil {
 			d.Faction = s.Faction
 			d.homeSiteID = s.ID
 			d.roamCenter = spot
