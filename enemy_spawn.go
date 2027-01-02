@@ -30,8 +30,32 @@ func (w *World) populateEnemies(rng *rand.Rand) {
 	}
 	w.spawnLootGuards(rng)
 	w.spawnWanderers(rng)
+	w.spawnFastUndergroundFauna(rng)
 	w.tagFrontierEcosystem()
 	hookSpawnGuardian(w)
+}
+
+func (w *World) spawnFastUndergroundFauna(rng *rand.Rand) {
+	if w.Real || w.Compact {
+		return
+	}
+	cavernY := content.Caves.cavernLine()
+	for i := 0; i < len(w.Biomes); i += 2 {
+		ox := i * district
+		pt, ok := w.scanCaveRoamSpot(ox+120, ox+district-120, cavernY+20, w.H-40)
+		if !ok {
+			continue
+		}
+		w.spawnSkitterCavePack(rng, pt, 400+i)
+		budget := fortifiedSiteBudget
+		if w.trySpawnBudgeted(Point{pt.X + 18, pt.Y}, "wraith", "patrol", &budget) {
+			d := &w.Drones[len(w.Drones)-1]
+			d.Faction = factionFauna
+			d.Cloak = 90
+			d.roamCenter = pt
+			d.roamRadius = 85
+		}
+	}
 }
 
 func (w *World) tagFrontierEcosystem() {

@@ -105,27 +105,61 @@ func (w *World) spawnSectorCaveRoamers(rng *rand.Rand, sec sectorDef, squadID *i
 		if !ok {
 			continue
 		}
-		budget := standardEncounterBudget
-		for k := range 2 {
-			kind := "digger"
-			if k == 1 && sec.Chapter >= 2 {
-				kind = "leaper"
-			}
-			cand := Point{pt.X + float64(k*4), pt.Y}
-			if !w.trySpawnBudgeted(cand, kind, "patrol", &budget) {
-				continue
-			}
-			d := &w.Drones[len(w.Drones)-1]
-			d.Faction = factionFauna
-			d.squadID = *squadID
-			d.roamCenter = pt
-			d.roamRadius = 85
-			role := roleFlanker
-			if k == 0 {
-				role = roleLeader
-			}
-			applyEnemyVariety(w, d, w.Seed+uint64(*squadID*11+k), role)
+		w.spawnSkitterCavePack(rng, pt, *squadID)
+	}
+	if sec.Chapter >= 2 {
+		w.spawnSectorWraiths(rng, sec, order, squadID)
+	}
+}
+
+func (w *World) spawnSkitterCavePack(rng *rand.Rand, pt Point, squadID int) {
+	budget := standardEncounterBudget
+	count := 3 + rng.IntN(2)
+	for k := range count {
+		cand := Point{pt.X + float64(k*3-4), pt.Y}
+		if g, ok := w.groundSpot(cand.X, pt.Y-1); ok {
+			cand = g
 		}
+		if !w.trySpawnBudgeted(cand, "skitter", "patrol", &budget) {
+			continue
+		}
+		d := &w.Drones[len(w.Drones)-1]
+		d.Faction = factionFauna
+		d.squadID = squadID
+		d.roamCenter = pt
+		d.roamRadius = 75
+		role := roleFlanker
+		if k == 0 {
+			role = roleLeader
+		}
+		applyEnemyVariety(w, d, w.Seed+uint64(squadID*11+k), role)
+	}
+}
+
+func (w *World) spawnSectorWraiths(rng *rand.Rand, sec sectorDef, order []int, squadID *int) {
+	want := 2
+	if sec.Chapter >= 3 {
+		want = 3
+	}
+	placed := 0
+	for i := len(order) - 1; i >= 0 && placed < want; i-- {
+		ox := order[i] * district
+		pt, ok := w.scanCaveRoamSpot(ox+100, ox+district-100, stratum2Y+50, stratum4Y+80)
+		if !ok {
+			continue
+		}
+		budget := fortifiedSiteBudget
+		if !w.trySpawnBudgeted(pt, "wraith", "patrol", &budget) {
+			continue
+		}
+		*squadID++
+		d := &w.Drones[len(w.Drones)-1]
+		d.Faction = factionFauna
+		d.Cloak = 90
+		d.roamCenter = pt
+		d.roamRadius = 90
+		applyEnemyVariety(w, d, w.Seed+uint64(*squadID*17), roleSolo)
+		placed++
 	}
 }
 

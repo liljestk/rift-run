@@ -205,7 +205,7 @@ func (f family) valid() bool {
 
 func validateEnemies(enemies []enemyDefinition) error {
 	base := "mite scout leaper walker digger sentry striker sniper turret colossus drifter leviathan shield_carrier repair_drone warden"
-	kinds := strings.Fields(base + " sweeper stalker outpost_turret")
+	kinds := strings.Fields(base + " sweeper stalker outpost_turret skitter wraith wyrm")
 	if len(enemies) != len(kinds) {
 		return errors.New("missing enemy definitions")
 	}

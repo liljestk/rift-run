@@ -59,7 +59,7 @@ func enemyArmor(kind string) int {
 	switch kind {
 	case "colossus":
 		return 9
-	case "turret", "outpost_turret":
+	case "turret", "outpost_turret", "wyrm":
 		return 6
 	default:
 		return 0

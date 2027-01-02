@@ -271,6 +271,51 @@
       "leadFactor": 0.75,
       "memoryTicks": 120,
       "alertRadius": 28
+    },
+    {
+      "id": "skitter",
+      "hp": 16,
+      "radius": 0.9,
+      "scale": 0.65,
+      "mass": 0.5,
+      "sightRange": 28,
+      "attackRange": 14,
+      "minRange": 0,
+      "speed": 0.48,
+      "accel": 0.08,
+      "leadFactor": 0.2,
+      "memoryTicks": 75,
+      "alertRadius": 24
+    },
+    {
+      "id": "wraith",
+      "hp": 58,
+      "radius": 1.55,
+      "scale": 1.05,
+      "mass": 1.0,
+      "sightRange": 44,
+      "attackRange": 28,
+      "minRange": 6,
+      "speed": 0.34,
+      "accel": 0.055,
+      "leadFactor": 0.65,
+      "memoryTicks": 150,
+      "alertRadius": 18
+    },
+    {
+      "id": "wyrm",
+      "hp": 420,
+      "radius": 3.4,
+      "scale": 2.3,
+      "mass": 16,
+      "sightRange": 80,
+      "attackRange": 10,
+      "minRange": 0,
+      "speed": 0.48,
+      "accel": 0.045,
+      "leadFactor": 0.5,
+      "memoryTicks": 220,
+      "alertRadius": 0
     }
   ]
 }

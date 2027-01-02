@@ -23,6 +23,9 @@ var journalEnemies = []string{
 	"sweeper",
 	"stalker",
 	"outpost_turret",
+	"skitter",
+	"wraith",
+	"wyrm",
 }
 
 // Stable bit positions (0..5) matching content/districts.json landmark IDs.

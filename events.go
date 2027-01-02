@@ -55,7 +55,7 @@ func validateElites(names []string) error {
 
 // durable enemies cannot be removed instantly by debris, gates or chain kills.
 func (d Drone) durable() bool {
-	return isGuardian(d.Kind) || d.Elite != ""
+	return isGuardian(d.Kind) || d.Elite != "" || d.Kind == "wyrm"
 }
 
 // crownElite picks the first non-turret garrison enemy without consuming the

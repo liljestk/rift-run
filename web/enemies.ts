@@ -20,6 +20,7 @@ import {
 import { drawDiggerWorld, drawTurretHD } from "./enemy_special";
 import { drawStalkerHD, drawSweeperHD } from "./enemy_surge";
 import { drawAlertCue, drawDroneVariety, factionColor } from "./enemy_variety";
+import { isWraithStealthed } from "./enemy_underground";
 import type { EnemyPose } from "./enemy_rig";
 
 export type Drone = {
@@ -140,6 +141,9 @@ function drawElementPips(c: Paint, bot: Drone, x: number, y: number) {
 }
 
 export function drawEnemyGlow(c: Paint, bot: Drone, now: number) {
+  if (isWraithStealthed(bot)) {
+    return;
+  }
   const x = bot.X * scale;
   const y = bot.Y * scale;
   const sz = bot.Scale || 1;
@@ -218,7 +222,7 @@ export function drawEnemyHD(
     return;
   }
   if (runEnemyDraw(c, bot, pose, now)) {
-    if (bot.Kind !== "warden") {
+    if (bot.Kind !== "warden" && !isWraithStealthed(bot)) {
       drawStatusBar(c, bot, x, y, sz, now);
     }
     return;

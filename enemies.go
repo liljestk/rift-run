@@ -94,6 +94,7 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 		r.creditBoss(source, min(d.HP, dmg))
 	}
 	d.HP -= dmg
+	onUndergroundDroneHit(d, dmg)
 	if !isTurretKind(d.Kind) && spec.Mass > 0 {
 		d.VX += ix / spec.Mass
 		d.VY += iy / spec.Mass
@@ -222,7 +223,7 @@ func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {
 	if target == nil && r.stepNPCCombat(b) {
 		return
 	}
-	if hookStepSupportEnemy(r, b, target, dist) {
+	if hookStepSupportEnemy(r, b, target, dist) || r.stepUndergroundEnemy(b, target, dist) {
 		return
 	}
 	switch b.Kind {

@@ -23,6 +23,12 @@ func hullFor(b *Drone) enemyHull {
 		return enemyHull{10 * s, 9 * s, 7.7 * s}
 	case "mite":
 		return enemyHull{6 * s, 5 * s, 4 * s}
+	case "skitter":
+		return enemyHull{5 * s, 5 * s, 5 * s}
+	case "wraith":
+		return enemyHull{5.5 * s, 14 * s, 10.5 * s}
+	case "wyrm":
+		return enemyHull{14 * s, 12 * s, 12 * s}
 	case "drifter":
 		return enemyHull{8 * s, 8 * s, 11 * s}
 	case "sentry":
@@ -61,11 +67,11 @@ func (w *World) clearEnemy(b *Drone, h enemyHull) bool {
 func (w *World) placeEnemy(b *Drone) bool {
 	h := hullFor(b)
 	switch b.Kind {
-	case "digger":
+	case "digger", "wyrm":
 		return true
 	case "turret", "outpost_turret":
 		b.Y = math.Floor(b.Y) + 1 - h.sole
-	case "walker", "sniper", "leaper", "stalker", "colossus":
+	case "walker", "sniper", "leaper", "stalker", "colossus", "skitter", "wraith":
 		b.Y = math.Floor(b.Y) + 1 - h.sole
 		b.Grounded = true
 		return w.clearEnemy(b, h)

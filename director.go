@@ -30,6 +30,9 @@ var enemyCosts = map[string]int{
 	"sweeper":        6,
 	"shield_carrier": 6,
 	"colossus":       12,
+	"skitter":        2,
+	"wraith":         6,
+	"wyrm":           0,
 }
 
 func init() {
@@ -67,9 +70,9 @@ func tierAllowsKind(real bool, tier int, kind string) bool {
 		return !isGuardian(kind)
 	}
 	switch kind {
-	case "mite", "scout", "walker", "leaper", "digger", "drifter":
+	case "mite", "scout", "walker", "leaper", "digger", "drifter", "skitter":
 		return true
-	case "sentry", "shield_carrier", "repair_drone":
+	case "sentry", "shield_carrier", "repair_drone", "wraith":
 		return tier >= mines
 	default:
 		return false

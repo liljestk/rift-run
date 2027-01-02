@@ -21,6 +21,14 @@ export const ENEMIES: readonly Entry[] = [
   ["warden", "The Warden", "Frostline depot walker guardian"],
   ["sweeper", "Sweeper", "Fast Surge perimeter interceptor"],
   ["stalker", "Stalker", "Relentless Surge ambush hunter"],
+  [
+    "outpost_turret",
+    "Outpost Turret",
+    "Automated safe-hub defense emplacement",
+  ],
+  ["skitter", "Skitter", "Agile pack-hunting subterranean crawler"],
+  ["wraith", "Wraith", "Optically cloaked cavern ambush predator"],
+  ["wyrm", "Dune Wyrm", "Colossal vibration-sensing tunnel leviathan"],
 ];
 
 export const LANDMARKS: readonly Entry[] = [
