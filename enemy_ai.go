@@ -37,6 +37,15 @@ func (r *Raid) scoutStep(b *Drone, target *Pilot, dist float64) {
 			r.flyToward(b, b.lastSeen, spec.Speed*0.75, spec.Accel)
 			return
 		}
+		if b.roamRadius > 24 {
+			if goal, move := r.stepRoamGoal(b, false); move {
+				r.flyToward(b, goal, spec.Speed*0.6, spec.Accel)
+			} else {
+				b.VX *= 0.85
+				b.VY *= 0.85
+			}
+			return
+		}
 		b.State = "patrol"
 		goal := r.orbitPoint(b.home, b.phase, 10, 3.2, 0.04)
 		r.flyToward(b, goal, spec.Speed*0.5, spec.Accel)
@@ -182,6 +191,15 @@ func (r *Raid) drifterStep(b *Drone, target *Pilot, dist float64) {
 			}
 			return
 		}
+	}
+	if b.roamRadius > 24 {
+		if goal, move := r.stepRoamGoal(b, false); move {
+			r.flyToward(b, goal, spec.Speed*0.65, spec.Accel)
+		} else {
+			b.VX *= 0.88
+			b.VY *= 0.88
+		}
+		return
 	}
 	b.State = "patrol"
 	goal := r.orbitPoint(b.home, b.phase, 14, 4, 0.022)

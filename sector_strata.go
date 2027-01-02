@@ -149,14 +149,15 @@ func (w *World) populateSectorEnemies(rng *rand.Rand, sec sectorDef) {
 }
 
 func (w *World) spawnSectorSurfaceGuards(rng *rand.Rand, sec sectorDef) {
-	maxSurface := 10
+	maxSurface := 5
 	if sec.Chapter == 2 {
-		maxSurface = 18
+		maxSurface = 14
 	} else if sec.Chapter >= 3 {
-		maxSurface = 28
+		maxSurface = 22
 	}
 	placed := 0
-	for _, area := range w.Chart {
+	for zi, area := range w.Chart {
+		fac := biomeFaction(w.biomeAt(zi*district+100), zi, w.Seed)
 		for _, site := range area.Sites {
 			if placed >= maxSurface || w.quietRoad(site.Panel) || (sec.Chapter == 1 && site.Panel.X < 620) {
 				continue
@@ -165,11 +166,17 @@ func (w *World) spawnSectorSurfaceGuards(rng *rand.Rand, sec sectorDef) {
 			if spot, ok := w.groundSpot(site.Panel.X+14, site.Panel.Y); ok {
 				budget := standardEncounterBudget
 				if w.trySpawnBudgeted(spot, kind, "base", &budget) {
+					d := &w.Drones[len(w.Drones)-1]
+					d.Faction = fac
+					d.roamCenter = spot
+					d.roamRadius = 36
+					applyEnemyVariety(w, d, w.Seed+uint64(placed*19), roleAnchor)
 					placed++
 				}
 			}
 		}
 	}
+	w.spawnSectorRoamers(rng, sec)
 }
 
 func pickSurfaceGuardKind(rng *rand.Rand, sec sectorDef) string {
@@ -202,11 +209,20 @@ func (w *World) trySpawnDeepGuard(rng *rand.Rand, sec sectorDef, pt Point) {
 	for _, dx := range []float64{off, 0, -4, 4, -2, 2} {
 		cand := Point{pt.X + dx, pt.Y - 1}
 		if w.trySpawnBudgeted(cand, kind, "loot", &budget) {
+			d := &w.Drones[len(w.Drones)-1]
+			d.Faction = factionFauna
+			d.roamCenter = cand
+			d.roamRadius = 65
+			applyEnemyVariety(w, d, w.Seed+uint64(len(w.Drones)*23), roleSolo)
 			return
 		}
 	}
-	if kind != "digger" {
-		w.trySpawnBudgeted(pt, "digger", "loot", &budget)
+	if kind != "digger" && w.trySpawnBudgeted(pt, "digger", "loot", &budget) {
+		d := &w.Drones[len(w.Drones)-1]
+		d.Faction = factionFauna
+		d.roamCenter = pt
+		d.roamRadius = 65
+		applyEnemyVariety(w, d, w.Seed+uint64(len(w.Drones)*29), roleSolo)
 	}
 }
 

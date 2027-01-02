@@ -35,6 +35,7 @@ type Drone struct {
 	phase       int
 	enemyStatus
 	droneRC
+	droneLiving
 }
 
 func spawnDrone(p Point, kind string) Drone {
@@ -59,6 +60,12 @@ func spawnDrone(p Point, kind string) Drone {
 		phase:   int(math.Abs(p.X)*3+math.Abs(p.Y)) % 60,
 	}
 	initSupportDrone(&d)
+	d.intelTier = intelTierFor(kind, false)
+	if spec.Neutral {
+		d.Faction = factionNeutral
+	} else if kind == outpostTurretKind {
+		d.Faction = factionHub
+	}
 	return d
 }
 
@@ -95,7 +102,7 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 	if d.HP > 0 {
 		return false
 	}
-	pos, kind, zone, elite, eid := d.Point, d.Kind, d.zone, d.Elite != "", d.ID
+	pos, kind, zone, elite, eid, skipDrop := d.Point, d.Kind, d.zone, d.Elite != "", d.ID, d.skipDrop
 	r.Drones = slices.Delete(r.Drones, i, i+1)
 	if elite {
 		r.creditEliteID(eid, pos, source)
@@ -110,7 +117,7 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 	if !awardKill {
 		source = nil
 	}
-	r.onEnemyDestroyed(pos, kind, source)
+	r.onEnemyDestroyed(pos, kind, source, skipDrop)
 	return true
 }
 
@@ -129,57 +136,6 @@ func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
 
 // oreDropSpacing separates amber dropped by one wreck, in tiles.
 const oreDropSpacing = 1.4
-
-func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot) {
-	if r.handleSpecialWreck(pos, kind) {
-		return
-	}
-	if r.Tier >= mines && kind != "drifter" && len(r.Caches) < maxDrops {
-		r.Caches = append(r.Caches, Cache{Gear: -1, Point: pos, Parts: parts{Circuits: 1}})
-	}
-	if kind == "drifter" || kind == "colossus" {
-		drops := 1
-		if kind == "colossus" {
-			drops = 3
-		}
-		for k := range drops {
-			r.dropOre(pos, (float64(k)-float64(drops-1)/2)*oreDropSpacing)
-		}
-	}
-	if source != nil && !specFor(kind).Neutral {
-		r.onKill(source, pos)
-	}
-}
-
-// dropOre places amber beside a wreck, falling back to the wreck itself when
-// the offset is inside rock, and respects the room's ore limit.
-func (r *Raid) dropOre(pos Point, dx float64) {
-	if len(r.Ore) >= oreLimit {
-		return
-	}
-	at := Point{pos.X + dx, pos.Y - 0.5}
-	if r.solid(at.X, at.Y) {
-		at = pos
-	}
-	r.Ore = append(r.Ore, at)
-}
-
-// removeDrones deletes non-durable enemies matching hit and runs their
-// destruction effects (drops, kill credit for source). It returns the count.
-func (r *Raid) removeDrones(source *Pilot, hit func(Drone) bool) int {
-	var gone []Drone
-	r.Drones = slices.DeleteFunc(r.Drones, func(d Drone) bool {
-		if d.durable() || !hit(d) {
-			return false
-		}
-		gone = append(gone, d)
-		return true
-	})
-	for _, d := range gone {
-		r.onEnemyDestroyed(d.Point, d.Kind, source)
-	}
-	return len(gone)
-}
 
 func (r *Raid) alertNearby(origin, threat Point, radius float64) {
 	if radius <= 0 {
@@ -202,43 +158,64 @@ func (r *Raid) alertNearby(origin, threat Point, radius float64) {
 func (r *Raid) hunt() {
 	r.reactToBlasts()
 	for i := len(r.Drones) - 1; i >= 0; i-- {
-		b := &r.Drones[i]
-		r.updateAttacker(b)
-		if isGuardian(b.Kind) {
-			hookStepGuardian(r, b)
-			continue
-		}
-		b.Lock = nil
-		if b.cool > 0 && (b.Chill == 0 || r.Ticks%2 == 0) {
-			b.cool--
-		}
-		if b.zone == "approach" {
-			r.patrolScout(b)
-			continue
-		}
-		if b.memory > 0 {
-			b.memory--
-		}
-		if b.provoked > 0 {
-			b.provoked--
-		}
-		target, dist := r.acquire(b)
-		if target != nil {
-			spec := specFor(b.Kind)
-			if !b.Neutral && b.memory == 0 && spec.AlertRadius > 0 {
-				r.alertNearby(b.Point, target.Point, spec.AlertRadius)
-			}
-			b.lastSeen = target.Point
-			b.memory = spec.MemoryTicks
-		}
-		if isTurretKind(b.Kind) {
-			if !r.turretStep(b, target, dist) {
-				r.damageDroneDirect(i, b.HP, 0, 0, nil, true, true)
-			}
-			continue
-		}
-		r.stepEnemy(b, target, dist)
+		r.tickOneDrone(i)
 	}
+}
+
+func (r *Raid) tickOneDrone(i int) {
+	b := &r.Drones[i]
+	r.updateAttacker(b)
+	if isGuardian(b.Kind) {
+		hookStepGuardian(r, b)
+		return
+	}
+	b.Lock = nil
+	if b.cool > 0 && (b.Chill == 0 || r.Ticks%2 == 0) {
+		b.cool--
+	}
+	if b.zone == "approach" {
+		r.patrolScout(b)
+		return
+	}
+	if !r.inActiveBubble(b.Point) {
+		if r.Ticks%6 == 0 {
+			r.stepFarRoam(b)
+		}
+		return
+	}
+	target, dist := r.sensePilotTarget(b)
+	if isTurretKind(b.Kind) {
+		if !r.turretStep(b, target, dist) {
+			r.damageDroneDirect(i, b.HP, 0, 0, nil, true, true)
+		}
+		return
+	}
+	r.stepEnemy(b, target, dist)
+}
+
+func (r *Raid) sensePilotTarget(b *Drone) (*Pilot, float64) {
+	if b.memory > 0 {
+		b.memory--
+	}
+	if b.provoked > 0 {
+		b.provoked--
+	}
+	target, dist := r.acquire(b)
+	if target != nil {
+		spec := specFor(b.Kind)
+		if !b.Neutral && b.memory == 0 && spec.AlertRadius > 0 {
+			r.alertNearby(b.Point, target.Point, spec.AlertRadius)
+		}
+		b.lastSeen = target.Point
+		b.lastVel = Point{target.vx, target.vy}
+		b.memory = spec.MemoryTicks
+		b.Alert = 2
+	} else if b.memory > 0 {
+		b.Alert = 1
+	} else {
+		b.Alert = 0
+	}
+	return target, dist
 }
 
 func (r *Raid) stepEnemy(b *Drone, target *Pilot, dist float64) {

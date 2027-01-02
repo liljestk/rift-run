@@ -30,7 +30,38 @@ func (w *World) populateEnemies(rng *rand.Rand) {
 	}
 	w.spawnLootGuards(rng)
 	w.spawnWanderers(rng)
+	w.tagFrontierEcosystem()
 	hookSpawnGuardian(w)
+}
+
+func (w *World) tagFrontierEcosystem() {
+	if w.Compact || (w.Real && w.SectorID == "") {
+		return
+	}
+	for i := range w.Drones {
+		d := &w.Drones[i]
+		if d.zone == "approach" || isGuardian(d.Kind) || d.Kind == outpostTurretKind {
+			continue
+		}
+		if d.Neutral {
+			d.Faction = factionNeutral
+			d.roamCenter = d.home
+			d.roamRadius = 135
+		} else if d.Y >= float64(content.Caves.cavernLine()) {
+			d.Faction = factionFauna
+			d.roamCenter = d.home
+			d.roamRadius = 75
+		} else {
+			zi := max(0, int(d.X)/district)
+			d.Faction = biomeFaction(w.biomeAt(int(d.X)), zi, w.Seed)
+			d.roamCenter = d.home
+			d.roamRadius = 95
+			if d.zone == "base" {
+				d.roamRadius = 36
+			}
+		}
+		applyEnemyVariety(w, d, w.Seed+uint64(i*17), roleSolo)
+	}
 }
 
 func (w *World) nearSpawn(p Point) bool {
