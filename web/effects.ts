@@ -28,6 +28,7 @@ type Pool = { particles: Particle[]; flashes: Flash[] };
 const spriteSize = 64;
 const spriteLimit = 32;
 const glowSprites = new Map<string, HTMLCanvasElement>();
+const hexColor = /^#([0-9a-f]{3})[0-9a-f]?$|^#([0-9a-f]{6})[0-9a-f]{0,2}$/i;
 
 export function radialSprite(stops: [number, string][]) {
   const sprite = document.createElement("canvas");
@@ -54,10 +55,12 @@ function glowFor(color: string) {
   if (glowSprites.size >= spriteLimit) {
     glowSprites.clear();
   }
+  const m = hexColor.exec(color);
+  const base = m ? "#" + (m[2] ?? m[1].replace(/./g, "$&$&")) : "#ffffff";
   s = radialSprite([
-    [0, color],
-    [0.28, color + "75"],
-    [1, color + "00"],
+    [0, m ? color : base],
+    [0.28, base + "75"],
+    [1, base + "00"],
   ]);
   glowSprites.set(color, s);
   return s;
@@ -79,10 +82,11 @@ export function light(
   color: string,
   power: number,
 ) {
+  const sprite = glowFor(color);
   c.save();
   c.globalCompositeOperation = "lighter";
   c.globalAlpha = reducedFlashes() ? power * 0.35 : power;
-  c.drawImage(glowFor(color), x - r, y - r, 2 * r, 2 * r);
+  c.drawImage(sprite, x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
 

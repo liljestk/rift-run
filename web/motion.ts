@@ -1,5 +1,11 @@
 // Adaptive jitter-buffered snapshot interpolation with continuous sub-tile camera tracking.
 import { camTilesH, camTilesW } from "./art";
+import {
+  createCamStep,
+  dampGroundedEye,
+  resetCamStep,
+  type CamStepState,
+} from "./camera_step";
 import { clamp, viewTilesH, viewTilesW } from "./constants";
 import type { Frame, Point } from "./scene";
 
@@ -161,6 +167,7 @@ type TimelineState = {
   renderStep: number;
   lastSample: number;
   jitterMs: number;
+  cam: CamStepState;
 };
 
 function resetTimeline(st: TimelineState, frame: Frame, now: number) {
@@ -171,6 +178,7 @@ function resetTimeline(st: TimelineState, frame: Frame, now: number) {
   st.renderStep = step;
   st.lastSample = now;
   st.jitterMs = 0;
+  resetCamStep(st.cam, frame.Seed);
 }
 
 function advanceTimeline(st: TimelineState, now: number, hz: number) {
@@ -205,6 +213,7 @@ function sampleTimeline(st: TimelineState, now: number) {
     st.lastSample = now;
     return { frame: newest.frame, eye: smoothEye(newest.frame) };
   }
+  const camDt = clamp((now - st.lastSample) / 1000, 0, 0.5);
   advanceTimeline(st, now, newest.frame.Hz);
   let idx = st.buffer.length - 2;
   while (idx > 0 && st.buffer[idx].step > st.renderStep) {
@@ -214,9 +223,14 @@ function sampleTimeline(st: TimelineState, now: number) {
   const b = st.buffer[idx + 1];
   const span = b.step - a.step;
   const t = span > 0 ? clamp((st.renderStep - a.step) / span, 0, 1) : 1;
-  return t >= 1
-    ? { frame: b.frame, eye: smoothEye(b.frame) }
-    : blendFrames(a.frame, b.frame, t);
+  const raw =
+    t >= 1
+      ? { frame: b.frame, eye: smoothEye(b.frame) }
+      : blendFrames(a.frame, b.frame, t);
+  return {
+    frame: raw.frame,
+    eye: dampGroundedEye(st.cam, raw.frame, raw.eye, camDt),
+  };
 }
 
 export function createTimeline() {
@@ -227,6 +241,7 @@ export function createTimeline() {
     renderStep: 0,
     lastSample: 0,
     jitterMs: 0,
+    cam: createCamStep(),
   };
   return {
     push(frame: Frame, now: number) {
@@ -253,6 +268,7 @@ export function createTimeline() {
     clear() {
       st.buffer = [];
       st.jitterMs = 0;
+      resetCamStep(st.cam);
     },
   };
 }

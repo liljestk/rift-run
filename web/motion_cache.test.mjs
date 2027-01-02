@@ -478,3 +478,124 @@ test("sameTerrainScene detects identical 30Hz snapshot contents across fresh JSO
   const f4 = sliceFrame(world, 11, 10, { Ticks: 497 });
   assert.equal(sameTerrainScene(f1, f4), false);
 });
+
+const validCssColor =
+  /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$|^rgba?\(/i;
+
+function withFakeCanvas(fn) {
+  const prevDoc = globalThis.document;
+  const makeCtx = () => {
+    const stack = [];
+    const ctx = {
+      canvas: { width: 100, height: 100, dataset: {} },
+      globalCompositeOperation: "source-over",
+      globalAlpha: 1,
+      fillStyle: "#000000",
+      save() {
+        stack.push({
+          op: this.globalCompositeOperation,
+          alpha: this.globalAlpha,
+        });
+      },
+      restore() {
+        const top = stack.pop();
+        if (top) {
+          this.globalCompositeOperation = top.op;
+          this.globalAlpha = top.alpha;
+        }
+      },
+      setTransform() {},
+      translate() {},
+      drawImage() {},
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      ellipse() {},
+      fill() {},
+      createRadialGradient() {
+        return {
+          addColorStop(_at, color) {
+            if (!validCssColor.test(color)) {
+              throw new SyntaxError(
+                `Failed to execute 'addColorStop': invalid color '${color}'`,
+              );
+            }
+          },
+        };
+      },
+    };
+    return ctx;
+  };
+  globalThis.document = {
+    createElement() {
+      const ctx = makeCtx();
+      return {
+        width: 0,
+        height: 0,
+        dataset: {},
+        getContext() {
+          return ctx;
+        },
+      };
+    },
+  };
+  try {
+    return fn(makeCtx);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+}
+
+test("element bolts with alpha hex colors draw light glow without throwing or leaking composite mode", async () => {
+  const { bolt } = await import("./materials.ts");
+  withFakeCanvas((makeCtx) => {
+    for (const kind of [1, 2, 3, 4, 5, 6, 7]) {
+      const ctx = makeCtx();
+      assert.doesNotThrow(
+        () => bolt(ctx, kind),
+        `element bolt ${kind} must not throw in addColorStop`,
+      );
+      assert.equal(ctx.globalCompositeOperation, "source-over");
+      assert.equal(ctx.globalAlpha, 1);
+    }
+  });
+});
+
+test("compositor resets source-over and alpha before blitting even after an inner draw error", async () => {
+  const { compositor } = await import("./compositor.ts");
+  withFakeCanvas((makeCtx) => {
+    const viewCtx = makeCtx();
+    const opsDuringBlit = [];
+    viewCtx.drawImage = function () {
+      opsDuringBlit.push({
+        op: this.globalCompositeOperation,
+        alpha: this.globalAlpha,
+      });
+    };
+    const canvas = {
+      width: 0,
+      height: 0,
+      dataset: {},
+      getContext() {
+        return viewCtx;
+      },
+    };
+    const comp = compositor(canvas);
+    assert.throws(() => {
+      comp.render((c) => {
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.5;
+        throw new Error("simulated draw error");
+      });
+    }, /simulated draw error/);
+    opsDuringBlit.length = 0;
+    comp.render();
+    assert.ok(opsDuringBlit.length >= 2);
+    for (const entry of opsDuringBlit) {
+      assert.equal(entry.op, "source-over");
+      assert.equal(entry.alpha, 1);
+    }
+  });
+});

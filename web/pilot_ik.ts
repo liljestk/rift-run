@@ -7,6 +7,34 @@ export { clamp };
 
 export type Vec2 = { x: number; y: number };
 export type LegPose = { hip: Vec2; knee: Vec2; foot: Vec2; footAngle: number };
+export type PilotAnimState =
+  "idle" | "walk" | "run" | "jump" | "fall" | "grapple" | "dash" | "extract";
+export type GhostPose = {
+  x: number;
+  y: number;
+  facing: number;
+  lean: number;
+  alpha: number;
+};
+export type PilotPose = {
+  state: PilotAnimState;
+  facing: number;
+  lean: number;
+  pelvisY: number;
+  aimAngle: number;
+  recoil: number;
+  thruster: number;
+  backLeg: LegPose;
+  frontLeg: LegPose;
+  shoulder: Vec2;
+  frontElbow: Vec2;
+  frontHand: Vec2;
+  backHand: Vec2;
+  head: Vec2;
+  headAngle: number;
+  scarf: Vec2[];
+  ghosts: GhostPose[];
+};
 
 const LIMB = 5.4;
 const FOOT_Y = 9;

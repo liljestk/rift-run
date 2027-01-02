@@ -6,7 +6,7 @@ const (
 	trackingRange    = 200.0
 	retaliationRange = 100.0 // tiles, within the lifetime of the slowest straight bolt
 	chaseSpeed       = 1.3   // tiles/tick, faster than Fast running but slower than boosting
-	realChaseSpeed   = 0.62  // tiles/tick, faster than Real walking and slightly above sprinting
+	realChaseSpeed   = 0.62  // tiles/tick, faster than Real walking and slower than sprinting
 )
 
 func (r *Raid) updateAttacker(b *Drone) {

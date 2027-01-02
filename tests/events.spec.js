@@ -58,6 +58,65 @@ test("the advertised case and shots use the server posting", async ({
   await expect(water).toHaveAttribute("aria-pressed", "false");
 });
 
+test("water button fires without page errors or whiteout", async ({
+  page,
+}, info) => {
+  const errors = [];
+  let sawWaterShot = false;
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("websocket", (socket) => {
+    socket.on("framereceived", ({ payload }) => {
+      const msg = JSON.parse(String(payload));
+      if (msg.Shots?.some((s) => s.Element === 1)) {
+        sawWaterShot = true;
+      }
+    });
+  });
+  await page.goto("/");
+  await page.locator("#drop").click();
+  const water = page.getByRole("button", { name: "Water bomb" });
+  await water.click();
+  await expect(water).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(852, 265, { delay: 180 });
+  await expect.poll(() => sawWaterShot).toBe(true);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let frames = 0;
+        const step = () => {
+          frames++;
+          if (frames >= 12) {
+            resolve();
+          } else {
+            requestAnimationFrame(step);
+          }
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+  const viewStats = await page.evaluate(() => {
+    const view = document.getElementById("view");
+    const ctx = view.getContext("2d", { alpha: false });
+    const data = ctx.getImageData(0, 0, view.width, view.height).data;
+    let total = 0;
+    let white = 0;
+    for (let i = 0; i < data.length; i += 64) {
+      total++;
+      if (data[i] >= 250 && data[i + 1] >= 250 && data[i + 2] >= 250) {
+        white++;
+      }
+    }
+    return {
+      composite: ctx.globalCompositeOperation,
+      whiteShare: white / total,
+    };
+  });
+  await page.screenshot({ path: info.outputPath("water-button.png") });
+  expect(errors).toEqual([]);
+  expect(viewStats.composite).toBe("source-over");
+  expect(viewStats.whiteShare).toBeLessThan(0.75);
+});
+
 test("touch can arm each element and return to the gun", async ({
   browser,
 }, info) => {

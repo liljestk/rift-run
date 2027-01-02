@@ -103,14 +103,19 @@ export function compositor(canvas: HTMLCanvasElement) {
     render(drawDynamic?: (c: CanvasRenderingContext2D) => void) {
       const sx = canvas.width / camWidth;
       const sy = canvas.height / camHeight;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
       ctx.setTransform(sx, 0, 0, sy, 0, 0);
       blit(background);
       blit(terrain);
       if (drawDynamic) {
         ctx.save();
         ctx.translate(-camera.x, camera.y);
-        drawDynamic(ctx);
-        ctx.restore();
+        try {
+          drawDynamic(ctx);
+        } finally {
+          ctx.restore();
+        }
       }
     },
     pace: pacer.step,

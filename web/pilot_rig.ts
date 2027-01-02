@@ -6,41 +6,20 @@ import {
   clamp,
   solveLegIK,
   v2,
-  type LegPose,
+  type GhostPose,
+  type PilotAnimState,
+  type PilotPose,
   type Vec2,
 } from "./pilot_ik";
 
-export type { LegPose, Vec2 } from "./pilot_ik";
+export type {
+  GhostPose,
+  LegPose,
+  PilotAnimState,
+  PilotPose,
+  Vec2,
+} from "./pilot_ik";
 export { probeGroundY, solveLegIK } from "./pilot_ik";
-
-export type PilotAnimState =
-  "idle" | "walk" | "run" | "jump" | "fall" | "grapple" | "dash" | "extract";
-export type GhostPose = {
-  x: number;
-  y: number;
-  facing: number;
-  lean: number;
-  alpha: number;
-};
-export type PilotPose = {
-  state: PilotAnimState;
-  facing: number;
-  lean: number;
-  pelvisY: number;
-  aimAngle: number;
-  recoil: number;
-  thruster: number;
-  backLeg: LegPose;
-  frontLeg: LegPose;
-  shoulder: Vec2;
-  frontElbow: Vec2;
-  frontHand: Vec2;
-  backHand: Vec2;
-  head: Vec2;
-  headAngle: number;
-  scarf: Vec2[];
-  ghosts: GhostPose[];
-};
 
 type PilotData = Frame["Players"][string];
 type RigState = {
@@ -50,6 +29,7 @@ type RigState = {
   grounded: boolean;
   comp: number;
   compVel: number;
+  stepY: number;
   lean: number;
   recoil: number;
   lastFired: number;
@@ -84,6 +64,7 @@ function makeRig(p: PilotData, now: number): RigState {
     grounded: p.Grounded,
     comp: 0,
     compVel: 0,
+    stepY: 0,
     lean: 0,
     recoil: 0,
     lastFired: p.Fired ?? 0,
@@ -108,7 +89,7 @@ function classify(p: PilotData, vel: Vec2, real: boolean): PilotAnimState {
     return "extract";
   }
   const s = Math.abs(vel.x);
-  const runAt = real ? 10 : 36;
+  const runAt = real ? 19 : 36;
   const walkAt = real ? 1.2 : 2.2;
   return s >= runAt ? "run" : s >= walkAt ? "walk" : "idle";
 }
@@ -164,6 +145,11 @@ function stepMotion(st: RigState, p: PilotData, now: number) {
   if (!st.grounded && p.Grounded && hit > 4) {
     st.compVel += clamp(hit * 1.6, 28, 72);
   }
+  const dy = p.Y - st.pos.y;
+  if (st.grounded && p.Grounded && Math.abs(dy) > 0.01 && Math.abs(dy) <= 2.2) {
+    st.stepY = clamp(st.stepY - dy * PX, -12, 12);
+  }
+  st.stepY *= Math.exp(-dt * 18);
   st.compVel += (-150 * st.comp - 15 * st.compVel) * dt;
   st.comp = clamp(st.comp + st.compVel * dt, -1.2, 3.8);
   st.grounded = p.Grounded;
@@ -213,9 +199,9 @@ function buildPose(
 ): PilotPose {
   const dir = p.Facing || 1;
   const state = classify(p, st.vel, Boolean(f.Real));
-  const spd = clamp(Math.abs(st.vel.x) / (f.Real ? 16 : 50), 0, 1.25);
+  const spd = clamp(Math.abs(st.vel.x) / (f.Real ? 24 : 50), 0, 1.25);
   const moving = state === "walk" || state === "run";
-  const cadence = f.Real ? 1.15 : 0.42;
+  const cadence = f.Real ? 0.78 : 0.42;
   st.phase = moving
     ? st.phase + st.vel.x * dir * dt * cadence
     : st.phase * Math.exp(-dt * 10);
@@ -228,7 +214,7 @@ function buildPose(
   const bob = moving
     ? -Math.abs(Math.sin(st.phase)) * (0.9 + spd * 0.7)
     : Math.sin(now * 0.005) * 0.35;
-  const pelvisY = st.comp + bob + (state === "extract" ? 2.4 : 0);
+  const pelvisY = st.comp + st.stepY + bob + (state === "extract" ? 2.4 : 0);
   const hip = v2(0, -0.5 + pelvisY);
   const sh = v2(Math.sin(st.lean) * 6.2, hip.y - Math.cos(st.lean) * 6.2);
   const aimAngle = aimOf(p, dir, aim, st.vel);

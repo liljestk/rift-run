@@ -117,14 +117,14 @@ func TestRealWalkingSpeed(t *testing.T) {
 	for range hz {
 		p.move(r.World)
 	}
-	if math.Abs(p.vx-.22) > .001 {
+	if math.Abs(p.vx-humanWalk) > .001 {
 		t.Fatal("walk", p.vx)
 	}
 	p.input.Boost = true
 	for range hz {
 		p.move(r.World)
 	}
-	if math.Abs(p.vx-.54) > .001 {
+	if math.Abs(p.vx-humanSprint) > .001 {
 		t.Fatal("sprint", p.vx)
 	}
 }

@@ -7,8 +7,8 @@ const (
 	shortReach   = 24
 	throwSpeed   = 1.2
 	climbSpeed   = .15
-	humanWalk    = .22
-	humanSprint  = .54
+	humanWalk    = .54
+	humanSprint  = .81
 	humanGravity = .034
 	humanJump    = .46
 	humanImpact  = .84

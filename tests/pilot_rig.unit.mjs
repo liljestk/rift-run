@@ -176,17 +176,47 @@ test("createPilotRig selects locomotion states accurately", () => {
   pose = rig.update(makeFrame(p), "me", p, t, { X: p.X + 8, Y: p.Y });
   assert.equal(pose.state, "extract");
 
-  // Real mode uses scaled walk/run thresholds
+  // Real mode uses scaled walk/run thresholds (walk ~16.2 tiles/s, sprint ~24.3 tiles/s)
   const realRig = createPilotRig();
   const rp = makePilot();
   let rt = 1000;
   realRig.update(makeFrame(rp, { Real: true }), "me", rp, rt, null);
   for (let i = 0; i < 8; i++) {
     rt += 16;
-    rp.X += 0.27; // ~16.8 tiles/s (Real sprint)
+    rp.X += 0.26; // ~16.2 tiles/s (Real walk)
+    pose = realRig.update(makeFrame(rp, { Real: true }), "me", rp, rt, null);
+  }
+  assert.equal(pose.state, "walk");
+  for (let i = 0; i < 8; i++) {
+    rt += 16;
+    rp.X += 0.4; // ~25 tiles/s (Real sprint)
     pose = realRig.update(makeFrame(rp, { Real: true }), "me", rp, rt, null);
   }
   assert.equal(pose.state, "run");
+});
+
+test("grounded terrain step damps pelvis visually instead of popping in one frame", () => {
+  const rig = createPilotRig();
+  const p = makePilot({ Y: 10.5, Grounded: true });
+  let t = 1000;
+  rig.update(makeFrame(p, { Real: true }), "me", p, t, null);
+  p.X += 0.5;
+  p.Y = 9.5; // 1-tile step up while grounded
+  t += 16;
+  const stepped = rig.update(makeFrame(p, { Real: true }), "me", p, t, null);
+  assert.ok(
+    stepped.pelvisY > 2,
+    `expected positive pelvis damping after 1-tile step up, got ${stepped.pelvisY}`,
+  );
+  let settled = stepped;
+  for (let i = 0; i < 20; i++) {
+    t += 16;
+    settled = rig.update(makeFrame(p, { Real: true }), "me", p, t, null);
+  }
+  assert.ok(
+    Math.abs(settled.pelvisY) < Math.abs(stepped.pelvisY) * 0.35,
+    "step offset should decay smoothly",
+  );
 });
 
 test("touchdown triggers landing compression that recovers over time", () => {

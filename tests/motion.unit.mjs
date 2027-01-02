@@ -111,3 +111,35 @@ test("solidRows skips regex replacement on pure air/rock rows without prev match
   assert.equal(out[0], pure);
   assert.equal(out[1], "..#..");
 });
+
+test("timeline damps grounded vertical terrain steps without jittering camera Y", () => {
+  const tl = createTimeline();
+  tl.push(makeFrame(100, 100, 45), 0);
+  tl.push(makeFrame(99, 100.5, 45), 33);
+  const base = tl.at(33);
+  assert.ok(base);
+  // Pilot steps up 1 tile while staying grounded.
+  tl.push(makeFrame(98, 101.0, 44), 66);
+  tl.push(makeFrame(97, 101.5, 44), 99);
+  const afterStep = tl.at(105);
+  assert.ok(afterStep);
+  const rawAfter = smoothEye(afterStep.frame).Y;
+  // Camera Y should lag smoothly toward the new step height rather than snapping 100% instantly.
+  assert.ok(
+    afterStep.eye.Y > rawAfter + 0.15 && afterStep.eye.Y < base.eye.Y,
+    `expected smooth camera transition between ${rawAfter} and ${base.eye.Y}, got ${afterStep.eye.Y}`,
+  );
+  // After settling on flat ground, camera Y converges to rawEye.
+  tl.push(makeFrame(96, 102.0, 44), 132);
+  tl.push(makeFrame(95, 102.5, 44), 165);
+  tl.push(makeFrame(94, 103.0, 44), 198);
+  tl.push(makeFrame(93, 103.5, 44), 231);
+  tl.push(makeFrame(92, 104.0, 44), 264);
+  const settled = tl.at(380);
+  assert.ok(settled);
+  const rawSettled = smoothEye(settled.frame).Y;
+  assert.ok(
+    Math.abs(settled.eye.Y - rawSettled) < 0.08,
+    `expected camera Y to converge to ${rawSettled}, got ${settled.eye.Y}`,
+  );
+});

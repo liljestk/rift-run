@@ -169,13 +169,17 @@ export function casePing(c: Paint, f: Frame, l: Layer) {
   c.restore();
 }
 export function bolt(c: Paint, k: number) {
-  light(c, 0, 0, 25, bFill[k], 0.8);
-  c.fillStyle = bFill[k];
+  const fill = bFill[k];
+  if (!fill) {
+    return;
+  }
+  light(c, 0, 0, 25, fill, 0.8);
+  c.fillStyle = fill;
   c.beginPath();
   c.moveTo(-16, -3);
   c.lineTo(6, 0);
   c.lineTo(-16, 3);
   c.fill();
-  oval(c, bEdge[k], 0, 0, 4, 4);
+  oval(c, bEdge[k] || fill, 0, 0, 4, 4);
   box(c, "white", -1, -2, 3, 2);
 }

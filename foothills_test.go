@@ -78,6 +78,10 @@ func testRealStarts(t *testing.T, seed uint64, size int) {
 		for tick := 0; tick < routeTicks && p.Status == "live"; tick++ {
 			if useLift && p.distance(gate.Point) <= 2 {
 				p.input.Left, p.input.Right = false, false
+				p.input.Fire = p.Hunter != nil
+				if p.Hunter != nil {
+					p.input.Aim = p.Hunter.Point
+				}
 			}
 			r.step()
 		}
