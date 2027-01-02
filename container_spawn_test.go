@@ -23,6 +23,7 @@ func TestSectorContainersPopulate(t *testing.T) {
 	}
 	checkSnapshotCloning(t)
 	checkEnsureVaultKeycard(t)
+	checkNativeMatSkipsLockedSafe(t)
 }
 
 func checkStrataDistribution(t *testing.T, sec sectorDef, w World) {
@@ -169,11 +170,19 @@ func checkOneContainer(t *testing.T, sec sectorDef, w World, c lootContainer, se
 		t.Fatalf("%s: container %d (%s) bad placement at %v (solid=%v floor=%v quiet=%v)",
 			sec.ID, c.ID, c.Kind, c.Point, w.solid(c.X, c.Y), w.solid(c.X, c.Y+1), w.quietRoad(c.Point))
 	}
+	if c.Kind != "vault_safe" && w.Rows[int(c.Y+1)][int(c.X)] == vaultAlloy {
+		t.Fatalf("%s: non-vault container %d (%s) spawned inside Vault Alloy chamber at %v", sec.ID, c.ID, c.Kind, c.Point)
+	}
 	for _, s := range w.Starts {
 		if c.distance(s) < 12 {
 			t.Fatalf("%s: container %d too close to start %v", sec.ID, c.ID, s)
 		}
 	}
+	checkContainerItems(t, sec, c)
+}
+
+func checkContainerItems(t *testing.T, sec sectorDef, c lootContainer) {
+	t.Helper()
 	for _, it := range c.Items {
 		if it.Qty <= 0 {
 			t.Fatalf("%s: container %d has non-positive item %+v", sec.ID, c.ID, it)
@@ -243,5 +252,28 @@ func checkEnsureVaultKeycard(t *testing.T) {
 	w2.ensureVaultKeycard()
 	if !hasUnlockedVaultKeycard(w2.containers) || len(w2.containers[1].Items) != containerMaxItems {
 		t.Fatalf("expected full-container keycard fallback within max items, got %+v", w2.containers)
+	}
+}
+
+func checkNativeMatSkipsLockedSafe(t *testing.T) {
+	t.Helper()
+	sec, ok := sectorByID("blackout_citadel")
+	if !ok {
+		t.Fatal("missing blackout_citadel")
+	}
+	w := World{containers: []lootContainer{
+		{ID: 1, Kind: "vault_safe", Locked: true, KeyID: "vault_keycard", Items: []packItem{makeLootPackItem("rift_shards", 1)}},
+		{ID: 2, Kind: "medical_pouch", Items: []packItem{makeLootPackItem("medkit", 1)}},
+	}}
+	w.ensureNativeSectorMaterial(rand.New(rand.NewPCG(1, 2)), sec)
+	mats := sectorNativeMatSet(sec.ID)
+	found := false
+	for _, it := range w.containers[1].Items {
+		if mats[it.DefID] {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("ensureNativeSectorMaterial counted locked vault_safe instead of unlocked containers: %+v", w.containers[1].Items)
 	}
 }

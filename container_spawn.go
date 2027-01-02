@@ -100,7 +100,7 @@ func (w *World) placeSectorVaultSafe(rng *rand.Rand, sec sectorDef) {
 	rng.Shuffle(len(zones), func(i, j int) { zones[i], zones[j] = zones[j], zones[i] })
 	for _, zi := range zones {
 		cx := zi*district + 480
-		if pt, ok := w.scanContainerSpot(rng, cx-8, cx+8, stratum4Y+158, stratum4Y+172, 2, containerFallbackSpacing, 0); ok {
+		if pt, ok := w.scanContainerSpot(rng, cx-8, cx+8, stratum4Y+158, stratum4Y+172, 2, containerFallbackSpacing, 0, true); ok {
 			w.appendContainer(pt, "vault_safe", true, "vault_keycard", rollContainerItems(w, rng, sec, "vault_safe"))
 			return
 		}
@@ -121,13 +121,13 @@ func (w *World) forceFallbackVaultSafe(rng *rand.Rand, sec sectorDef) {
 }
 
 func (w *World) scanWithFallback(rng *rand.Rand, minX, maxX, minY, maxY, stepX int) (Point, bool) {
-	if pt, ok := w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerSpacing, containerCacheClear); ok {
+	if pt, ok := w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerSpacing, containerCacheClear, false); ok {
 		return pt, true
 	}
-	return w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerFallbackSpacing, 0)
+	return w.scanContainerSpot(rng, minX, maxX, minY, maxY, stepX, containerFallbackSpacing, 0, false)
 }
 
-func (w *World) scanContainerSpot(rng *rand.Rand, minX, maxX, minY, maxY, stepX int, spacing, cacheClear float64) (Point, bool) {
+func (w *World) scanContainerSpot(rng *rand.Rand, minX, maxX, minY, maxY, stepX int, spacing, cacheClear float64, allowVault bool) (Point, bool) {
 	loX, hiX := max(14, minX), min(w.W-14, maxX)
 	loY, hiY := max(10, minY), min(w.H-4, maxY)
 	if loX > hiX || loY >= hiY {
@@ -140,7 +140,7 @@ func (w *World) scanContainerSpot(rng *rand.Rand, minX, maxX, minY, maxY, stepX 
 		fx := float64(x) + 0.5
 		for y := loY; y < hiY; y++ {
 			pt := Point{fx, float64(y)}
-			if w.validContainerSpot(pt, spacing, cacheClear) {
+			if w.validContainerSpot(pt, spacing, cacheClear, allowVault) {
 				return pt, true
 			}
 		}
@@ -148,13 +148,23 @@ func (w *World) scanContainerSpot(rng *rand.Rand, minX, maxX, minY, maxY, stepX 
 	return Point{}, false
 }
 
-func (w *World) validContainerSpot(pt Point, spacing, cacheClear float64) bool {
+func (w *World) validContainerSpot(pt Point, spacing, cacheClear float64, allowVault bool) bool {
 	if w.solid(pt.X, pt.Y) || w.solid(pt.X, pt.Y-1) || !w.solid(pt.X, pt.Y+1) {
+		return false
+	}
+	if !allowVault && w.Rows[int(pt.Y+1)][int(pt.X)] == vaultAlloy {
 		return false
 	}
 	if w.wet(pt) || w.quietRoad(pt) {
 		return false
 	}
+	if !w.containerClearOfPoints(pt, spacing, cacheClear) {
+		return false
+	}
+	return true
+}
+
+func (w *World) containerClearOfPoints(pt Point, spacing, cacheClear float64) bool {
 	for _, s := range w.Starts {
 		if pt.distance(s) < containerStartClear {
 			return false
@@ -165,11 +175,12 @@ func (w *World) validContainerSpot(pt Point, spacing, cacheClear float64) bool {
 			return false
 		}
 	}
-	if cacheClear > 0 {
-		for _, c := range w.Caches {
-			if !w.isStarterCache(c) && pt.distance(c.Point) < cacheClear {
-				return false
-			}
+	if cacheClear <= 0 {
+		return true
+	}
+	for _, c := range w.Caches {
+		if !w.isStarterCache(c) && pt.distance(c.Point) < cacheClear {
+			return false
 		}
 	}
 	return true

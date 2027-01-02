@@ -96,6 +96,9 @@ func (r *Raid) stepHunterCharge(p *Pilot, h *Hunter) {
 }
 
 func (r *Raid) fireHunterBolt(p *Pilot, h *Hunter, threat int) {
+	if r.solid(h.X, h.Y) {
+		return
+	}
 	dist := h.distance(p.Point)
 	if dist > hunterBoltReach || !r.clearLine(h.Point, p.Point) {
 		return
@@ -115,6 +118,9 @@ func (r *Raid) stepHunterDive(p *Pilot, h *Hunter) {
 	if hit && p.Evade == 0 {
 		dmg := hunterDamage + p.coreThreat()*multiCoreDamageStep
 		pushX := clampFloat(h.velocity.X*0.35, -1.6, 1.6)
+		poise := p.poise()
+		p.vx += pushX * poise
+		p.vy -= 0.35 * poise
 		r.inflict(p, dmg, pushX, -0.35, "hunter", "", 0)
 		r.flash(h.Point, 3)
 	}

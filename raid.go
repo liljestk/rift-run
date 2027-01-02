@@ -178,11 +178,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 	r.collect(p)
 	r.observeReal(p, from, fired)
 	hookObserveFastLandmarks(r, p)
-	hpBefore = p.HP
 	r.stepPursuit(p)
-	if p.HP < hpBefore && p.HP > 0 {
-		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
-	}
 	r.updateStealth(p)
 	hookStepM2Pilot(r, p, from, hpStart, fired)
 }
@@ -247,7 +243,7 @@ func (r *Raid) pulse(p *Pilot) {
 
 func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 	r.extinguishTorches(hit, torchHitRadius)
-	if r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, tools[gear].Effect) {
+	if r.hitSourceBy(hit, hit.X-source.X, source) || r.interceptWith(source, hit, gear) {
 		return true
 	}
 	hitIdx := -1

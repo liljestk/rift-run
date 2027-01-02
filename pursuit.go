@@ -130,13 +130,14 @@ func (r *Raid) stepPursuit(p *Pilot) {
 }
 
 func (r *Raid) intercept(source *Pilot, hit Point) bool {
-	return r.interceptWith(source, hit, tools[source.Gear].Effect)
+	return r.interceptWith(source, hit, source.Gear)
 }
 
-func (r *Raid) interceptWith(source *Pilot, hit Point, effect string) bool {
-	dmg := 16
-	if source != nil && source.Gear >= 0 && source.Gear < len(tools) {
-		dmg = max(12, shotToolDamage(source, source.Gear))
+func (r *Raid) interceptWith(source *Pilot, hit Point, gear int) bool {
+	dmg, effect := 16, ""
+	if gear >= 0 && gear < len(tools) {
+		dmg = max(12, shotToolDamage(source, gear))
+		effect = tools[gear].Effect
 	}
 	for _, p := range r.Players {
 		if p.Status != "live" || p.Hunter == nil || hit.distance(p.Hunter.Point) > 2.6 {

@@ -82,10 +82,10 @@ func populateSectorContainers(w *World, rng *rand.Rand, sec sectorDef) {
 	if sec.Chapter >= 2 && !hasLockedVaultSafe(w.containers) {
 		w.forceFallbackVaultSafe(rng, sec)
 	}
+	w.ensureNativeSectorMaterial(rng, sec)
 	if sec.Chapter >= 2 {
 		w.ensureVaultKeycard()
 	}
-	w.ensureNativeSectorMaterial(rng, sec)
 }
 
 func (w *World) placeThemedPOIContainers(rng *rand.Rand, sec sectorDef, quota int) {
@@ -175,7 +175,7 @@ func (w *World) topUpSectorContainers(rng *rand.Rand, sec sectorDef, minCount in
 		}
 		band := bands[zi%len(bands)]
 		ox := zi * district
-		pt, ok := w.scanContainerSpot(rng, ox+60, ox+district-60, band[0], band[1], 6, containerFallbackSpacing, 0)
+		pt, ok := w.scanContainerSpot(rng, ox+60, ox+district-60, band[0], band[1], 6, containerFallbackSpacing, 0, false)
 		if ok {
 			w.appendContainer(pt, "ore_seam", false, "", rollContainerItems(w, rng, sec, "ore_seam"))
 		}
@@ -188,6 +188,9 @@ func (w *World) ensureNativeSectorMaterial(rng *rand.Rand, sec sectorDef) {
 		return
 	}
 	for _, c := range w.containers {
+		if c.Locked {
+			continue
+		}
 		for _, it := range c.Items {
 			if slices.Contains(mats, it.DefID) {
 				return

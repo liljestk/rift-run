@@ -14,8 +14,10 @@ func (p *Pilot) receiveCores(n int, real bool) {
 	}
 	if p.Hunter != nil {
 		if delta := (p.coreThreat() - prevThreat) * hunterCoreHP; delta > 0 {
-			p.Hunter.MaxHP = min(hunterMaxHP, p.Hunter.MaxHP+delta)
-			p.Hunter.HP = min(p.Hunter.MaxHP, p.Hunter.HP+delta)
+			nextMax := min(hunterMaxHP, p.Hunter.MaxHP+delta)
+			gain := nextMax - p.Hunter.MaxHP
+			p.Hunter.MaxHP = nextMax
+			p.Hunter.HP = min(nextMax, p.Hunter.HP+gain)
 		}
 		return
 	}
