@@ -110,6 +110,28 @@ func (w *World) spawnSectorCaveRoamers(rng *rand.Rand, sec sectorDef, squadID *i
 	if sec.Chapter >= 2 {
 		w.spawnSectorWraiths(rng, sec, order, squadID)
 	}
+	if sec.Chapter >= 3 {
+		w.spawnSectorWyrms(rng, sec)
+	}
+}
+
+func (w *World) spawnSectorWyrms(rng *rand.Rand, sec sectorDef) {
+	count := 1
+	if sec.Chapter >= 4 {
+		count = 2
+	}
+	for i := range count {
+		x := float64(1100 + i*1900 + rng.IntN(400))
+		y := float64(stratum3Y + 120 + i*220)
+		d := spawnDrone(Point{x, y}, "wyrm")
+		d.ID = w.nextDroneID()
+		d.zone = "patrol"
+		d.Faction = factionFauna
+		d.roamCenter = d.Point
+		d.roamRadius = 220
+		initWyrmSegments(&d)
+		w.Drones = append(w.Drones, d)
+	}
 }
 
 func (w *World) spawnSkitterCavePack(rng *rand.Rand, pt Point, squadID int) {

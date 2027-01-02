@@ -182,7 +182,16 @@ function drawWyrmHead(c: Paint, bot: Drone, sz: number, now: number) {
   const open = bot.State === "windup" || bot.State === "breach";
   const rad = 8.4 * sz;
   if (open) {
-    light(c, hx, hy, 36 * sz, "#ff9933", 0.5 + 0.2 * Math.sin(now * 0.03));
+    const tremor = 0.5 + 0.25 * Math.sin(now * 0.035);
+    light(c, hx, hy, 38 * sz, "#ff9933", tremor);
+    c.save();
+    c.strokeStyle = `rgba(255, 190, 95, ${tremor.toFixed(2)})`;
+    c.lineWidth = 1.6;
+    c.setLineDash([6, 4]);
+    c.beginPath();
+    c.arc(hx, hy, rad * (1.35 + 0.25 * Math.sin(now * 0.04)), 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
   }
   c.save();
   c.translate(hx, hy);

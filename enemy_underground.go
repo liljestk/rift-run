@@ -24,6 +24,9 @@ func (r *Raid) stepUndergroundEnemy(b *Drone, target *Pilot, dist float64) bool 
 	case "wraith":
 		r.wraithStep(b, target, dist)
 		return true
+	case "wyrm":
+		r.wyrmStep(b, target, dist)
+		return true
 	default:
 		return false
 	}

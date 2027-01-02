@@ -48,11 +48,11 @@ func enemyBudgetCost(kind string, elite bool) int {
 }
 
 func isOrdinaryKind(kind string) bool {
-	return !specFor(kind).Neutral && !isGuardian(kind)
+	return !specFor(kind).Neutral && !isGuardian(kind) && kind != "wyrm"
 }
 
 func isOrdinaryHostile(d Drone) bool {
-	return !d.Neutral && !isGuardian(d.Kind)
+	return !d.Neutral && !isGuardian(d.Kind) && d.Kind != "wyrm"
 }
 
 func ordinaryHostileCount(drones []Drone) int {

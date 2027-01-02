@@ -259,6 +259,7 @@ func (r *Raid) digArea(p *Pilot, at Point, power int, canBreach, blockH4 bool) {
 		r.alertDigNoise(at)
 	}
 	if brokeAny {
+		r.emitVibration(at, 2)
 		r.fractureBy(at, digChipRadius, p)
 	}
 }

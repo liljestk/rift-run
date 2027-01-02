@@ -159,6 +159,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 			p.DigHint = ""
 		}
 	}
+	r.emitPilotStepVibration(p)
 	from, fired := p.Point, p.Fired
 	hpStart := p.HP
 	hpBefore := hpStart
@@ -256,6 +257,9 @@ func (r *Raid) strike(source *Pilot, hit Point, gear int) bool {
 		}
 		return true
 	})
+	if hitIdx < 0 {
+		hitIdx = r.wyrmHitIndex(hit, 0.25)
+	}
 	if hitIdx >= 0 {
 		bot := &r.Drones[hitIdx]
 		dx, dy := bot.X-source.X, bot.Y-source.Y

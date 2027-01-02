@@ -127,7 +127,7 @@ func (r *Raid) onEnemyDestroyed(pos Point, kind string, source *Pilot, skipDrop 
 		return
 	}
 	if !skipDrop {
-		if r.Tier >= mines && kind != "drifter" && len(r.Caches) < maxDrops {
+		if r.Tier >= mines && kind != "drifter" && kind != "wyrm" && len(r.Caches) < maxDrops {
 			r.Caches = append(r.Caches, Cache{Gear: -1, Point: pos, Parts: parts{Circuits: 1}})
 		}
 		if kind == "drifter" || kind == "colossus" {

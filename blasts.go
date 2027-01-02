@@ -12,6 +12,7 @@ func (r *Raid) detonate(s *Shot) {
 	if len(r.blasts) < flashLimit {
 		r.blasts = append(r.blasts, Blast{Point: s.Point, ID: s.ID, Radius: radius})
 	}
+	r.emitVibration(s.Point, 3)
 	if !s.Mini && (t.Kind == "egg" || t.Kind == "prism") {
 		a := math.Atan2(s.VY, s.VX)
 		spread := .14
@@ -111,14 +112,10 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		d := &r.Drones[i]
 		reach := radius + max(0, d.Radius-1.5)
-		if math.Abs(d.X-s.X) > reach || math.Abs(d.Y-s.Y) > reach {
+		dist, ok := droneSplashDist(d, s.Point, reach)
+		if !ok {
 			continue
 		}
-		distSq := d.distSq(s.Point)
-		if distSq > reach*reach {
-			continue
-		}
-		dist := math.Sqrt(distSq)
 		factor := 1 - .5*dist/reach
 		angle := math.Atan2(d.Y-s.Y, d.X-s.X)
 		ix, iy := math.Cos(angle)*factor*knock, math.Sin(angle)*factor*knock-0.3
@@ -132,6 +129,21 @@ func (r *Raid) splashDrones(s *Shot, radius float64, t Tool) int {
 		}
 	}
 	return kills
+}
+
+func droneSplashDist(d *Drone, at Point, reach float64) (float64, bool) {
+	if d.Kind == "wyrm" {
+		dist := wyrmClosestDist(d, at)
+		return dist, dist <= reach
+	}
+	if math.Abs(d.X-at.X) > reach || math.Abs(d.Y-at.Y) > reach {
+		return 0, false
+	}
+	distSq := d.distSq(at)
+	if distSq > reach*reach {
+		return 0, false
+	}
+	return math.Sqrt(distSq), true
 }
 
 func (r *Raid) splash(s *Shot, radius float64, t Tool) {

@@ -11,6 +11,7 @@ const (
 type fieldRecord struct {
 	ActiveTicks  int
 	EliteKills   int
+	WyrmKills    int `json:",omitempty"`
 	Discoveries  int
 	HunterExcess int `json:",omitempty"`
 	Guardian     bool
@@ -77,11 +78,11 @@ func (p *Pilot) fieldReceipt() fieldRecord {
 type xpLines struct{ Field, Extraction, Contract, Campaign, Guardian int }
 
 func (rep *RunReport) rankXP(stage, introductory bool) int {
-	ordinary := rep.Kills - rep.EliteKills - rep.HunterExcess
+	ordinary := rep.Kills - rep.EliteKills - rep.WyrmKills - rep.HunterExcess
 	if rep.Guardian {
 		ordinary--
 	}
-	combat := min(combatCap, 5*max(0, ordinary)) + 20*rep.EliteKills
+	combat := min(combatCap, 5*max(0, ordinary)) + 20*rep.EliteKills + 30*rep.WyrmKills
 	line := &xpLines{Field: combat + min(explorationCap, 10*rep.Discoveries)}
 	rep.Breakdown = line
 	if rep.Outcome != "extracted" {

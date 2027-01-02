@@ -87,7 +87,8 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 	if dmg, blocked = r.applyRCDroneDamage(i, d, hit, dmg, source, pierce); blocked {
 		return false
 	}
-	if !pierce && dmg > 0 {
+	dmg, wyrmWeak := applyWyrmWeakPoint(d, hit, dmg)
+	if !pierce && !wyrmWeak && dmg > 0 {
 		dmg = max(1, dmg-enemyArmor(d.Kind))
 	}
 	if isGuardian(d.Kind) {
@@ -112,14 +113,22 @@ func (r *Raid) damageDroneAt(i, dmg int, ix, iy float64, hit Point, source *Pilo
 			source.record.EliteKills++
 		}
 	}
-	if source != nil {
-		hookRecordEnemyKill(source, kind)
-	}
+	recordDroneKill(source, kind)
 	if !awardKill {
 		source = nil
 	}
 	r.onEnemyDestroyed(pos, kind, source, skipDrop)
 	return true
+}
+
+func recordDroneKill(source *Pilot, kind string) {
+	if source == nil {
+		return
+	}
+	hookRecordEnemyKill(source, kind)
+	if kind == "wyrm" && source.Status == "live" && source.HP > 0 {
+		source.record.WyrmKills++
+	}
 }
 
 func (r *Raid) provokeDrone(d *Drone, spec enemySpec, source *Pilot) {
@@ -157,6 +166,7 @@ func (r *Raid) alertNearby(origin, threat Point, radius float64) {
 }
 
 func (r *Raid) hunt() {
+	r.stepVibrations()
 	r.reactToBlasts()
 	for i := len(r.Drones) - 1; i >= 0; i-- {
 		r.tickOneDrone(i)

@@ -56,6 +56,17 @@ func (w *World) spawnFastUndergroundFauna(rng *rand.Rand) {
 			d.roamRadius = 85
 		}
 	}
+	if w.H >= stratum3Y+120 {
+		pt := Point{float64(w.W/2 + rng.IntN(300) - 150), float64(stratum3Y + 90)}
+		d := spawnDrone(pt, "wyrm")
+		d.ID = w.nextDroneID()
+		d.zone = "patrol"
+		d.Faction = factionFauna
+		d.roamCenter = pt
+		d.roamRadius = 220
+		initWyrmSegments(&d)
+		w.Drones = append(w.Drones, d)
+	}
 }
 
 func (w *World) tagFrontierEcosystem() {

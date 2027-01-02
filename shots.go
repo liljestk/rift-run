@@ -61,6 +61,9 @@ func (r *Raid) launch(p *Pilot, t Tool) {
 		count += 4
 	}
 	spread = hookWeaponModSpread(p, spread) * recoilSpreadScale(p)
+	if !hasModID(p, "silencer") {
+		r.emitVibration(p.Point, 2)
+	}
 	for i := range count {
 		angle := a + spread*(float64(i)-float64(count-1)/2)
 		r.spawnShot(p, p.Point, p.Gear, angle, false)
@@ -256,7 +259,7 @@ func (r *Raid) touches(s *Shot) bool {
 		hitDrone = true
 		return false
 	})
-	if hitDrone {
+	if hitDrone || r.wyrmHitIndex(s.Point, 0.2) >= 0 {
 		return true
 	}
 	if r.shotHitsPilot(s) || r.emitterAt(s.Point) {

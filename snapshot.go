@@ -177,7 +177,9 @@ func cropDrones(drones []Drone, focus Point, w, h int) []Drone {
 	out := drones[:0]
 	for _, d := range drones {
 		margin := 6.0
-		if isGuardian(d.Kind) {
+		if d.Kind == "wyrm" {
+			margin = 34.0
+		} else if isGuardian(d.Kind) {
 			margin = 12.0
 		}
 		if math.Abs(d.X-cx) < camHalfW+margin && math.Abs(d.Y-cy) < camHalfH+margin {

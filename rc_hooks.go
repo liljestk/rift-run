@@ -91,6 +91,7 @@ type raidRC struct {
 	eventsInit   bool
 	charges      []remoteCharge
 	chargeSerial int
+	vibrations   []vibration
 }
 
 type savedKit struct {

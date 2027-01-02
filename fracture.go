@@ -164,6 +164,7 @@ func (r *Raid) ejectBy(at Point, radius int, owner *Pilot) {
 func (r *Raid) dig(p Point) { r.digBy(p, nil) }
 
 func (r *Raid) digBy(p Point, owner *Pilot) {
+	r.emitVibration(p, 2)
 	r.World.dig(p)
 	r.fractureBy(p, 3, owner)
 }
