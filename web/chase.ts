@@ -14,7 +14,17 @@ import type { Frame, Point } from "./scene";
 
 export type Challenge = {
   Jammed?: boolean;
-  Hunter: (Point & { Charge: number; Dive: number; Target: Point }) | null;
+  HunterCleared?: boolean;
+  Hunter:
+    | (Point & {
+        Charge: number;
+        Dive: number;
+        Flank?: number;
+        HP?: number;
+        MaxHP?: number;
+        Target: Point;
+      })
+    | null;
   Dash: number;
   Evade: number;
   Cores: number;
@@ -34,14 +44,27 @@ export type Challenge = {
 type Paint = CanvasRenderingContext2D;
 type CacheItem = Frame["Caches"][number];
 
+function hunterBar(c: Paint, x: number, y: number, hp: number, maxHp: number) {
+  const ratio = Math.max(0, Math.min(1, hp / maxHp));
+  const w = 34;
+  c.fillStyle = "#0d121acc";
+  c.fillRect(x - w / 2 - 1, y - 27, w + 2, 6);
+  c.fillStyle = "#ff2d5b";
+  c.fillRect(x - w / 2, y - 26, Math.round(w * ratio), 4);
+  c.strokeStyle = "#ffffff55";
+  c.lineWidth = 0.8;
+  c.strokeRect(x - w / 2 - 1, y - 27, w + 2, 6);
+}
+
 function hunter(c: Paint, h: NonNullable<Challenge["Hunter"]>, now: number) {
   const x = h.X * scale;
   const y = h.Y * scale;
   c.save();
   if (h.Charge) {
-    c.strokeStyle = "#ff345dbd";
-    c.setLineDash([6, 4]);
-    c.lineWidth = 1.6;
+    const locked = h.Charge <= 9;
+    c.strokeStyle = locked ? "#ff5c7de6" : "#ff345dbd";
+    c.setLineDash(locked ? [] : [6, 4]);
+    c.lineWidth = locked ? 2.2 : 1.6;
     c.beginPath();
     c.moveTo(x, y);
     c.lineTo(h.Target.X * scale, h.Target.Y * scale);
@@ -56,8 +79,12 @@ function hunter(c: Paint, h: NonNullable<Challenge["Hunter"]>, now: number) {
     );
     c.stroke();
   }
+  if (h.Flank || h.Dive) {
+    light(c, x, y, h.Dive ? 42 : 28, "#ff1a4d", h.Dive ? 0.65 : 0.35);
+  }
+  c.save();
   c.translate(x, y);
-  c.rotate(now * 0.003);
+  c.rotate(now * (h.Dive ? 0.009 : 0.003));
   for (let i = 0; i < 3; i++) {
     c.rotate((Math.PI * 2) / 3);
     c.fillStyle = "#1d1126";
@@ -75,6 +102,10 @@ function hunter(c: Paint, h: NonNullable<Challenge["Hunter"]>, now: number) {
   c.beginPath();
   c.arc(0, 0, 4, 0, Math.PI * 2);
   c.fill();
+  c.restore();
+  if (h.MaxHP && h.MaxHP > 0) {
+    hunterBar(c, x, y, h.HP ?? h.MaxHP, h.MaxHP);
+  }
   c.restore();
 }
 

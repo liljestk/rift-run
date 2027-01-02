@@ -181,6 +181,25 @@ function route(c: Paint, f: Frame, cur: number, w: number, now: number) {
   c.restore();
 }
 
+function siteNote(
+  f: Frame,
+  me: Frame["Players"][string],
+  s: Landmark,
+  done: boolean,
+  down: boolean,
+) {
+  if (done) {
+    return "Completed this raid";
+  }
+  const jam =
+    f.Real && me.Cores && !me.Jammed && !me.HunterCleared
+      ? "Jam hunter · "
+      : "";
+  const ok = s.ID === "mining_camp" || s.ID === "machine_depot";
+  const hint = down ? "Use the fallen console on the road" : s.Hint;
+  return jam + (ok ? "Resupply · " : "") + hint;
+}
+
 function location(c: Paint, f: Frame, s: Landmark, w: number, y: number) {
   const me = f.Players[f.ID];
   const done = Boolean((f.CompletedSites ?? 0) & s.Bit);
@@ -197,13 +216,7 @@ function location(c: Paint, f: Frame, s: Landmark, w: number, y: number) {
   c.textAlign = "left";
   c.font = '500 12px "Space Grotesk",sans-serif';
   c.fillStyle = "#b6d0dc";
-  const jam = f.Real && me.Cores && !me.Jammed ? "Jam hunter · " : "";
-  const ok = s.ID === "mining_camp" || s.ID === "machine_depot";
-  const hint = down ? "Use the fallen console on the road" : s.Hint;
-  const note = done
-    ? "Completed this raid"
-    : jam + (ok ? "Resupply · " : "") + hint;
-  c.fillText(note, 34, y + 16, w - 48);
+  c.fillText(siteNote(f, me, s, done, down), 34, y + 16, w - 48);
 }
 
 export function surveyMap(

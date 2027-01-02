@@ -287,6 +287,8 @@ function play(me: Player, old: Player) {
   }
   if (me.Hunter && !old.Hunter) {
     tone(260, 780, 0.42);
+  } else if (old.Hunter && !me.Hunter && me.HunterCleared) {
+    tone(620, 980, 0.16);
   }
   if (me.Dash > old.Dash) {
     tone(560, 89, 0.3);

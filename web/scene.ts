@@ -62,6 +62,7 @@ export type RunReport = M4RunReport &
   M5RunReport & {
     Retreat?: boolean;
     Jammed?: boolean;
+    HunterKill?: boolean;
     DeepCache?: boolean;
     Broken?: { Item: number; Cause: string }[];
     Claim?: Claim;

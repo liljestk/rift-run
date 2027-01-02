@@ -141,6 +141,9 @@ export function coreWarning(f: Frame) {
   if (me.Jammed) {
     return "JAMMED · NEXT CORE REARMS HUNTER";
   }
+  if (me.HunterCleared) {
+    return "HUNTER DESTROYED · NEXT CORE REARMS";
+  }
   if (me.Hunter) {
     if (me.Hold) {
       return "HUNTER · RELEASE EXIT OR FIRE";

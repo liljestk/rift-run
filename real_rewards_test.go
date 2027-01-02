@@ -223,19 +223,19 @@ func TestBrokenPlateOnSuccess(t *testing.T) {
 	}
 }
 
-// Seed 41 has a roadside console. Reach it with normal controls, shooting
-// the pursuer until the jam frees the pilot to take the long road back.
+// Seed 41 has a roadside console. Sprint to it without destroying the pursuer
+// so the console jam frees the pilot and awards the top +60 XP route.
 func TestRedlineConsoleRoute(t *testing.T) {
 	before := Profile{Campaign: 1}
 	before.recordMission("redline")
 	before.recordMission("redline")
-	h, s, r, p := launchRun(t, before, Input{Real: true, Mission: 2})
+	h, s, r, p := launchRun(t, before, Input{Real: true, Mission: 2, Suit: vanguardSuit})
 	for tick := 0; tick < 60*hz && p.Status == "live"; tick++ {
 		p.input = Input{Right: !p.Jammed, Left: p.Jammed, Boost: true, Use: p.Jammed}
 		if site, _ := r.stationFor(p); site != nil && !p.Jammed {
 			p.input = Input{Use: true}
 		}
-		if p.Hunter != nil {
+		if p.Hunter != nil && p.Hunter.HP > 36 {
 			p.input.Fire = true
 			p.input.Aim = p.Hunter.Point
 		}
@@ -244,5 +244,44 @@ func TestRedlineConsoleRoute(t *testing.T) {
 	h.publish()
 	if p.Status != "banked" || !p.Report.Jammed || p.Report.Breakdown.Contract != 40 || s.profile.Career.Cores < 1 {
 		t.Fatal("console detour failed", p.Status, p.Report)
+	}
+}
+
+func TestHunterKillExploreXP(t *testing.T) {
+	p := Profile{}
+	p.recordMission("redline")
+	p.recordMission("redline")
+	items := reservation{Real: true}
+	killed := p.apply(items, outcome{
+		MissionID: "redline",
+		Report:    RunReport{Real: true, Outcome: "extracted", Cores: 1, Bonus: 9, Kills: 1, fieldRecord: fieldRecord{HunterKill: true}},
+	})
+	if killed.Breakdown.Extraction != exploreXP || killed.Breakdown.Contract != exploreXP || killed.Breakdown.Field != 5 {
+		t.Fatalf("hunter kill should pay Explore tier + 5 combat XP, got %+v", killed.Breakdown)
+	}
+	jammed := p.apply(items, outcome{
+		MissionID: "redline",
+		Report:    RunReport{Real: true, Outcome: "extracted", Cores: 1, Bonus: 9, Kills: 1, fieldRecord: fieldRecord{Jammed: true, HunterKill: true}},
+	})
+	if jammed.Breakdown.Extraction != fullExitXP || jammed.Breakdown.Contract != fullContractXP {
+		t.Fatalf("console jam should retain Full tier precedence over HunterKill, got %+v", jammed.Breakdown)
+	}
+}
+
+func TestConsoleJamDisabledAfterHunterKill(t *testing.T) {
+	r := sizedRaid(94, false, true, 4)
+	panel := stationByID(t, r, "relay_station").Panel
+	p := operator(panel)
+	p.Cores = 1
+	p.HunterCleared = true
+	r.Players = map[string]*Pilot{"1": p}
+	if a := r.prompt(p); a == nil || strings.Contains(a.Label, "jam hunter") {
+		t.Fatalf("unexpected jam prompt after hunter cleared: %+v", a)
+	}
+	for range stationTicks {
+		r.operate(p)
+	}
+	if p.Jammed || p.record.Jammed {
+		t.Fatal("console jammed an already-destroyed hunter")
 	}
 }

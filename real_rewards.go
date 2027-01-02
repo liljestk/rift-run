@@ -24,7 +24,7 @@ func (rep RunReport) returnXP(introductory bool) (int, int) {
 	switch {
 	case introductory && rep.Bonus > 0, rep.Guardian, rep.Jammed:
 		return fullExitXP, fullContractXP
-	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0, rep.Cores >= 2:
+	case rep.Objective, rep.DeepCache, rep.EliteKills > 0, rep.Kills >= 3, rep.Discoveries > 0, rep.Cores >= 2, rep.HunterKill:
 		return exploreXP, exploreXP
 	case rep.Cores > 0:
 		return coreXP, coreXP
@@ -35,7 +35,7 @@ func (rep RunReport) returnXP(introductory bool) (int, int) {
 
 func (rep RunReport) fieldGain() bool {
 	return rep.Bonus > 0 || rep.SecondBonus > 0 || rep.Amber > 0 || rep.Cores > 0 || rep.Parts != (parts{}) ||
-		rep.Kills > 0 || rep.Discoveries > 0 || rep.Guardian || rep.Objective || rep.DeepCache
+		rep.Kills > 0 || rep.Discoveries > 0 || rep.Guardian || rep.Objective || rep.DeepCache || rep.HunterKill
 }
 
 func newEquipment(moves []itemMove) bool {

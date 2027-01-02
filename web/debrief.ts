@@ -273,6 +273,9 @@ function haulRows(
   if (rep.Jammed) {
     addRow(list, "Hunter", "Jammed at a landmark");
   }
+  if (rep.HunterKill) {
+    addRow(list, "Hunter", "Destroyed in combat");
+  }
   if (rep.DeepCache) {
     addRow(list, "Exploration", "Gallery cache recovered");
   }
