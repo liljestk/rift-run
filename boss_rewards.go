@@ -66,6 +66,7 @@ func (r *Raid) bossWreckKind(at Point, kind string) {
 	r.bossCache(Cache{Point: Point{at.X - 3, at.Y}, Gear: wreckGear})
 	r.bossPlate(Point{at.X + 3, at.Y}, rng.IntN(3), 5)
 	r.Cores = append(r.Cores, at)
+	hookGuardianExtraDrops(r, at, rng)
 	for i := range 6 {
 		a := float64(i) * math.Pi / 3
 		r.Ore = append(r.Ore, Point{at.X + 5*math.Cos(a), at.Y + 5*math.Sin(a)})

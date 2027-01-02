@@ -34,7 +34,7 @@ func (p *Pilot) packSize() int { return len(p.Bag) + len(p.PackedArmor) }
 func (p *Pilot) canExtractLoot() bool {
 	return p.Case || p.Cargo > 0 || p.Cores > 0 || p.Parts != (parts{}) || p.packSize() > 0 ||
 		p.Armor != (outfit{}) || p.Bonus > 0 || p.secondBonus > 0 || p.Grapple ||
-		(p.Gadget > 0 && p.GadgetCharges > 0) || p.StageDone || p.chapterDone
+		(p.Gadget > 0 && p.GadgetCharges > 0) || p.StageDone || p.chapterDone || p.pilotM5.opDone
 }
 
 // Only count actual play. Aim updates, blocked movement and a held use key

@@ -248,6 +248,9 @@ func finishRun(tx *sql.Tx, key, id string) (Profile, RunReport, error) {
 		return p, rep, err
 	}
 	rep = p.apply(items, result)
+	if err = recordCommunityRunTx(tx, key, id, items.Real, &rep, communityClock()); err != nil {
+		return p, rep, err
+	}
 	if len(rep.LiquidatedWeapons) > 0 {
 		if err = markLiquidatedWeapons(tx, id, rep.LiquidatedWeapons); err != nil {
 			return p, rep, err

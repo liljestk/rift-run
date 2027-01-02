@@ -40,6 +40,16 @@ type RunReport struct {
 	CoopXPBonus       int    `json:",omitempty"`
 	ReparationDone    bool   `json:",omitempty"`
 	AlloyBonus        int    `json:",omitempty"`
+	RiftRank          int    `json:",omitempty"`
+	RiftUnlocked      int    `json:",omitempty"`
+	OpID              uint8  `json:",omitempty"`
+	OpStage           uint8  `json:",omitempty"`
+	OpDone            bool   `json:",omitempty"`
+	OpCompleted       bool   `json:",omitempty"`
+	OpRewardAmber     int    `json:",omitempty"`
+	OpRewardXP        int    `json:",omitempty"`
+	ProjectContrib    int    `json:",omitempty"`
+	ProjectCycle      int64  `json:",omitempty"`
 	Cores             int
 	Weapons           []int
 	Armor             outfit
@@ -90,6 +100,10 @@ func (p *Pilot) extraction() RunReport {
 		SectorID:     p.pilotM3.sectorID,
 		Compact:      p.pilotM4.compactRun,
 		CoopExtract:  p.pilotM4.coopAwarded,
+		RiftRank:     p.pilotM5.riftRank,
+		OpID:         p.pilotM5.opID,
+		OpStage:      p.pilotM5.opStage,
+		OpDone:       p.pilotM5.opDone,
 		Cores:        p.Cores,
 		Armor:        p.Armor,
 		Kills:        p.Kills,

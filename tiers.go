@@ -35,6 +35,7 @@ func buildRegion(seed uint64, k roomKey, n int) World {
 	if k.real && !k.compact && k.sectorID != "" {
 		if w, ok := hookBuildSectorWorld(seed, k.sectorID); ok {
 			w.SectorID = k.sectorID
+			w.worldM5.riftRank = k.riftRank
 			return w
 		}
 	}
@@ -53,6 +54,7 @@ func buildRegion(seed uint64, k roomKey, n int) World {
 		}
 	}
 	w.SectorID = k.sectorID
+	w.worldM5.riftRank = k.riftRank
 	return w
 }
 func (c career) tier() int {

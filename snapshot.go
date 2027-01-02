@@ -14,13 +14,15 @@ const (
 )
 
 type frame struct {
-	Return    *returnQuote `json:",omitempty"`
-	Case      *caseView    `json:",omitempty"`
-	SectorID  string       `json:",omitempty"`
-	Entryways []entryway   `json:",omitempty"`
-	Surge     *surgeView   `json:",omitempty"`
-	Anomaly   *anomalyView `json:",omitempty"`
-	DigHint   string       `json:",omitempty"`
+	Return    *returnQuote   `json:",omitempty"`
+	Case      *caseView      `json:",omitempty"`
+	SectorID  string         `json:",omitempty"`
+	Entryways []entryway     `json:",omitempty"`
+	Surge     *surgeView     `json:",omitempty"`
+	Anomaly   *anomalyView   `json:",omitempty"`
+	Deep      *deepView      `json:",omitempty"`
+	Op        *operationView `json:",omitempty"`
+	DigHint   string         `json:",omitempty"`
 	Tier      int
 	Fluids    []strip   `json:",omitempty"`
 	Sources   []emitter `json:",omitempty"`
@@ -148,7 +150,8 @@ func (r *Raid) snapshot(id string) frame {
 	}
 	shots, blasts := r.visibleShots(focus)
 	return frame{Case: r.caseMarker(), SectorID: r.SectorID, Entryways: r.Entryways, Surge: hookSurgeSnapshot(r),
-		Anomaly: hookRaidAnomaly(r), DigHint: me.DigHint, Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
+		Anomaly: hookRaidAnomaly(r), Deep: hookDeepSnapshot(r), Op: hookOpSnapshot(r, me),
+		DigHint: me.DigHint, Tier: r.Tier, Fluids: r.nearbyMatter(x, y), Sources: r.sourceView(x, y),
 		weatherView: r.weather.weatherView, stationState: r.stations, Action: r.prompt(me), Power: r.powerFor(me),
 		Boss: hookGuardianHUD(r), Signals: visibleSignalsFor(r, id, focus), Events: hookVisibleEvents(r),
 		Charges: hookVisibleCharges(r, focus), ScanUntil: hookScanRemaining(r, me),

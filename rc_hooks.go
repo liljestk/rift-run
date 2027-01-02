@@ -26,6 +26,7 @@ type pilotRC struct {
 	pilotM2
 	pilotM3
 	pilotM4
+	pilotM5
 	Gadget        int `json:",omitempty"`
 	GadgetCharges int `json:",omitempty"`
 	skills        [skillCount]uint8
@@ -75,6 +76,7 @@ type remoteCharge struct {
 
 type worldRC struct {
 	worldM2
+	worldM5
 	deferred   []queuedEncounter
 	rockDamage map[cell]uint8
 }
@@ -83,6 +85,7 @@ type raidRC struct {
 	raidM2
 	raidM3
 	raidM4
+	raidM5
 	signals      []SignalPing
 	events       []worldEvent
 	eventsInit   bool

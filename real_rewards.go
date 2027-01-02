@@ -47,11 +47,15 @@ func newEquipment(moves []itemMove) bool {
 	return false
 }
 
+func isOpStageCleared(rep *RunReport, c career) bool {
+	return rep.OpDone && rep.OpID > 0 && rep.OpID == c.OpID && rep.OpStage == c.OpStage
+}
+
 func (p *Profile) scoreReal(rep *RunReport, mission string, index int, done bool, moves []itemMove) {
 	stage := done && index == p.Campaign && index < len(campaign)
 	chapter := rep.ChapterDone && rep.ChapterStage == int(p.Career.ChapterStage) && rep.ChapterStage < len(content.Chapters.Entries)
 	rep.StartLevel = p.Career.level()
-	rep.Retreat = rep.Outcome == "extracted" && !stage && !chapter && !rep.fieldGain() && !newEquipment(moves)
+	rep.Retreat = rep.Outcome == "extracted" && !stage && !chapter && !isOpStageCleared(rep, p.Career) && !rep.fieldGain() && !newEquipment(moves)
 	intro := p.missionCount(mission) < introClears
 	xp := rep.rankXP(stage, intro)
 	if rep.Outcome == "extracted" && !rep.Retreat && rep.CoopExtract {

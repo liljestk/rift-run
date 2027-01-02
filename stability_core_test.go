@@ -71,7 +71,7 @@ func TestSpecialistWeaponsEffective(t *testing.T) {
 func TestMultiTierWorldStabilitySweep(t *testing.T) {
 	for _, tier := range []int{foothills, mines, depths} {
 		for seed := range uint64(8) {
-			w := buildRegion(seed, roomKey{true, false, tier, ""}, 4)
+			w := buildRegion(seed, roomKey{true, false, tier, "", 0}, 4)
 			for _, d := range w.Drones {
 				if d.zone != "approach" && w.quietRoad(d.Point) {
 					t.Fatalf("tier %d seed %d placed %s on quiet road %v", tier, seed, d.Kind, d.Point)
@@ -84,7 +84,7 @@ func TestMultiTierWorldStabilitySweep(t *testing.T) {
 	}
 	// Vault Run at all three Real tiers generates valid spawns, dry exits and guards.
 	for _, tier := range []int{foothills, mines, depths} {
-		w := buildRegion(17, roomKey{true, true, tier, ""}, 4)
+		w := buildRegion(17, roomKey{true, true, tier, "", 0}, 4)
 		if len(w.Gates) != 2 || len(w.Drones) == 0 {
 			t.Fatalf("invalid Real Vault Run at tier %d: gates=%d drones=%d", tier, len(w.Gates), len(w.Drones))
 		}

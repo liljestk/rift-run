@@ -31,7 +31,8 @@ func (r *Raid) surgeEnabled() bool {
 
 func (r *Raid) endTick() int {
 	if r.surgeEnabled() {
-		return -surgeOvertimeTicks
+		_, _, _, _, ot := r.surgePhaseTicks()
+		return -ot
 	}
 	return 0
 }
@@ -105,14 +106,15 @@ func stepSurge(r *Raid) {
 	if !r.surgeEnabled() {
 		return
 	}
-	if r.Ticks > surgeWarningTicks {
+	warn, _, _, final, _ := r.surgePhaseTicks()
+	if r.Ticks > warn {
 		r.surge.phase = 1
 		return
 	}
 	if !r.surge.initialized {
 		r.initSurge()
 	}
-	if r.Ticks > surgeFinalTicks {
+	if r.Ticks > final {
 		r.stepSurgeWarning()
 		return
 	}
@@ -148,7 +150,8 @@ func (r *Raid) pickSealingBunkers() {
 		outer = append(outer, idxs[len(idxs)-1])
 	}
 	open := r.openExitCount()
-	ticks := [2]int{surgeBunker1Tick, surgeBunker2Tick}
+	_, b1, b2, _, _ := r.surgePhaseTicks()
+	ticks := [2]int{b1, b2}
 	for i, gi := range outer {
 		if open-len(r.surge.sealingIDs) <= 2 {
 			break
@@ -216,7 +219,7 @@ func (r *Raid) stepSurgeWarning() {
 	r.applyScheduledSeals()
 	if r.Ticks <= r.surge.nextWave {
 		r.spawnSurgeWave()
-		r.surge.nextWave = r.Ticks - surgeWaveInterval
+		r.surge.nextWave = r.Ticks - r.surgeWaveCadence(false)
 	}
 }
 
@@ -240,7 +243,7 @@ func (r *Raid) stepSurgeCollapse() {
 	r.enforceFinalExits()
 	if r.Ticks <= r.surge.nextWave {
 		r.spawnSurgeWave()
-		r.surge.nextWave = r.Ticks - surgeFinalWaveInterval
+		r.surge.nextWave = r.Ticks - r.surgeWaveCadence(true)
 	}
 	if r.Ticks <= 0 && r.Ticks <= r.surge.nextChip {
 		r.applyOvertimeChip()
@@ -285,8 +288,8 @@ func surgeSnapshot(r *Raid) *surgeView {
 	}
 	label, overtime := "FINAL EVAC — 2 EXITS OPEN", 0
 	if r.Ticks <= 0 {
-		label = "FINAL EVAC — COLLAPSE OVERTIME"
-		overtime = max(0, (surgeOvertimeTicks+r.Ticks+hz-1)/hz)
+		_, _, _, _, ot := r.surgePhaseTicks()
+		label, overtime = "FINAL EVAC — COLLAPSE OVERTIME", max(0, (ot+r.Ticks+hz-1)/hz)
 	}
 	return &surgeView{
 		Phase:       3,

@@ -28,6 +28,9 @@ func (r *Raid) stepWarden(b *Drone) {
 		b.phase |= wardenBreachedFlag
 		r.wardenBreachPulse(b)
 	}
+	if hookWardenApexPhase(r, b) {
+		return
+	}
 	if b.State == "vent" && b.windup > 0 {
 		r.stepWardenVent(b)
 		return
@@ -63,7 +66,7 @@ func (r *Raid) wardenTarget(b *Drone) (*Pilot, float64) {
 	var target *Pilot
 	best := def.EngageRadius
 	for _, p := range r.Players {
-		if p.Status != "live" || p.HP <= 0 || (!r.Compact && p.distance(b.home) > def.LeashRadius) {
+		if p.Status != "live" || p.HP <= 0 || (!r.Compact && p.distance(b.home) > def.LeashRadius+hookGuardianLeashBonus(r)) {
 			continue
 		}
 		if d := b.distance(p.Point); d <= best {
@@ -100,7 +103,7 @@ func (r *Raid) stepWardenVent(b *Drone) {
 	b.windup--
 	if b.windup <= 0 {
 		r.setWardenWeakPoint(b, "")
-		b.State, b.cool = "recover", hz
+		b.State, b.cool = "recover", hookWardenCool(r, hz)
 	}
 }
 
@@ -144,8 +147,8 @@ func (r *Raid) fireWardenKinetic(b *Drone) {
 		return
 	}
 	r.setWardenWeakPoint(b, "")
-	b.Lock, b.State, b.cool = nil, "recover", 45
-	b.phase = (b.phase & wardenBreachedFlag) | ((b.phase + 1) & 0xff)
+	b.Lock, b.State, b.cool = nil, "recover", hookWardenCool(r, 45)
+	b.phase = (b.phase & (wardenBreachedFlag | wardenApexFlag)) | ((b.phase + 1) & 0xff)
 }
 
 func (r *Raid) wardenStomp(b *Drone) {
@@ -166,8 +169,8 @@ func (r *Raid) wardenStomp(b *Drone) {
 		dmg := hookSkillBlastMitigation(p, wardenStompDamage)
 		r.inflict(p, dmg, math.Cos(a)*2.4, math.Sin(a)*2.4-0.6, warden, "", 0)
 	}
-	b.Lock, b.State, b.cool = nil, "recover", 45
-	b.phase = (b.phase & wardenBreachedFlag) | ((b.phase + 1) & 0xff)
+	b.Lock, b.State, b.cool = nil, "recover", hookWardenCool(r, 45)
+	b.phase = (b.phase & (wardenBreachedFlag | wardenApexFlag)) | ((b.phase + 1) & 0xff)
 }
 
 func (r *Raid) wardenBarrage(b *Drone) {

@@ -87,6 +87,7 @@ func initRaidAnomaly(r *Raid) {
 		return
 	}
 	applyRaidAnomaly(r, sectorAnomalyAt(r.SectorID, time.Now()))
+	hookInitM5Raid(r)
 }
 
 func applyRaidAnomaly(r *Raid, anomaly *anomalyView) {
@@ -135,10 +136,18 @@ func applyAnomalyYield(items []packItem, anomaly *anomalyView) []packItem {
 }
 
 func stepRaidAnomaly(r *Raid) {
-	if r == nil || !r.Real || r.Compact || r.raidM3.anomaly == nil || r.Ticks <= 0 {
+	if r == nil || !r.Real || r.Compact || r.Ticks <= 0 {
 		return
 	}
-	switch r.raidM3.anomaly.ID {
+	stepSingleAnomaly(r, r.raidM3.anomaly)
+	stepSingleAnomaly(r, r.raidM5.extraAnomaly)
+}
+
+func stepSingleAnomaly(r *Raid, av *anomalyView) {
+	if av == nil {
+		return
+	}
+	switch av.ID {
 	case "deep_whiteout":
 		if r.Ticks%anomalyColdInterval == 0 {
 			stepWhiteoutExposure(r)

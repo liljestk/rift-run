@@ -53,6 +53,11 @@ type career struct {
 	SectorsVisited uint16
 	CodexClaims    uint32
 	Standing       int
+	RiftRank       uint8
+	OpID           uint8
+	OpStage        uint8
+	OpClears       uint16
+	OpDoneMask     uint8
 }
 
 type project struct {

@@ -213,6 +213,9 @@ func main() {
 	if err := configureFrontier(os.Getenv("RIFT_FRONTIER_SECONDS")); err != nil {
 		log.Fatal(err)
 	}
+	if err := configureProjectSeconds(os.Getenv("RIFT_PROJECT_SECONDS")); err != nil {
+		log.Fatal(err)
+	}
 	store, err := openLedger(filepath.Join(os.Getenv("RIFT_DATA"), "profiles"))
 	if err != nil {
 		log.Fatal(err)

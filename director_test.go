@@ -70,17 +70,17 @@ func TestDirectorDeferredDrain(t *testing.T) {
 }
 
 func TestDirectorTierGating(t *testing.T) {
-	foot := buildRegion(7, roomKey{true, false, foothills, ""}, 4)
+	foot := buildRegion(7, roomKey{true, false, foothills, "", 0}, 4)
 	fc := droneKindCounts(foot.Drones)
 	if fc["shield_carrier"] > 0 || fc["repair_drone"] > 0 || len(foot.deferred) > 0 {
 		t.Fatalf("Foothills included support or deferred spawns: counts=%v deferred=%d", fc, len(foot.deferred))
 	}
-	mine := buildRegion(7, roomKey{true, false, mines, ""}, 4)
+	mine := buildRegion(7, roomKey{true, false, mines, "", 0}, 4)
 	mc := droneKindCounts(mine.Drones)
 	if mc["shield_carrier"] == 0 || mc["repair_drone"] == 0 || mc["colossus"] > 0 || mc[leviathan] > 0 {
 		t.Fatalf("unexpected Mines roster: %v", mc)
 	}
-	deep := buildRegion(7, roomKey{true, false, depths, ""}, 4)
+	deep := buildRegion(7, roomKey{true, false, depths, "", 0}, 4)
 	dc := droneKindCounts(deep.Drones)
 	if dc["shield_carrier"] == 0 || dc["repair_drone"] == 0 || dc["colossus"] == 0 {
 		t.Fatalf("Depths missing full roster: %v", dc)
@@ -125,7 +125,7 @@ func TestDynamicEventsFrontierLifecycle(t *testing.T) {
 }
 
 func TestDynamicEventSupplyDrop(t *testing.T) {
-	foot := regionalRaid(5, roomKey{true, false, foothills, ""}, 4)
+	foot := regionalRaid(5, roomKey{true, false, foothills, "", 0}, 4)
 	cb, ob := len(foot.Caches), len(foot.Ore)
 	ev := foot.triggerEventKind(eventSupplyDrop)
 	if !ev.Activated || foot.quietRoad(ev.Point) || foot.nearSpawn(ev.Point) {
@@ -138,7 +138,7 @@ func TestDynamicEventSupplyDrop(t *testing.T) {
 	if drop.Parts.Scrap == 0 || drop.Parts.Circuits != 0 || cacheGrade(drop) > 0 {
 		t.Fatalf("Foothills supply_drop escaped tier cap: %+v", drop)
 	}
-	mine := regionalRaid(5, roomKey{true, false, mines, ""}, 4)
+	mine := regionalRaid(5, roomKey{true, false, mines, "", 0}, 4)
 	mev := mine.triggerEventKind(eventSupplyDrop)
 	mdrop := mine.Caches[len(mine.Caches)-1]
 	if mdrop.Parts.Scrap == 0 || mdrop.Parts.Circuits == 0 || cacheGrade(mdrop) > 2 {
@@ -153,7 +153,7 @@ func TestDynamicEventSupplyDrop(t *testing.T) {
 }
 
 func TestDynamicEventExposedVault(t *testing.T) {
-	deep := regionalRaid(5, roomKey{true, false, depths, ""}, 4)
+	deep := regionalRaid(5, roomKey{true, false, depths, "", 0}, 4)
 	coresB, cachesB := len(deep.Cores), len(deep.Caches)
 	vev := deep.triggerEventKind(eventExposedVault)
 	if !vev.Activated || int(vev.Y) <= content.Caves.cavernLine() {
@@ -174,7 +174,7 @@ func TestDynamicEventExposedVault(t *testing.T) {
 }
 
 func TestDynamicEventEscapedEliteAndJournal(t *testing.T) {
-	r := regionalRaid(9, roomKey{true, false, depths, ""}, 4)
+	r := regionalRaid(9, roomKey{true, false, depths, "", 0}, 4)
 	ev := r.triggerEventKind(eventEscapedElite)
 	idx := len(r.Drones) - 1
 	elite := r.Drones[idx]

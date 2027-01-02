@@ -13,17 +13,17 @@ const (
 )
 
 type Input struct {
-	Posting, SectorID, LootAction, Work, Target, Request, KitName          string
-	Element                                                                int
-	KitSlot, Gadget, Signal, LootContainer, LootSlot, PackSlot, BeltSlot   int
-	UseGadget, Grapple, Real, Headlamp, HeadlampScan                       bool
-	DeployBelt                                                             [3]uint8
-	DeployAmmo                                                             [4]uint8
-	Armor                                                                  outfit
-	BuyArmor, Watch, Mode, Buy, Mission, SecondMission, Gear, Suit, Select int
-	Leave, Reload, Pick, Assist, Climb, Dig, Truce                         bool
-	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join        bool
-	Aim                                                                    Point
+	Posting, SectorID, LootAction, Work, Target, Request, KitName                  string
+	Element                                                                        int
+	KitSlot, Gadget, Signal, LootContainer, LootSlot, PackSlot, BeltSlot, RiftRank int
+	UseGadget, Grapple, Real, Headlamp, HeadlampScan                               bool
+	DeployBelt                                                                     [3]uint8
+	DeployAmmo                                                                     [4]uint8
+	Armor                                                                          outfit
+	BuyArmor, Watch, Mode, Buy, Mission, SecondMission, Gear, Suit, Select         int
+	Leave, Reload, Pick, Assist, Climb, Dig, Truce                                 bool
+	Left, Right, Up, Down, Boost, Hook, Jump, Dash, Fire, Use, Join                bool
+	Aim                                                                            Point
 }
 type Pilot struct {
 	Mastery   int  `json:",omitempty"`
@@ -84,11 +84,11 @@ func gameRoom(seed uint64, compact, real bool) *Raid {
 }
 
 func sizedRaid(seed uint64, compact, real bool, districts int) *Raid {
-	return regionalRaid(seed, roomKey{real, compact, initialTier(real), ""}, districts)
+	return regionalRaid(seed, roomKey{real, compact, initialTier(real), "", 0}, districts)
 }
 func regionalRaid(seed uint64, key roomKey, districts int) *Raid {
 	compact := key.compact
-	limit := formatForRule(compact, key.real).Seconds * hz
+	limit := formatForKey(key).Seconds * hz
 	world := buildRegion(seed, key, districts)
 	r := &Raid{World: world, weather: newEnvironment(world.Seed, compact, limit),
 		Players: make(map[string]*Pilot), Ticks: limit, HoldTicks: holdTicks, Hz: hz}

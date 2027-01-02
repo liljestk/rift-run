@@ -21,6 +21,7 @@ type catalogMessage struct {
 	Loot        lootCatalog
 	Hideout     hideoutCatalog
 	Chapters    []chapterMission
+	Endgame     endgameCatalog
 	Suits       []Suit
 	Contracts   []Contract
 	Campaign    []campaignStage
@@ -40,7 +41,7 @@ func gameCatalog() catalogMessage {
 	}
 	return catalogMessage{
 		protocolVersion, "catalog", tools, handgunID, workshop, armorShop,
-		formats, content.Sectors.Entries, content.Loot, content.Hideout, content.Chapters.Entries,
+		formats, content.Sectors.Entries, content.Loot, content.Hideout, content.Chapters.Entries, content.Endgame,
 		suits, contracts, campaign, content.Caves.clientView(), regions, content.Elements, rates(),
 		catalogSkills(), catalogGadgets(), catalogNamed(),
 	}
@@ -69,6 +70,7 @@ type wireMessage struct {
 	Death         *RunReport             `json:",omitempty"`
 	SectorPop     map[string]string      `json:",omitempty"`
 	Anomalies     map[string]anomalyView `json:",omitempty"`
+	Community     *communityView         `json:",omitempty"`
 	V             int
 	Type          string
 	Revision, Seq uint64

@@ -107,6 +107,7 @@ func (p *Pilot) initRealDeploy(in Input, c career) {
 func (p *Pilot) initM3Deploy(in Input, c career) {
 	p.pilotM3.chapterStage = int(c.ChapterStage)
 	p.pilotM3.sectorID = in.SectorID
+	hookInitM5Pilot(p, in, c)
 	if c.stationLv(stationSurvey) < maxStationLv || in.SecondMission <= 0 || in.SecondMission > len(contracts) {
 		return
 	}

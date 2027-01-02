@@ -131,7 +131,7 @@ func TestMissionOnlyCargoExtracts(t *testing.T) {
 }
 
 func TestCollapseAndGuardianCredit(t *testing.T) {
-	r := regionalRaid(94, roomKey{true, false, depths, ""}, 4)
+	r := regionalRaid(94, roomKey{true, false, depths, "", 0}, 4)
 	depot := stationByID(t, r, "machine_depot")
 	near := missionPilot(t, r, "1", "demolition", Point{depot.X + 10, depot.Y})
 	far := missionPilot(t, r, "2", "demolition", Point{depot.X + collapseRadius + 30, depot.Y})

@@ -99,10 +99,10 @@ func TestFourStrataIntegrity(t *testing.T) {
 		wantLava  bool
 		wantAlloy bool
 	}{
-		{"fast", roomKey{false, false, 0, ""}, true, true},
-		{"foothills", roomKey{true, false, foothills, ""}, false, false},
-		{"mines", roomKey{true, false, mines, ""}, false, false},
-		{"depths", roomKey{true, false, depths, ""}, true, true},
+		{"fast", roomKey{false, false, 0, "", 0}, true, true},
+		{"foothills", roomKey{true, false, foothills, "", 0}, false, false},
+		{"mines", roomKey{true, false, mines, "", 0}, false, false},
+		{"depths", roomKey{true, false, depths, "", 0}, true, true},
 	}
 	for _, tc := range cases {
 		w := buildRegion(29, tc.key, defaultDistricts)
@@ -168,8 +168,8 @@ func checkStrataRewardsAndLayers(t *testing.T, w World, name string, wantAlloy b
 
 func checkVaultGroundedEmitters(t *testing.T) {
 	t.Helper()
-	assertGroundedEmitters(t, buildRegion(17, roomKey{false, true, 0, ""}, defaultDistricts), "fast vault")
-	assertGroundedEmitters(t, buildRegion(17, roomKey{true, true, depths, ""}, defaultDistricts), "real vault")
+	assertGroundedEmitters(t, buildRegion(17, roomKey{false, true, 0, "", 0}, defaultDistricts), "fast vault")
+	assertGroundedEmitters(t, buildRegion(17, roomKey{true, true, depths, "", 0}, defaultDistricts), "real vault")
 }
 
 func assertBucketConsistency(t *testing.T, w World) {
@@ -195,7 +195,7 @@ func TestFluidSpatialIndexAndHeadroom(t *testing.T) {
 	if maxVolume != 48000 {
 		t.Fatalf("maxVolume = %d, want 48000", maxVolume)
 	}
-	w := buildRegion(31, roomKey{true, false, depths, ""}, 8)
+	w := buildRegion(31, roomKey{true, false, depths, "", 0}, 8)
 	if len(w.layers) > 24 {
 		t.Fatalf("layers %d exceeds 24-bit Explored budget", len(w.layers))
 	}
@@ -241,7 +241,7 @@ func testFlowLeveling(t *testing.T) {
 }
 
 func TestStratumAwareNearestExit(t *testing.T) {
-	for _, key := range []roomKey{{false, false, 0, ""}, {true, false, depths, ""}} {
+	for _, key := range []roomKey{{false, false, 0, "", 0}, {true, false, depths, "", 0}} {
 		w := buildRegion(19, key, defaultDistricts)
 		var deep Gate
 		for _, g := range w.exits {

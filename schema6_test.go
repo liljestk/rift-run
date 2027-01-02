@@ -62,7 +62,7 @@ func TestSchema5To6MigrationAndBackfill(t *testing.T) {
 	}
 	defer l.db.Close()
 	var version int
-	if err := l.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 6 {
+	if err := l.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != schemaVersion {
 		t.Fatalf("version=%d err=%v", version, err)
 	}
 	p, err := l.load("p1")

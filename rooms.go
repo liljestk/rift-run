@@ -118,6 +118,7 @@ func (h *hub) canDeploySector(s *session, in *Input) bool {
 		return false
 	}
 	if in.Mode == modeVault {
+		in.RiftRank = 0
 		sanitizeVaultContracts(in)
 		return true
 	}
@@ -125,6 +126,16 @@ func (h *hub) canDeploySector(s *session, in *Input) bool {
 		s.feed.failure = reason
 		h.dirty = true
 		return false
+	}
+	if in.RiftRank > 0 {
+		if ok, reason := riftRankUnlocked(s.profile.Career, in.RiftRank, false); !ok {
+			s.feed.failure = reason
+			h.dirty = true
+			return false
+		}
+		if !deepSectorValid(in.SectorID) {
+			in.SectorID = defaultDeepSector(s.profile.Career)
+		}
 	}
 	if in.SectorID == "" {
 		in.SectorID = defaultSectorForCareer(s.profile.Career)

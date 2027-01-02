@@ -47,6 +47,7 @@ type gameContent struct {
 	Loot      lootCatalog
 	Hideout   hideoutCatalog
 	Chapters  entries[chapterMission]
+	Endgame   endgameCatalog
 	Missions  entries[Contract]
 	Campaign  entries[campaignStage]
 	Families  entries[family]
@@ -65,6 +66,7 @@ func mustLoadContent() gameContent {
 	files["loot"] = &c.Loot
 	files["hideout"] = &c.Hideout
 	files["chapters"] = &c.Chapters
+	files["endgame"] = &c.Endgame
 	files["campaign"] = &c.Campaign
 	files["caves"] = &c.Caves
 	files["elements"] = &c.Elements
@@ -109,6 +111,7 @@ func (c gameContent) validate() error {
 		func() error { return validateLoot(c.Loot, c.Sectors.Entries) },
 		func() error { return validateHideout(c.Hideout, c.Loot) },
 		func() error { return validateChapters(c.Chapters, c.Sectors.Entries) },
+		func() error { return validateEndgame(c.Endgame, c.Sectors.Entries) },
 		func() error { return validateMissions(c.Missions.Entries, sites) },
 		func() error { return validateCampaign(c.Campaign, sites) },
 		func() error { return validateElites(c.Elites) },

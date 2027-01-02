@@ -30,8 +30,13 @@ func (h *hub) dispatch(s *session, r *Raid) []wireMessage {
 		f.post = f.board.Current.ID
 	}
 	msgs := f.publish(r, s.id, &s.profile, s.real, s.compact)
-	if n := len(msgs); n > 0 && msgs[n-1].Type == "lobby" {
-		msgs[n-1].SectorPop = h.pool.sectorPopBands()
+	if n := len(msgs); n > 0 && (msgs[n-1].Type == "lobby" || msgs[n-1].Type == "enter") {
+		if msgs[n-1].Type == "lobby" {
+			msgs[n-1].SectorPop = h.pool.sectorPopBands()
+		}
+		if cs, ok := h.store.(communityStore); ok {
+			msgs[n-1].Community = cs.communityState(s.key, h.currentTime())
+		}
 	}
 	return msgs
 }

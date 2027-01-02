@@ -107,10 +107,11 @@ func (in Input) validJoin(size int) bool {
 	}
 	return size <= maxJoinBytes && in.Join && len(in.Posting) <= 24 && len(in.SectorID) <= 32 &&
 		in.Gadget >= 0 && in.Gadget <= gadgetSlots &&
+		in.RiftRank >= 0 && in.RiftRank <= maxRiftRank &&
 		in.SecondMission >= 0 && in.SecondMission <= len(contracts) &&
 		in == Input{Join: true, Posting: in.Posting, SectorID: in.SectorID, Real: in.Real, Mode: in.Mode, Armor: in.Armor,
 			Gear: in.Gear, Mission: in.Mission, SecondMission: in.SecondMission, Suit: in.Suit, Assist: in.Assist, Grapple: in.Grapple,
-			Gadget: in.Gadget, Headlamp: in.Headlamp, DeployBelt: in.DeployBelt, DeployAmmo: in.DeployAmmo}
+			Gadget: in.Gadget, Headlamp: in.Headlamp, DeployBelt: in.DeployBelt, DeployAmmo: in.DeployAmmo, RiftRank: in.RiftRank}
 }
 
 func (in Input) movementOnly() bool {

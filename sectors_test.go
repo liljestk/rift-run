@@ -99,13 +99,13 @@ func checkSectorRoutingAndPop(t *testing.T) {
 		t.Fatalf("tier 3 -> %q", got)
 	}
 	pool := newRooms(7)
-	a, _ := pool.destination(roomKey{true, false, 1, "outer_ridge"}, "")
-	b, _ := pool.destination(roomKey{true, false, 1, "frostbite_railworks"}, "")
+	a, _ := pool.destination(roomKey{true, false, 1, "outer_ridge", 0}, "")
+	b, _ := pool.destination(roomKey{true, false, 1, "frostbite_railworks", 0}, "")
 	if a == b || a.SectorID != "outer_ridge" || b.SectorID != "frostbite_railworks" {
 		t.Fatalf("distinct sectors merged: a=%q b=%q same=%v", a.SectorID, b.SectorID, a == b)
 	}
 	a.Players["p1"] = &Pilot{Status: "live"}
-	a2, _ := pool.destination(roomKey{true, false, 1, "outer_ridge"}, "")
+	a2, _ := pool.destination(roomKey{true, false, 1, "outer_ridge", 0}, "")
 	if a2 != a {
 		t.Fatal("same sector failed to reuse compatible active room")
 	}
@@ -145,7 +145,7 @@ func checkSectorCommandAndHubGuard(t *testing.T) {
 	if !strings.Contains(s.feed.failure, "Level 40") || len(h.pool.active) != 0 {
 		t.Fatalf("hub failed to guard locked sector: err=%q rooms=%d", s.feed.failure, len(h.pool.active))
 	}
-	r := regionalRaid(5, roomKey{true, false, 1, "outer_ridge"}, 4)
+	r := regionalRaid(5, roomKey{true, false, 1, "outer_ridge", 0}, 4)
 	p := &Pilot{Status: "live", DigHint: "Hard Rock", digHintTicks: 2}
 	r.Players["1"] = p
 	snap := r.snapshot("1")

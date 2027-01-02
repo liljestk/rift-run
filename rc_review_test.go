@@ -10,7 +10,7 @@ import (
 
 func TestDynamicEventCacheCustodySettlement(t *testing.T) {
 	l := testLedger(t)
-	r := regionalRaid(33, roomKey{true, false, mines, ""}, 4)
+	r := regionalRaid(33, roomKey{true, false, mines, "", 0}, 4)
 	p := &Pilot{Point: r.Starts[0], Status: "live", HP: 100, permit: &career{}}
 	r.Players["p1"] = p
 	r.track(p, "run-ev")
@@ -70,7 +70,7 @@ func TestGadgetOnlyExtractionAndRemoteChargeDistantCutter(t *testing.T) {
 	if p.canExtractLoot() {
 		t.Fatal("0-charge spent gadget alone must not qualify for extraction")
 	}
-	r := regionalRaid(94, roomKey{true, false, depths, ""}, 4)
+	r := regionalRaid(94, roomKey{true, false, depths, "", 0}, 4)
 	depot := stationByID(t, r, "machine_depot")
 	// Sever the first support, place a Remote Charge on the second, and detonate from >60 tiles away.
 	if len(depot.Cuts) < 2 {

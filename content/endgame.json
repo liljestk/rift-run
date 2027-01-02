@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "riftRanks": [
+    {
+      "rank": 1,
+      "id": "rift_1",
+      "code": "I",
+      "name": "Rift I · Elite Patrols",
+      "detail": "8-minute Deep Frontier incursion with extra elite patrols and +20% endgame material yield.",
+      "yieldPct": 20,
+      "extraElites": 3,
+      "bossHPMult": 1.0,
+      "bossCoolScale": 1.0,
+      "bossLeashBonus": 0,
+      "anomalies": 1,
+      "restrictExits": false,
+      "waveScale": 1.0,
+      "apexBoss": false,
+      "bonusRelics": 0
+    },
+    {
+      "rank": 2,
+      "id": "rift_2",
+      "code": "II",
+      "name": "Rift II · Relentless Warden",
+      "detail": "Increased Guardian aggression (+25% HP, faster attacks, wider leash) and +35% yield.",
+      "yieldPct": 35,
+      "extraElites": 4,
+      "bossHPMult": 1.25,
+      "bossCoolScale": 0.78,
+      "bossLeashBonus": 16,
+      "anomalies": 1,
+      "restrictExits": false,
+      "waveScale": 1.0,
+      "apexBoss": false,
+      "bonusRelics": 0
+    },
+    {
+      "rank": 3,
+      "id": "rift_3",
+      "code": "III",
+      "name": "Rift III · Dual Anomalies",
+      "detail": "Two simultaneous environmental modifiers active across the Sector with +50% yield and a bonus Relic vault.",
+      "yieldPct": 50,
+      "extraElites": 5,
+      "bossHPMult": 1.35,
+      "bossCoolScale": 0.74,
+      "bossLeashBonus": 20,
+      "anomalies": 2,
+      "restrictExits": false,
+      "waveScale": 1.0,
+      "apexBoss": false,
+      "bonusRelics": 1
+    },
+    {
+      "rank": 4,
+      "id": "rift_4",
+      "code": "IV",
+      "name": "Rift IV · Lockdown Surge",
+      "detail": "Coordinated reinforcement waves and pre-sealed outer bunkers (at least 2 exits stay open) with +65% yield.",
+      "yieldPct": 65,
+      "extraElites": 6,
+      "bossHPMult": 1.45,
+      "bossCoolScale": 0.70,
+      "bossLeashBonus": 24,
+      "anomalies": 2,
+      "restrictExits": true,
+      "waveScale": 0.67,
+      "apexBoss": false,
+      "bonusRelics": 1
+    },
+    {
+      "rank": 5,
+      "id": "rift_5",
+      "code": "V",
+      "name": "Rift V · Apex Breach",
+      "detail": "Apex Warden Phase 3 below 25% HP and maximum Relic vault opportunities (+85% yield + guaranteed Apex Relic).",
+      "yieldPct": 85,
+      "extraElites": 8,
+      "bossHPMult": 1.60,
+      "bossCoolScale": 0.65,
+      "bossLeashBonus": 28,
+      "anomalies": 2,
+      "restrictExits": true,
+      "waveScale": 0.60,
+      "apexBoss": true,
+      "bonusRelics": 2
+    }
+  ],
+  "operations": [
+    {
+      "id": "op_spore_vault",
+      "name": "Operation Spore Vault",
+      "sectorID": "fungal_abyss",
+      "minRank": 22,
+      "minSurveyLv": 3,
+      "detail": "Three-stage subterranean sweep beneath the Fungal Abyss.",
+      "stages": [
+        "Locate hidden bio-facility",
+        "Disable facility defenses",
+        "Defeat The Warden & extract"
+      ],
+      "stageRewards": [
+        { "amber": 35, "xp": 250 },
+        { "amber": 50, "xp": 350, "alloy": 2 },
+        { "amber": 120, "xp": 600, "cores": 2, "shards": 2 }
+      ]
+    },
+    {
+      "id": "op_cinder_forge",
+      "name": "Operation Cinder Forge",
+      "sectorID": "cinder_caldera",
+      "minRank": 30,
+      "minSurveyLv": 3,
+      "detail": "Breach the geothermal core beneath Cinder Caldera across three stages.",
+      "stages": [
+        "Locate geothermal vault",
+        "Disable thermal defense grid",
+        "Defeat The Warden & extract"
+      ],
+      "stageRewards": [
+        { "amber": 45, "xp": 300 },
+        { "amber": 60, "xp": 400, "alloy": 2 },
+        { "amber": 140, "xp": 700, "cores": 2, "shards": 3 }
+      ]
+    },
+    {
+      "id": "op_blackout_spire",
+      "name": "Operation Blackout Spire",
+      "sectorID": "blackout_citadel",
+      "minRank": 40,
+      "minSurveyLv": 4,
+      "detail": "Dismantle the Blackout Citadel command network and slay its Guardian.",
+      "stages": [
+        "Locate citadel command core",
+        "Disable citadel defense array",
+        "Defeat The Warden & extract"
+      ],
+      "stageRewards": [
+        { "amber": 55, "xp": 350 },
+        { "amber": 75, "xp": 450, "alloy": 3 },
+        { "amber": 160, "xp": 850, "cores": 3, "shards": 4 }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "relay_grid",
+      "name": "Frostline Relay Restoration",
+      "detail": "Extract Rift Cores, complete landmarks/operations, or finish clean Real extractions to restore the perimeter relay grid.",
+      "event": "relay",
+      "basePerPilot": 12,
+      "reward": { "amber": 60, "alloy": 2, "shards": 2 },
+      "consequenceKind": "supply_fee",
+      "consequenceDetail": "Supply interference: +10% Base supply markup for 24h (zero gear loss).",
+      "consequenceSec": 86400
+    },
+    {
+      "id": "warden_containment",
+      "name": "Warden Containment Drive",
+      "detail": "Eliminate hostiles and Guardians on extracted Real runs to suppress perimeter patrols.",
+      "event": "kills",
+      "basePerPilot": 25,
+      "reward": { "amber": 75, "cores": 2, "shards": 2 },
+      "consequenceKind": "early_surge",
+      "consequenceDetail": "Heightened perimeter patrols: Rift Surge warning starts 60s earlier for 24h.",
+      "consequenceSec": 86400
+    },
+    {
+      "id": "deep_extraction",
+      "name": "Deep Stratum Harvest",
+      "detail": "Extract Amber and Sector Relics from Real expeditions to reinforce Hideout reserves.",
+      "event": "salvage",
+      "basePerPilot": 30,
+      "reward": { "amber": 80, "cryo": 3, "basalt": 3, "shards": 2 },
+      "consequenceKind": "tremor_drift",
+      "consequenceDetail": "Subterranean instability: Mild seismic tremors occur more frequently for 24h.",
+      "consequenceSec": 86400
+    }
+  ]
+}

@@ -214,9 +214,10 @@ func (r *Raid) wardenScaleHP(b *Drone) {
 			count++
 		}
 	}
+	base := int(math.Round(float64(def.BaseHP) * hookGuardianHPMult(r)))
 	n := max(1, min(def.MaxPilots, count))
-	bonus := (n - 1) * (def.BaseHP * def.ScalePct / 100)
-	b.MaxHP = def.BaseHP + bonus
+	bonus := (n - 1) * (base * def.ScalePct / 100)
+	b.MaxHP = base + bonus
 	b.HP += bonus
 	b.scaled = true
 }
@@ -244,6 +245,9 @@ func (r *Raid) wardenWeakPointDamage(d *Drone, at Point, dmg int, source *Pilot)
 	mult := wardenLegsMult
 	if d.weakKind == "reactor" {
 		mult = wardenReactorMult
+		if d.phase&wardenApexFlag != 0 {
+			mult = apexReactorMult
+		}
 	}
 	return max(1, int(math.Round(float64(dmg)*mult*(hookSkillWeakPoint(source)+hookWeaponModWeakPoint(source)))))
 }

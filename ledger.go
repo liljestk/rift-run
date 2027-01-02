@@ -26,9 +26,9 @@ type repository interface {
 
 type ledger struct{ db *sql.DB }
 
-// Schema 6 adds Frostline RC skills, gadgets, favorites, loadouts and journal backfill.
+// Schema 7 adds Community Projects tables and 7-day Real activity tracking.
 const (
-	schemaVersion         = 6
+	schemaVersion         = 7
 	missionRecordSchema   = 3
 	journalBackfillSchema = 6
 	ledgerFile            = "rift.db"
@@ -57,6 +57,20 @@ CREATE TABLE IF NOT EXISTS work_orders (
 );
 CREATE TABLE IF NOT EXISTS prize_claims (id TEXT PRIMARY KEY, run TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS recoveries (owner TEXT PRIMARY KEY, run TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS profile_activity (owner TEXT PRIMARY KEY, last_real_unix INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS community_projects (
+ cycle INTEGER PRIMARY KEY, def_id TEXT NOT NULL, start_unix INTEGER NOT NULL,
+ end_unix INTEGER NOT NULL, active_pilots INTEGER NOT NULL, target INTEGER NOT NULL,
+ progress INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active',
+ consequence_until INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS community_contributions (
+ run TEXT PRIMARY KEY, cycle INTEGER NOT NULL, owner TEXT NOT NULL, amount INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS contrib_by_cycle ON community_contributions(cycle,owner);
+CREATE TABLE IF NOT EXISTS community_claims (
+ cycle INTEGER NOT NULL, owner TEXT NOT NULL, PRIMARY KEY(cycle,owner)
+);
 `
 
 func openLedger(dir string) (*ledger, error) {

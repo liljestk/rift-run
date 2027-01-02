@@ -42,12 +42,12 @@ func TestGuardianFormatAndTierRouting(t *testing.T) {
 	if w.distance(depot.Panel) > 25 || !fastFrontier.fitsEnemy(hullFor(w), w.X, w.Y) {
 		t.Fatalf("warden not anchored cleanly at depot: pos=%v panel=%v", w.Point, depot.Panel)
 	}
-	depthsFrontier := regionalRaid(32, roomKey{true, false, depths, ""}, 4)
+	depthsFrontier := regionalRaid(32, roomKey{true, false, depths, "", 0}, 4)
 	dIdx := guardianIndices(depthsFrontier.Drones)
 	if len(dIdx) != 1 || depthsFrontier.Drones[dIdx[0]].Kind != warden || depthsFrontier.quietRoad(depthsFrontier.Drones[dIdx[0]].Point) {
 		t.Fatalf("expected Frontier Real Depths warden off quiet road, got %v", dIdx)
 	}
-	for _, vault := range []*Raid{room(32, true), regionalRaid(32, roomKey{true, true, depths, ""}, 4)} {
+	for _, vault := range []*Raid{room(32, true), regionalRaid(32, roomKey{true, true, depths, "", 0}, 4)} {
 		if vIdx := guardianIndices(vault.Drones); len(vIdx) != 1 || vault.Drones[vIdx[0]].Kind != leviathan || vault.Drones[vIdx[0]].HP != 750 {
 			t.Fatalf("expected Vault leviathan 750 HP, got %v", vIdx)
 		}
@@ -60,7 +60,7 @@ func checkNoEarlyTierGuardians(t *testing.T) {
 	t.Helper()
 	for _, tier := range []int{foothills, mines} {
 		for _, compact := range []bool{false, true} {
-			r := regionalRaid(32, roomKey{true, compact, tier, ""}, 4)
+			r := regionalRaid(32, roomKey{true, compact, tier, "", 0}, 4)
 			if ids := guardianIndices(r.Drones); len(ids) != 0 {
 				t.Fatalf("tier %d compact=%v should have 0 guardians, got %d", tier, compact, len(ids))
 			}

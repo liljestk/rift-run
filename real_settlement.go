@@ -49,6 +49,7 @@ func (p *Profile) applyReal(rep *RunReport, items reservation, result outcome) {
 	p.Bank += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
 	p.Earned += rep.Amber + rep.Bonus + rep.SecondBonus + rep.CoreBonus
 	hookSettleM3(p, rep)
+	hookSettleM5(p, rep)
 	hookSettleMods(p, rep)
 }
 

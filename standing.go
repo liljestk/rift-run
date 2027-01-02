@@ -50,16 +50,19 @@ func standingSupplyPrice(base, standing int) int {
 	if base <= 0 {
 		return base
 	}
+	price := base
 	switch {
 	case standing >= standingTrusted:
-		return max(1, (base*85+50)/100)
+		price = max(1, (base*85+50)/100)
 	case standing <= standingRenegade:
-		return max(1, (base*135+50)/100)
+		price = max(1, (base*135+50)/100)
 	case standing <= standingSuspicious:
-		return max(1, (base*115+50)/100)
-	default:
-		return base
+		price = max(1, (base*115+50)/100)
 	}
+	if scale := hookCommunityFeeScale(); scale > 1 {
+		price = max(1, (price*110+50)/100)
+	}
+	return price
 }
 
 func markedBountyAmber(standing int) int {

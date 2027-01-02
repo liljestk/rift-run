@@ -8,6 +8,7 @@ type roomKey struct {
 	real, compact bool
 	tier          int
 	sectorID      string
+	riftRank      int
 }
 type roomPool struct {
 	lobby  *Raid
@@ -52,7 +53,7 @@ func (pool *roomPool) prune() {
 		if len(r.Players) > 0 {
 			return false
 		}
-		pool.recent[roomKey{r.Real, r.Compact, r.Tier, r.SectorID}] = r.peak
+		pool.recent[roomKey{r.Real, r.Compact, r.Tier, r.SectorID, r.raidM5.riftRank}] = r.peak
 		return true
 	})
 }
@@ -66,11 +67,11 @@ func estimatedDistricts(population int) int {
 
 func (r *Raid) matchesRoom(key roomKey, post string) bool {
 	return r.accepts(post) && r.Real == key.real && r.Compact == key.compact &&
-		r.Tier == key.tier && r.SectorID == key.sectorID
+		r.Tier == key.tier && r.SectorID == key.sectorID && r.raidM5.riftRank == key.riftRank
 }
 
 func (pool *roomPool) destination(key roomKey, post string) (*Raid, Point) {
-	f := formatForRule(key.compact, key.real)
+	f := formatForKey(key)
 	expected := pool.recent[key]
 	var best *Raid
 	var spawn Point
@@ -128,14 +129,20 @@ func (pool *roomPool) join(id string, p *Pilot, in Input) {
 	delete(pool.locate(id).Players, id)
 	tier := p.districtTier(in.Real)
 	sectorID := ""
+	riftRank := 0
 	if in.Real && in.Mode != modeVault {
+		if in.RiftRank > 0 && in.RiftRank <= maxRiftRank {
+			riftRank = in.RiftRank
+		}
 		if sec, ok := sectorByID(in.SectorID); ok {
 			sectorID, tier = sec.ID, sec.Tier
+		} else if riftRank > 0 {
+			sectorID, tier = "blackout_citadel", depths
 		} else {
 			sectorID = defaultSectorForTier(tier)
 		}
 	}
-	r, spot := pool.destination(roomKey{in.Real, in.Mode == modeVault, tier, sectorID}, in.Posting)
+	r, spot := pool.destination(roomKey{in.Real, in.Mode == modeVault, tier, sectorID, riftRank}, in.Posting)
 	delete(r.bossDamage, id)
 	p.Point = spot
 	p.input = in

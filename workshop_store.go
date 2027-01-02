@@ -25,7 +25,14 @@ func workOrder(tx *sql.Tx, key string, in Input, p *Profile) (bool, error) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
-	ok = p.craft(in)
+	if in.Work == "claim_project" {
+		ok, err = claimCommunityProjectTx(tx, key, in.Target, p, communityClock())
+		if err != nil {
+			return false, err
+		}
+	} else {
+		ok = p.craft(in)
+	}
 	const write = "INSERT INTO work_orders(owner,request,action,target,success) VALUES(?,?,?,?,?)"
 	if _, err = tx.Exec(write, key, in.Request, in.Work, in.Target, ok); err != nil || !ok {
 		return false, err

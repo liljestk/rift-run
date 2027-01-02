@@ -172,11 +172,18 @@ func (h *p2pHub) deployPeer(s *p2pPeer, in Input) {
 	in.Armor = outfit{}
 	if in.Real {
 		in.Gadget = 0
+		if in.Mode == modeVault {
+			in.RiftRank = 0
+		} else if in.RiftRank > 0 && !deepSectorValid(in.SectorID) {
+			in.SectorID = "blackout_citadel"
+		}
 		if in.Mode != modeVault && in.SectorID != "" {
 			if ok, _ := sectorUnlocked(s.profile.Career, in.SectorID, true); !ok {
 				in.SectorID = ""
 			}
 		}
+	} else {
+		in.RiftRank = 0
 	}
 	pilot := deploy(in, Profile{Name: s.profile.Name})
 	pilot.Stage = len(campaign)
