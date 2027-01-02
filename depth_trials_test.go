@@ -276,25 +276,5 @@ func verifyCollapseAndHunterCap(t *testing.T) {
 	if p.Kills != 1 || len(r.Drones) != 0 {
 		t.Fatalf("collapse failed to credit player kill: kills=%d drones=%d", p.Kills, len(r.Drones))
 	}
-	r2 := auditLab(140, 100)
-	r2.Real = true
-	for x := 5; x < 130; x++ {
-		r2.Rows[60][x] = '#'
-	}
-	p2 := deploy(Input{Real: true}, Profile{})
-	p2.Point = Point{60, 58.5}
-	p2.Grounded = true
-	p2.receiveCores(1, true)
-	r2.Players["p"] = &p2
-	for range 60 * hz {
-		p2.input = Input{}
-		if p2.Hunter != nil {
-			p2.input = Input{Fire: true, Aim: p2.Hunter.Point}
-		}
-		r2.step()
-	}
-	rep := p2.extraction()
-	if p2.record.HunterExcess == 0 || rep.rankXP(false, false) == 0 || rep.Breakdown.Field > maxHunterRewardKills*5 {
-		t.Fatalf("hunter farming bypassed cap: kills=%d excess=%d fieldXP=%d", p2.Kills, p2.record.HunterExcess, rep.Breakdown.Field)
-	}
+	verifyHunterFarmCap(t)
 }

@@ -62,7 +62,7 @@ func (r *Raid) prompt(p *Pilot) *stationAction {
 	if site.ID == "research_bunker" && at != site.Panel {
 		label = "Override hatch"
 	}
-	if r.Real && p.Cores > 0 && !p.Jammed {
+	if r.Real && p.Cores > 0 && !p.Jammed && !p.HunterCleared {
 		label += " + jam hunter"
 	}
 	return &stationAction{at, label, p.work.progress(at), stationTicks, stationAmber}
@@ -111,7 +111,7 @@ func (r *Raid) operate(p *Pilot) {
 	r.stations.CompletedSites |= s.Bit
 	r.creditSite(p, s.Bit, at)
 	p.Cargo += stationAmber
-	if r.Real && p.Cores > 0 && !p.Jammed {
+	if r.Real && p.Cores > 0 && !p.Jammed && !p.HunterCleared {
 		p.Hunter = nil
 		p.Jammed = true
 		p.record.Jammed = true

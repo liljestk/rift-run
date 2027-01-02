@@ -179,7 +179,7 @@ func (r *Raid) stepPilot(p *Pilot) {
 	r.observeReal(p, from, fired)
 	hookObserveFastLandmarks(r, p)
 	hpBefore = p.HP
-	p.pursue(r.W)
+	r.stepPursuit(p)
 	if p.HP < hpBefore && p.HP > 0 {
 		r.bleed(p, p.vx*0.8, -0.9, hpBefore-p.HP, false)
 	}

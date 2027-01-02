@@ -163,24 +163,24 @@ func TestHunterConsole(t *testing.T) {
 	}
 	for range stationTicks {
 		r.operate(near)
-		p.pursue(r.W)
+		r.stepPursuit(p)
 	}
 	if !p.Jammed || p.Hunter != nil || p.Cores != 1 || near.Hunter == nil || near.Jammed || near.credits.site == 0 {
 		t.Fatal("only the operator should jam, even when site credit is shared")
 	}
-	checkNextCore(t, p, r.W)
+	checkNextCore(t, r, p)
 }
 
-func checkNextCore(t *testing.T, p *Pilot, width int) {
+func checkNextCore(t *testing.T, r *Raid, p *Pilot) {
 	t.Helper()
 	p.receiveCores(1, true)
 	for range firstCoreDelay {
-		p.pursue(width)
+		r.stepPursuit(p)
 	}
 	if p.Jammed || p.Hunter != nil || p.Cores != 2 || !p.fieldReceipt().Jammed {
 		t.Fatal("rearm grace or jam credit lost")
 	}
-	p.pursue(width)
+	r.stepPursuit(p)
 	if p.Hunter == nil {
 		t.Fatal("second Core failed to restart pursuit")
 	}

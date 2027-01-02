@@ -74,30 +74,32 @@ func TestFieldResupplyRefillsAmmoAndPatchesIntactPlates(t *testing.T) {
 	assertNotResupplied(t, "relay_station", op)
 }
 
-func measureHunterCycle(t *testing.T, cores int) (charge, dmg, delay int) {
+func measureHunterCycle(t *testing.T, cores int) (charge, dmg, flank int) {
 	t.Helper()
-	r := newRaid(9)
+	r := auditLab(180, 120)
 	p := deploy(Input{}, Profile{})
+	p.Point = Point{80, 60}
 	p.Cores = cores
-	p.pursue(r.W)
+	r.Players["p"] = &p
+	r.stepPursuit(&p)
 	if p.Hunter == nil {
 		t.Fatalf("cores=%d did not spawn hunter", cores)
 	}
 	charge = p.Hunter.Charge
 	for range charge {
-		p.pursue(r.W)
+		r.stepPursuit(&p)
 	}
 	if p.Hunter == nil || p.Hunter.Dive != diveTicks {
 		t.Fatalf("cores=%d missing dive after %d ticks", cores, charge)
 	}
 	hpBefore := p.HP
 	for range diveTicks {
-		if p.Hunter == nil {
+		if p.Hunter == nil || p.Hunter.Dive == 0 {
 			break
 		}
-		p.pursue(r.W)
+		r.stepPursuit(&p)
 	}
-	return charge, hpBefore - p.HP, p.delay
+	return charge, hpBefore - p.HP, p.Hunter.Flank
 }
 
 func checkMultiCoreBounty(t *testing.T) {
@@ -135,18 +137,18 @@ func checkMultiCoreBounty(t *testing.T) {
 
 func TestMultiCoreHunterEscalationAndBounty(t *testing.T) {
 	cases := []struct {
-		cores, charge, dmg, delay int
+		cores, charge, dmg, flank int
 	}{
-		{1, 24, 25, 60},
-		{2, 20, 30, 51},
-		{3, 16, 35, 42},
-		{4, 16, 35, 42},
+		{1, 26, 32, 42},
+		{2, 22, 40, 36},
+		{3, 18, 48, 30},
+		{4, 18, 48, 30},
 	}
 	for _, tc := range cases {
-		charge, dmg, delay := measureHunterCycle(t, tc.cores)
-		if charge != tc.charge || dmg != tc.dmg || delay != tc.delay {
-			t.Fatalf("cores=%d got charge=%d dmg=%d delay=%d want %d/%d/%d",
-				tc.cores, charge, dmg, delay, tc.charge, tc.dmg, tc.delay)
+		charge, dmg, flank := measureHunterCycle(t, tc.cores)
+		if charge != tc.charge || dmg != tc.dmg || flank != tc.flank {
+			t.Fatalf("cores=%d got charge=%d dmg=%d flank=%d want %d/%d/%d",
+				tc.cores, charge, dmg, flank, tc.charge, tc.dmg, tc.flank)
 		}
 	}
 	checkMultiCoreBounty(t)

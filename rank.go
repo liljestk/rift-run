@@ -17,6 +17,7 @@ type fieldRecord struct {
 	Objective    bool `json:",omitempty"`
 	DeepCache    bool `json:",omitempty"`
 	Jammed       bool `json:",omitempty"`
+	HunterKill   bool `json:",omitempty"`
 }
 
 type fieldProgress struct {

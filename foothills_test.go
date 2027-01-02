@@ -120,12 +120,12 @@ func TestFirstCoreDelay(t *testing.T) {
 	r.Cores = []Point{p.Point}
 	r.takeCores(&p)
 	for range firstCoreDelay {
-		p.pursue(r.W)
+		r.stepPursuit(&p)
 		if p.Hunter != nil {
 			t.Fatal("hunter arrived during grace period")
 		}
 	}
-	p.pursue(r.W)
+	r.stepPursuit(&p)
 	if p.Hunter == nil {
 		t.Fatal("hunter missing")
 	}

@@ -103,7 +103,7 @@ func checkBossDrops(t *testing.T, r *Raid, a, s *Pilot) {
 	if tools[r.Caches[4].Gear].Grade != "Legendary" || r.Caches[5].Armor%5 != 0 {
 		t.Fatal("jackpot")
 	}
-	a.pursue(r.W)
+	r.stepPursuit(a)
 	if a.Hunter == nil {
 		t.Fatal("no pursuit")
 	}

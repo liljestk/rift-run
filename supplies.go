@@ -1,13 +1,33 @@
 package main
 
 func (p *Pilot) receiveCores(n int, real bool) {
-	if real && (p.Cores == 0 || p.Jammed) {
-		p.delay = firstCoreDelay
-		p.Jammed = false
+	if n <= 0 {
+		return
 	}
+	oldCores := p.Cores
+	prevThreat := p.coreThreat()
+	wasCleared := p.HunterCleared
+	wasIdle := oldCores == 0 || p.Jammed || wasCleared
 	p.Cores += n
 	if !real {
 		p.Cargo += n * coreValue
+	}
+	if p.Hunter != nil {
+		if delta := (p.coreThreat() - prevThreat) * hunterCoreHP; delta > 0 {
+			p.Hunter.MaxHP = min(hunterMaxHP, p.Hunter.MaxHP+delta)
+			p.Hunter.HP = min(p.Hunter.MaxHP, p.Hunter.HP+delta)
+		}
+		return
+	}
+	if !wasIdle {
+		return
+	}
+	p.Jammed = false
+	p.HunterCleared = false
+	if real {
+		p.delay = firstCoreDelay
+	} else if wasCleared {
+		p.delay = pursuitDelay
 	}
 }
 

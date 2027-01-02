@@ -125,6 +125,7 @@ func (r *Raid) drop(p *Pilot) {
 	p.Bag = nil
 	p.Hunter = nil
 	p.Jammed = false
+	p.HunterCleared = false
 	p.Status = "lost"
 }
 
