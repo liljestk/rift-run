@@ -1,5 +1,6 @@
 // Lobby-only shop. The server verifies funds, ownership and deployment status.
 import { needed } from "./rank";
+import { applySupplyFee } from "./endgame_types";
 import { standingSupplyPrice } from "./standing_calc";
 import type { Frame } from "./scene";
 
@@ -15,7 +16,10 @@ export function market(f: Frame, buy: (id: number) => void) {
     if (!base) {
       return;
     }
-    const price = standingSupplyPrice(base, standing);
+    const price = applySupplyFee(
+      standingSupplyPrice(base, standing),
+      f.Community?.ConsequenceKind,
+    );
     const row = document.createElement("button");
     row.type = "button";
     row.disabled = f.Bank < price || !!needed(f, "w" + id);

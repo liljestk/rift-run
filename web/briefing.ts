@@ -7,6 +7,7 @@ import {
   usingHook,
 } from "./loadout";
 import { realDeployFields, syncDropForOverflow } from "./loadout_ui";
+import { endgameJoinFields } from "./endgame_lobby";
 import { secondMissionField } from "./mission_dual";
 import { needed, onlineCatalog, type Recipe } from "./rank";
 import { prizeDetail } from "./events";
@@ -44,6 +45,7 @@ export function joinFields(
     ...(usingHook(real) ? { Grapple: true } : {}),
     ...(server ? realDeployFields(latest, real) : {}),
     ...(real && loadout.Mode === 0 && SectorID ? { SectorID } : {}),
+    ...endgameJoinFields(latest, real, loadout.Mode === 0),
     ...(server ? secondMissionField(latest, selection) : {}),
     Join: true,
     Posting: real ? undefined : latest?.Board?.Current.ID,

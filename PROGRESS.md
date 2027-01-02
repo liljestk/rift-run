@@ -210,6 +210,14 @@ Generated cache counts from the sweep, including supply-only caches in the first
 - **WP5 (Journal, Settings & M5 Polish):** `journal.go`, `web/journal.ts`, `web/settings.ts` (SFX/ambient volume, camera shake, reduced flashes, gore level, `prefers-reduced-motion` wired into `sound.ts`/`collapse.ts`/`effects.ts`/`gore.ts`), authored buried recorder (`events.go`), and distant depot-collapse cutter credit (`station_terrain.go`).
 - **WP6 (Touch/Gamepad Parity & E2E Hardening):** `web/gamepad_rc.ts` (`L3` Utility, `Create/View + D-Pad` quick signals, `< 240ms` mute tap, Settings/Skills/Journal nav), touch Gadget & Ping controls (`>= 44px`), `tests/frostline_rc.spec.js`, and `tests/reconnect.spec.js` (disconnect/reconnect, save-failure lockouts, narrow-landscape a11y).
 
-**Development deployment · 18 December 2026**
-Restarted the local game at [127.0.0.1:8080](http://127.0.0.1:8080) and verified the hourly board, next reward
-and Real starter loadout in the running browser. No public release.
+## Extended Frostline (M1–M4) & Endgame / Living World (M13–M14) · Implemented
+
+- **M1–M4 Extended World, Loot, Progression & PvPvE:** Implemented across `sectors.go`, `hardness.go`, `surge.go`, `pack.go`, `containers.go`, `consumables.go`, `career_curve.go`, `hideout.go`, `mods.go`, `anomalies.go`, `chapters.go`, `standing.go`, `truce.go`, `downed.go`, `outpost_turrets.go`, and Command Deck UI + Canvas2D direct compositor + tile-blocked cave lighting.
+- **M13–M14 Endgame & Living World:** [Design spec](docs/superpowers/specs/2027-01-02-endgame-living-world-design.md) · [Plan](docs/superpowers/plans/2027-01-02-endgame-living-world.md)
+  - `content/endgame.json`, `endgame_catalog.go`, `m5_hooks.go`, `deep_frontier.go`, `deep_frontier_world.go`: Deep Frontier 8-minute expeditions across Rift Ranks I–V, room separation by `riftRank`, solo-completable cumulative modifiers, Apex Warden Phase 3, and replay-safe rank unlocks.
+  - `operations.go`, `operations_world.go`: 3 three-stage Operations (`op_spore_vault`, `op_cinder_forge`, `op_blackout_spire`) with subterranean facility placement, guarded defense console, independent stage settlement, and failure retry preservation.
+  - `community.go`, `community_ledger.go`, Schema v7 (`ledger.go`): Server-wide Community Projects with 7-day active Real target frozen at cycle start, exact-once run contributions surviving restarts, idempotent reward claims, and temporary non-destructive failure consequences.
+  - `web/endgame_types.ts`, `web/endgame_lobby.ts`, `web/endgame_community.ts`, `web/endgame_hud.ts`, `web/endgame.css`, `web/rc_wp10_endgame.ts`, `tests/endgame.unit.mjs`, `tests/m5_endgame_living_world.spec.js`.
+
+**Development deployment · 2 January 2027**
+Rebuilt and verified full `npm run check` with Endgame & Living World (M13–M14) live on [127.0.0.1:8080](http://127.0.0.1:8080). No public release.

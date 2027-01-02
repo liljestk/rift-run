@@ -58,8 +58,10 @@ function header(c: Paint, f: Frame, idx: number, w: number) {
     ? f.Sectors?.find((s) => s.ID === f.SectorID)
     : undefined;
   const world = sector ? sector.Name.toUpperCase() : "FROSTLINE";
+  const rift = f.Deep ? ` · RIFT ${f.Deep.Code}` : "";
   const trait = traits[f.Biomes?.[idx] ?? "alpine"] ?? traits.alpine;
-  const tag = world + " / " + String(idx + 1).padStart(2, "0") + " · " + trait;
+  const tag =
+    world + rift + " / " + String(idx + 1).padStart(2, "0") + " · " + trait;
   c.textAlign = "left";
   c.font = mono;
   c.fillStyle = ice;
@@ -156,6 +158,14 @@ function route(c: Paint, f: Frame, cur: number, w: number, now: number) {
   }
   drawRouteGates(c, f, w);
   drawRouteBounties(c, f, w, now);
+  if (f.Op?.SectorActive && f.Op.Target && !f.Op.Done) {
+    c.save();
+    c.translate((w * f.Op.Target.X) / f.Size.X, 37);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = "#ffc84d";
+    c.fillRect(-3.5, -3.5, 7, 7);
+    c.restore();
+  }
   if (f.Case && f.Case.State !== "paid") {
     c.fillStyle = gold;
     c.fillRect((w * f.Case.X) / f.Size.X - 5, 33, 10, 8);

@@ -55,6 +55,11 @@ export type Career = Parts & {
   SectorsVisited?: number;
   CodexClaims?: number;
   Standing?: number;
+  RiftRank?: number;
+  OpID?: number;
+  OpStage?: number;
+  OpClears?: number;
+  OpDoneMask?: number;
 };
 export type Recipe = Parts & {
   Kind: "weapon" | "armor" | "hook" | "gadget";

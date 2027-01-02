@@ -1,5 +1,6 @@
 // The locker holds copies. Only the server can consume or restore them.
 import { needed, onlineCatalog } from "./rank";
+import { applySupplyFee } from "./endgame_types";
 import { standingSupplyPrice } from "./standing_calc";
 import type { Frame } from "./scene";
 import "./armor.css";
@@ -102,7 +103,10 @@ export function armory(f: Frame, buy: (id: number) => void) {
     if (!base) {
       return;
     }
-    const price = standingSupplyPrice(base, standing);
+    const price = applySupplyFee(
+      standingSupplyPrice(base, standing),
+      f.Community?.ConsequenceKind,
+    );
     const b = document.createElement("button");
     b.type = "button";
     b.style.borderBottom = "3px solid " + v.Color;

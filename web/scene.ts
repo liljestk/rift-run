@@ -27,6 +27,7 @@ import type { District } from "./district";
 import { encounters, type Challenge } from "./chase";
 import type { Catalog, Entryway, M2Frame, M3Frame, SurgeView } from "./catalog";
 import type { M4Frame, M4RunReport } from "./standing_calc";
+import type { M5Frame, M5RunReport } from "./endgame_types";
 export type { Entryway, SectorDef, SurgeView } from "./catalog";
 import type { DepthLayer } from "./depth";
 import type { Objectives } from "./objectives";
@@ -57,39 +58,40 @@ export type Gate = Point & {
   ID: number;
   Angle: number;
 };
-export type RunReport = M4RunReport & {
-  Retreat?: boolean;
-  Jammed?: boolean;
-  DeepCache?: boolean;
-  Broken?: { Item: number; Cause: string }[];
-  Claim?: Claim;
-  Breakdown?: {
-    Field: number;
-    Extraction: number;
-    Contract: number;
-    Campaign: number;
-    Guardian: number;
+export type RunReport = M4RunReport &
+  M5RunReport & {
+    Retreat?: boolean;
+    Jammed?: boolean;
+    DeepCache?: boolean;
+    Broken?: { Item: number; Cause: string }[];
+    Claim?: Claim;
+    Breakdown?: {
+      Field: number;
+      Extraction: number;
+      Contract: number;
+      Campaign: number;
+      Guardian: number;
+    };
+    Parts: Parts;
+    PackedArmor?: number[];
+    ActiveTicks: number;
+    StartLevel: number;
+    Grapple: boolean;
+    Gadget?: number;
+    GadgetCharges?: number;
+    XP: number;
+    Outcome: string;
+    Cause: string;
+    KillerID: string;
+    KillerGear: number;
+    Amber: number;
+    Bonus: number;
+    CoreBonus?: number;
+    Cores: number;
+    Weapons: number[] | null;
+    Armor: number[];
+    Kills: number;
   };
-  Parts: Parts;
-  PackedArmor?: number[];
-  ActiveTicks: number;
-  StartLevel: number;
-  Grapple: boolean;
-  Gadget?: number;
-  GadgetCharges?: number;
-  XP: number;
-  Outcome: string;
-  Cause: string;
-  KillerID: string;
-  KillerGear: number;
-  Amber: number;
-  Bonus: number;
-  CoreBonus?: number;
-  Cores: number;
-  Weapons: number[] | null;
-  Armor: number[];
-  Kills: number;
-};
 type Pilot = Point &
   Exposure &
   Protection &
@@ -130,7 +132,8 @@ export type Frame = RegionState &
   District &
   M2Frame &
   M3Frame &
-  M4Frame & {
+  M4Frame &
+  M5Frame & {
     Return?: { XP: number; Retreat?: boolean };
     SectorPop?: Record<string, string>;
     SectorID?: string;
